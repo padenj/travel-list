@@ -93,7 +93,8 @@ const badPoints = (v: string) => {
   return n === 'invalid' || (typeof n === 'number' && !Number.isInteger(n));
 };
 
-export function validateStayDraft(draft: StayDraft): string | null {
+// A planned stay hides the cancellation fields, so they aren't validated.
+export function validateStayDraft(draft: StayDraft, status?: 'planned' | 'booked'): string | null {
   if (!draft.name.trim()) return 'Hotel name is required';
   if (!draft.checkInDate) return 'Check-in date is required';
   if (!draft.checkOutDate) return 'Check-out date is required';
@@ -107,7 +108,7 @@ export function validateStayDraft(draft: StayDraft): string | null {
   }
   const priceProblem = validatePriceEntry(draft.price);
   if (priceProblem) return priceProblem;
-  if (draft.cancelTime && !draft.cancelDate) return 'Add a cancel-by date for the time';
+  if (status !== 'planned' && draft.cancelTime && !draft.cancelDate) return 'Add a cancel-by date for the time';
   for (const c of draft.coupons) {
     if (!c.code.trim()) return 'Coupon code is required';
     if (num(c.savingsCash) === 'invalid') return 'Coupon savings must be a number';

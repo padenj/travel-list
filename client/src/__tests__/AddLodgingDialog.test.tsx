@@ -118,6 +118,24 @@ describe('AddLodgingDialog', () => {
     await waitFor(() => expect((screen.getByRole('radio', { name: 'Booked' }) as HTMLInputElement).checked).toBe(true));
   }, 30000);
 
+  it('saves a planned stay even if a hidden cancel-by time has no date', async () => {
+    vi.mocked(tripApi.createElement).mockResolvedValue({ id: 'h1' } as any);
+    renderWithMantine(<AddLodgingDialog tripId="t1" opened destinations={[]} onClose={() => {}} onCreated={() => {}} />);
+    await userEvent.type(screen.getByLabelText('Hotel name'), 'Maybe Inn');
+    fireEvent.change(screen.getByLabelText('Check-in date'), { target: { value: '2027-03-01' } });
+    fireEvent.click(screen.getByRole('textbox', { name: 'Cancel by time other' }));
+    fireEvent.click(screen.getByRole('option', { name: '6 PM' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save stay' }));
+    expect(await screen.findByText('Add a cancel-by date for the time')).toBeTruthy();
+    expect(tripApi.createElement).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('radio', { name: 'Planned' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save stay' }));
+    await waitFor(() => expect(tripApi.createElement).toHaveBeenCalled());
+    expect(screen.queryByText('Add a cancel-by date for the time')).toBeNull();
+    const payload = vi.mocked(tripApi.createElement).mock.calls[0][1] as any;
+    expect(payload.booking).toMatchObject({ status: 'planned', cancelBy: null });
+  }, 30000);
+
   it('closes without asking when nothing was entered', async () => {
     const onClose = vi.fn();
     renderWithMantine(<AddLodgingDialog tripId="t1" opened destinations={[]} onClose={onClose} onCreated={() => {}} />);

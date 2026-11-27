@@ -70,6 +70,7 @@ describe('stay draft', () => {
     expect(validateStayDraft({ ...ok, price: { ...ok.price, totalCash: '5', otherCash: '6' } }))
       .toBe("Due at check-in can't be more than the total price");
     expect(validateStayDraft({ ...ok, cancelTime: '18:00' })).toBe('Add a cancel-by date for the time');
+    expect(validateStayDraft({ ...ok, cancelTime: '18:00' }, 'planned')).toBeNull();
     expect(validateStayDraft({ ...ok, coupons: [{ code: '', savingsCash: '', savingsPoints: '', notes: '' }] })).toBe('Coupon code is required');
   });
 

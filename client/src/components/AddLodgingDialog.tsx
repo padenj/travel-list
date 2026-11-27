@@ -57,7 +57,7 @@ export function AddLodgingDialog({ tripId, opened, destinations, onClose, onCrea
   };
 
   const save = async () => {
-    const problem = validateStayDraft(draft);
+    const problem = validateStayDraft(draft, status);
     if (problem) {
       setError(problem);
       return;
