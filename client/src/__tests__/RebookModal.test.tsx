@@ -1,0 +1,106 @@
+/* @vitest-environment jsdom */
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithMantine } from '../test-utils/renderWithMantine';
+import { Booking, TripElement, TripParticipant } from '../types/trip';
+
+vi.mock('../api/tripApi', () => ({ tripApi: { rebookBooking: vi.fn() } }));
+vi.mock('../api/paymentMethodApi', () => ({
+  paymentMethodApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
+
+import { tripApi } from '../api/tripApi';
+import { RebookModal } from '../components/RebookModal';
+import { todayLocal } from '../utils/priceEntry';
+
+const today = todayLocal();
+const people: TripParticipant[] = [
+  { id: 'dad', tripId: 'trip-1', displayName: 'Dad', createdAt: '' },
+  { id: 'mom', tripId: 'trip-1', displayName: 'Mom', createdAt: '' },
+];
+const base = {
+  tripId: 'trip-1', advertisedPriceCash: null, advertisedPricePoints: null, notes: null, createdAt: '', updatedAt: '', status: 'booked' as const,
+};
+const flight: TripElement = { id: 'out', tripId: 'trip-1', elementType: 'flight', name: 'MCI → SAN', sortPosition: 0, createdAt: '', updatedAt: '' };
+const flightBooking: Booking = {
+  ...base, id: 'b1', confirmationNumber: 'ABC123', loyaltyProgram: 'Rapid Rewards', elementIds: ['out'], travelerIds: ['dad', 'mom'],
+  actualTotalCash: 11.2, actualTotalPoints: 30000,
+  journeyPrices: [{ elementId: 'out', priceCash: 5.6, pricePoints: 15000, travelerPrices: [] }],
+};
+const stay = {
+  id: 'h1', tripId: 'trip-1', elementType: 'hotel', name: 'Casa', sortPosition: 0, createdAt: '', updatedAt: '',
+  hotelDetails: { address: null, phone: null, website: null, checkInDate: '2027-03-01', checkInTime: null, checkOutDate: '2027-03-03', checkOutTime: null, destinationId: null },
+} as TripElement;
+const stayBooking: Booking = {
+  ...base, id: 'b2', confirmationNumber: 'H-1', loyaltyProgram: null, elementIds: ['h1'], travelerIds: [],
+  bookingSite: 'Expedia', siteItineraryNumber: 'IT-1', dueAtBookingCash: 500, payAt: 'booking', actualTotalCash: 500, actualTotalPoints: 0,
+};
+
+function renderModal(booking: Booking, elements: TripElement[]) {
+  const onRebooked = vi.fn();
+  const onClose = vi.fn();
+  renderWithMantine(
+    <RebookModal opened tripId="trip-1" booking={booking} elements={elements} participants={people} onClose={onClose} onRebooked={onRebooked} />,
+  );
+  return { onRebooked, onClose };
+}
+
+describe('RebookModal', () => {
+  afterEach(() => cleanup());
+  beforeEach(() => vi.clearAllMocks());
+
+  it('rebooks a flight: cancels with a refund and books the same flights at the new price', async () => {
+    (tripApi.rebookBooking as any).mockResolvedValue({ id: 'b9' });
+    const { onRebooked } = renderModal(flightBooking, [flight]);
+    expect(await screen.findByText('Rebook ABC123', { selector: 'h2' })).toBeTruthy();
+    expect(screen.getByText('Was 15,000 pts + $5.60/person')).toBeTruthy();
+    expect((screen.getByLabelText('Confirmation number') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('MCI → SAN points') as HTMLInputElement).value).toBe('15000');
+    fireEvent.change(screen.getByLabelText('Confirmation number'), { target: { value: 'NEW1' } });
+    fireEvent.change(screen.getByLabelText('MCI → SAN points'), { target: { value: '12000' } });
+    expect(screen.getByText('Total (2 travelers): 24,000 pts + $11.20')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Rebook' }));
+    await waitFor(() => expect(tripApi.rebookBooking).toHaveBeenCalledWith('trip-1', 'b1', {
+      cancel: { cancelledAt: today, refund: { amountCash: 11.2, amountPoints: 30000, transactionDate: today, paymentMethodId: null, notes: null } },
+      booking: {
+        confirmationNumber: 'NEW1', loyaltyProgram: 'Rapid Rewards',
+        journeyPrices: [{ elementId: 'out', priceCash: 5.6, pricePoints: 12000 }],
+        firstTransaction: { transactionDate: today, paymentMethodId: null },
+      },
+    }));
+    await waitFor(() => expect(onRebooked).toHaveBeenCalledWith({ id: 'b9' }));
+  });
+
+  it('rebooks a stay with blank confirmation and itinerary numbers and the copied price', async () => {
+    (tripApi.rebookBooking as any).mockResolvedValue({ id: 'b9' });
+    renderModal(stayBooking, [stay]);
+    expect((await screen.findByLabelText('Hotel confirmation #') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Site itinerary #') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Total price (cash)') as HTMLInputElement).value).toBe('500');
+    fireEvent.change(screen.getByLabelText('Hotel confirmation #'), { target: { value: 'H-2' } });
+    fireEvent.change(screen.getByLabelText('Total price (cash)'), { target: { value: '450' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Rebook' }));
+    await waitFor(() => expect(tripApi.rebookBooking).toHaveBeenCalledWith('trip-1', 'b2', {
+      cancel: expect.objectContaining({ cancelledAt: today }),
+      booking: expect.objectContaining({
+        bookingSite: 'Expedia', siteItineraryNumber: null, confirmationNumber: 'H-2', dueAtBookingCash: 450,
+        firstTransaction: { transactionDate: today, paymentMethodId: null },
+      }),
+    }));
+  });
+
+  it('checks the refund before calling the server', async () => {
+    renderModal(flightBooking, [flight]);
+    fireEvent.change(await screen.findByLabelText('Refund (cash)'), { target: { value: '99' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Rebook' }));
+    expect(await screen.findByText('Refund is more than was paid')).toBeTruthy();
+    expect(tripApi.rebookBooking).not.toHaveBeenCalled();
+  });
+
+  it('shows server errors', async () => {
+    (tripApi.rebookBooking as any).mockRejectedValue(new Error('This booking was already rebooked'));
+    renderModal(flightBooking, [flight]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Rebook' }));
+    expect(await screen.findByText('This booking was already rebooked')).toBeTruthy();
+  });
+});
