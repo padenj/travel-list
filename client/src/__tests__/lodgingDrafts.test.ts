@@ -101,4 +101,14 @@ describe('room draft', () => {
     expect(validateRoomDraft({ ...emptyRoomDraft(), beds: [{ type: 'king', count: 0 }] })).toBe('Bed count must be 1 to 9');
     expect(validateRoomDraft({ ...emptyRoomDraft(), beds: [{ type: 'king', count: 1 }, { type: 'king', count: 1 }] })).toBe('Each bed type may appear once');
   });
+
+  it('builds a planned payload without the booking-only fields', () => {
+    const draft = stayDraftFromElement(element, booking);
+    expect(stayPayload(draft, 'planned').booking).toMatchObject({
+      status: 'planned', bookingSite: null, siteItineraryNumber: null, confirmationNumber: null, loyaltyProgram: null,
+      refundability: null, cancelBy: null, cancellationPolicy: null, advertisedPriceCash: 1612, dueAtBookingCash: 1430, dueLaterCash: 182.4,
+    });
+    expect(stayPayload(draft).booking).not.toHaveProperty('status');
+    expect(stayPayload(draft, 'booked').booking).toMatchObject({ status: 'booked', confirmationNumber: 'H-1' });
+  });
 });

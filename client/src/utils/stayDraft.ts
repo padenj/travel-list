@@ -119,7 +119,8 @@ export function validateStayDraft(draft: StayDraft): string | null {
 const blank = (v: string) => (v.trim() ? v.trim() : null);
 const numOrNull = (v: string) => { const n = num(v); return typeof n === 'number' ? n : null; };
 
-export function stayPayload(draft: StayDraft) {
+// `status` is only sent when given; a planned stay drops the fields its form hides.
+export function stayPayload(draft: StayDraft, status?: 'planned' | 'booked') {
   const booking: StayBookingPayload = {
     bookingSite: blank(draft.bookingSite),
     siteItineraryNumber: blank(draft.siteItineraryNumber),
@@ -136,6 +137,13 @@ export function stayPayload(draft: StayDraft) {
     cancellationPolicy: blank(draft.cancellationPolicy),
     coupons: draft.coupons.map(c => ({ code: c.code.trim(), savingsCash: numOrNull(c.savingsCash), savingsPoints: numOrNull(c.savingsPoints), notes: blank(c.notes) })),
   };
+  if (status === 'planned') {
+    Object.assign(booking, {
+      bookingSite: null, siteItineraryNumber: null, confirmationNumber: null, loyaltyProgram: null,
+      refundability: null, cancelBy: null, cancellationPolicy: null,
+    });
+  }
+  if (status) booking.status = status;
   return {
     elementType: 'hotel' as const,
     name: draft.name.trim(),

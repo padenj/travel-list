@@ -80,6 +80,42 @@ describe('AddLodgingDialog', () => {
       bookingSite: 'Expedia', siteItineraryNumber: '7231004', confirmationNumber: 'H-88213',
       advertisedRateCash: 403, advertisedPriceCash: 1612, dueAtBookingCash: 1430, dueLaterCash: 182.4, dueLaterNotes: 'Resort fee', payAt: 'booking',
     });
+    expect(payload.booking).not.toHaveProperty('status');
+  }, 30000);
+
+  it('creates a planned stay without booking-only fields or a payment', async () => {
+    vi.mocked(tripApi.createElement).mockResolvedValue({ id: 'h1' } as any);
+    renderWithMantine(<AddLodgingDialog tripId="t1" opened destinations={[]} onClose={() => {}} onCreated={() => {}} />);
+    expect((screen.getByRole('radio', { name: 'Booked' }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByLabelText('Hotel confirmation #')).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Planned' }));
+    expect(screen.queryByLabelText('Hotel confirmation #')).toBeNull();
+    expect(screen.getByText('Estimated price')).toBeTruthy();
+    await userEvent.type(screen.getByLabelText('Hotel name'), 'Maybe Inn');
+    fireEvent.change(screen.getByLabelText('Check-in date'), { target: { value: '2027-03-01' } });
+    fireEvent.change(screen.getByLabelText('Total price (cash)'), { target: { value: '500' } });
+    expect(screen.queryByLabelText('Also record payment')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save stay' }));
+    await waitFor(() => expect(tripApi.createElement).toHaveBeenCalled());
+    const payload = vi.mocked(tripApi.createElement).mock.calls[0][1] as any;
+    expect(payload.firstTransaction).toBeUndefined();
+    expect(payload.booking).toMatchObject({
+      status: 'planned', confirmationNumber: null, bookingSite: null, siteItineraryNumber: null, refundability: null, cancelBy: null,
+      dueAtBookingCash: 500,
+    });
+  }, 30000);
+
+  it('starts as Booked again after saving a planned stay', async () => {
+    vi.mocked(tripApi.createElement).mockResolvedValue({ id: 'h1' } as any);
+    renderWithMantine(<AddLodgingDialog tripId="t1" opened destinations={[]} onClose={() => {}} onCreated={() => {}} />);
+    await userEvent.click(screen.getByRole('radio', { name: 'Planned' }));
+    await userEvent.type(screen.getByLabelText('Hotel name'), 'Maybe Inn');
+    fireEvent.change(screen.getByLabelText('Check-in date'), { target: { value: '2027-03-01' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save stay' }));
+    await waitFor(() => expect(tripApi.createElement).toHaveBeenCalled());
+    await waitFor(() => expect((screen.getByRole('radio', { name: 'Booked' }) as HTMLInputElement).checked).toBe(true));
   }, 30000);
 
   it('closes without asking when nothing was entered', async () => {

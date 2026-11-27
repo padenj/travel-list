@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Alert, Button, Group, Modal, Stack } from '@mantine/core';
+import { Alert, Button, Group, Modal, SegmentedControl, Stack } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { tripApi } from '../api/tripApi';
 import { TripDestination, TripElement } from '../types/trip';
@@ -8,6 +8,13 @@ import { emptyStayDraft, isStayDraftDirty, stayPayload, validateStayDraft } from
 import { DiscardChangesModal } from './DiscardChangesModal';
 import { FirstPaymentFields } from './FirstPaymentFields';
 import { dueAtBookingLabel, emptyFirstPayment, firstTransactionPayload, hasDueAtBooking } from '../utils/priceEntry';
+
+type NewStayStatus = 'planned' | 'booked';
+
+const STATUS_OPTIONS = [
+  { label: 'Planned', value: 'planned' },
+  { label: 'Booked', value: 'booked' },
+];
 
 interface AddLodgingDialogProps {
   tripId: string;
@@ -20,6 +27,8 @@ interface AddLodgingDialogProps {
 export function AddLodgingDialog({ tripId, opened, destinations, onClose, onCreated }: AddLodgingDialogProps) {
   const isMobile = Boolean(useMediaQuery('(max-width: 48em)'));
   const [draft, setDraft] = useState(emptyStayDraft);
+  const [status, setStatus] = useState<NewStayStatus>('booked');
+  const planned = status === 'planned';
   const [firstPayment, setFirstPayment] = useState(() => emptyFirstPayment());
   const initialFirstPayment = useRef(firstPayment);
   const [saving, setSaving] = useState(false);
@@ -27,6 +36,7 @@ export function AddLodgingDialog({ tripId, opened, destinations, onClose, onCrea
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
   const reset = () => {
+    setStatus('booked');
     setDraft(emptyStayDraft());
     const fresh = emptyFirstPayment();
     initialFirstPayment.current = fresh;
@@ -55,9 +65,9 @@ export function AddLodgingDialog({ tripId, opened, destinations, onClose, onCrea
     try {
       setSaving(true);
       setError(null);
-      const firstTransaction = firstTransactionPayload(firstPayment, draft.price);
+      const firstTransaction = planned ? null : firstTransactionPayload(firstPayment, draft.price);
       const created = await tripApi.createElement(tripId, {
-        ...stayPayload(draft),
+        ...(planned ? stayPayload(draft, 'planned') : stayPayload(draft)),
         ...(firstTransaction ? { firstTransaction } : {}),
       });
       reset();
@@ -73,8 +83,12 @@ export function AddLodgingDialog({ tripId, opened, destinations, onClose, onCrea
     <>
       <Modal opened={opened} onClose={handleClose} title="Add lodging" size="lg" fullScreen={isMobile}>
         {error && <Alert color="red" mb="sm">{error}</Alert>}
-        <LodgingStayForm draft={draft} onChange={setDraft} destinations={destinations} />
-        {hasDueAtBooking(draft.price) && (
+        <SegmentedControl
+          aria-label="Booking status" fullWidth size="xs" mb="sm" data={STATUS_OPTIONS}
+          value={status} onChange={value => setStatus(value as NewStayStatus)}
+        />
+        <LodgingStayForm draft={draft} onChange={setDraft} destinations={destinations} planned={planned} />
+        {!planned && hasDueAtBooking(draft.price) && (
           <Stack mt="sm">
             <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} amountLabel={dueAtBookingLabel(draft.price)} />
           </Stack>
