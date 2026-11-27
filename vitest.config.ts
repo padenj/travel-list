@@ -69,6 +69,7 @@ export default defineConfig({
       'client/src/__tests__/elementStatus.test.ts', // Planned/booked/cancelled/dismissed element status
       'client/src/__tests__/bookingChain.test.ts', // Rebook chain and savings
       'client/src/__tests__/journeyPrices.test.ts', // Per-person journey price grid model
+      'client/src/__tests__/cancelDraft.test.ts', // Cancel booking form model
       'src/**/*.test.{ts,tsx}',           // Frontend unit tests
       'server/**/*.test.ts',              // Backend unit tests
       'tests/integration/**/*.test.ts',   // Integration tests
