@@ -22,6 +22,7 @@ export interface TripElement {
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;
+  dismissedAt?: string | null;
   rooms?: LodgingRoom[];
   bookingId?: string | null;
 }
@@ -208,7 +209,7 @@ export class TripElementRepository {
     const row = await db.get(
       `SELECT id, trip_id as tripId, element_type as elementType, name, booking_reference as bookingReference, booking_url as bookingUrl,
               price_cash as priceCash, price_points as pricePoints, loyalty_program as loyaltyProgram, total_cash as totalCash,
-              total_points as totalPoints, notes, sort_position as sortPosition, created_at as createdAt, updated_at as updatedAt, deleted_at as deletedAt
+              total_points as totalPoints, notes, sort_position as sortPosition, created_at as createdAt, updated_at as updatedAt, deleted_at as deletedAt, dismissed_at as dismissedAt
        FROM trip_elements WHERE id = ? AND deleted_at IS NULL`,
       [elementId]
     );
@@ -247,7 +248,8 @@ export class TripElementRepository {
       (row as any).rooms = await listRoomsForElement(db, elementId);
       const link = await db.get(
         `SELECT bl.booking_id AS bookingId FROM booking_links bl JOIN bookings b ON b.id = bl.booking_id
-          WHERE bl.element_id = ? ORDER BY b.created_at, b.id LIMIT 1`, [elementId]);
+          WHERE bl.element_id = ?
+          ORDER BY (b.status = 'cancelled'), b.created_at DESC, b.rowid DESC LIMIT 1`, [elementId]);
       (row as any).bookingId = link?.bookingId ?? null;
     } else if (row.elementType === 'car_rental') {
       const details = await db.get(
@@ -282,7 +284,7 @@ export class TripElementRepository {
     const rows = await db.all(
       `SELECT id, trip_id as tripId, element_type as elementType, name, booking_reference as bookingReference, booking_url as bookingUrl,
               price_cash as priceCash, price_points as pricePoints, loyalty_program as loyaltyProgram, total_cash as totalCash,
-              total_points as totalPoints, notes, sort_position as sortPosition, created_at as createdAt, updated_at as updatedAt, deleted_at as deletedAt
+              total_points as totalPoints, notes, sort_position as sortPosition, created_at as createdAt, updated_at as updatedAt, deleted_at as deletedAt, dismissed_at as dismissedAt
        FROM trip_elements WHERE trip_id = ? AND deleted_at IS NULL ORDER BY element_type ASC, sort_position ASC`,
       [tripId]
     );
@@ -371,6 +373,11 @@ export class TripElementRepository {
       `UPDATE trip_elements SET deleted_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`,
       [elementId]
     );
+  }
+
+  async setDismissedAt(elementId: string, value: string | null): Promise<void> {
+    const db = await this.db;
+    await db.run(`UPDATE trip_elements SET dismissed_at = ?, updated_at = datetime('now') WHERE id = ?`, [value, elementId]);
   }
 
   async syncLegs(elementId: string, legs: FlightLegInput[]): Promise<FlightLeg[]> {
