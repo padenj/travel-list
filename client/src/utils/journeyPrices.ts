@@ -154,11 +154,11 @@ export function setPerTraveler(value: JourneyGridValue, on: boolean): JourneyGri
 }
 
 // "MCI → SAN 12,000 pts + $5.60/person" for each priced journey.
-export function journeyPriceLines(booking: Booking, elements: TripElement[]): string[] {
+export function journeyPriceLines(booking: Booking, elements: TripElement[]): { elementId: string; text: string }[] {
   return (booking.journeyPrices ?? []).flatMap(j => {
     const label = journeyPriceLabel(j);
     if (!label) return [];
     const name = elements.find(e => e.id === j.elementId)?.name ?? 'Flight';
-    return [`${name} ${label}/person`];
+    return [{ elementId: j.elementId, text: `${name} ${label}/person` }];
   });
 }

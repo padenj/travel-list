@@ -157,6 +157,6 @@ describe('journeyPriceLines', () => {
       { elementId: 'out', priceCash: 5.6, pricePoints: 12000, travelerPrices: [] },
       { elementId: 'back', priceCash: null, pricePoints: null, travelerPrices: [] },
     ] });
-    expect(journeyPriceLines(priced, elements)).toEqual(['MCI → SAN 12,000 pts + $5.60/person']);
+    expect(journeyPriceLines(priced, elements)).toEqual([{ elementId: 'out', text: 'MCI → SAN 12,000 pts + $5.60/person' }]);
   });
 });

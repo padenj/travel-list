@@ -39,6 +39,7 @@ export function BookingBlock({
   // Cancelled bookings only allow editing notes.
   const [notesDraft, setNotesDraft] = useState<string | null>(null);
   const [savingNotes, setSavingNotes] = useState(false);
+  const [undoing, setUndoing] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [transactionFormOpen, setTransactionFormOpen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -71,11 +72,14 @@ export function BookingBlock({
 
   const undoCancel = async () => {
     try {
+      setUndoing(true);
       setError(null);
       await tripApi.uncancelBooking(tripId, booking.id);
       await onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to undo cancel');
+    } finally {
+      setUndoing(false);
     }
   };
 
@@ -170,7 +174,7 @@ export function BookingBlock({
           <Button size="compact-xs" variant="light" disabled={actionsDisabled} onClick={() => setDialog('book')}>Mark as booked</Button>
         )}
         {status === 'cancelled' && (
-          <Button size="compact-xs" variant="light" disabled={actionsDisabled} onClick={undoCancel}>Undo cancel</Button>
+          <Button size="compact-xs" variant="light" loading={undoing} disabled={actionsDisabled} onClick={undoCancel}>Undo cancel</Button>
         )}
       </Group>
 
@@ -192,7 +196,7 @@ export function BookingBlock({
         </Stack>
       )}
 
-      {journeyPriceLines(booking, elements).map(line => <Text key={line} size="sm">{line}</Text>)}
+      {journeyPriceLines(booking, elements).map(line => <Text key={line.elementId} size="sm">{line.text}</Text>)}
       <Text size="sm" c="dimmed">{status === 'cancelled' ? previousBookingLine(booking) : bookingMoneyLine(booking)}</Text>
       {summary && (summary.remainingCash > 0 || summary.remainingPoints > 0) && <Text size="sm" fw={600}>{summary.label}</Text>}
       <BookingHistory tripId={tripId} booking={booking} bookings={bookings} elements={elements} refreshKey={refreshKey} onChanged={onChanged} />

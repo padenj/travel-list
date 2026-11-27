@@ -46,7 +46,7 @@ export function BookingHistory({ tripId, booking, bookings, elements, refreshKey
                   </Button>
                 </Group>
                 {prices.length > 0
-                  ? prices.map(line => <Text key={line} size="xs" c="dimmed">{line}</Text>)
+                  ? prices.map(line => <Text key={line.elementId} size="xs" c="dimmed">{line.text}</Text>)
                   : totalLabel && <Text size="xs" c="dimmed">{`Total ${totalLabel}`}</Text>}
                 <Text size="xs">{previousBookingLine(b)}</Text>
                 {transactionsFor === b.id && (
