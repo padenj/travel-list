@@ -165,4 +165,95 @@ describe('booking lifecycle routes', () => {
       expect(res.body.error).toBe('Only planned bookings can be marked as booked');
     });
   });
+
+  describe('trip scoping', () => {
+    it('404s for a booking that belongs to another trip', async () => {
+      const { TripRepository } = await import('../repositories/tripRepository');
+      const { BookingRepository } = await import('../repositories/bookingRepository');
+      const other = await new TripRepository().createTrip(t.seed.familyId, { name: 'Other', startDate: '2027-05-01', endDate: '2027-05-08' });
+      const foreign = await new BookingRepository().createBooking(other.id, { elementIds: [], travelerIds: [] } as any);
+      const body = { cancelledAt: '2027-01-05' };
+      expect((await t.post(`/bookings/${foreign.id}/cancel`, body)).status).toBe(404);
+      expect((await t.post(`/bookings/${foreign.id}/uncancel`)).status).toBe(404);
+      expect((await t.post(`/bookings/${foreign.id}/rebook`, { cancel: body, booking: {} })).status).toBe(404);
+      expect((await t.post(`/bookings/${foreign.id}/book`, {})).status).toBe(404);
+    });
+  });
+
+  describe('uncancel on a stay', () => {
+    it('409s when the stay already has another active booking', async () => {
+      const stay = await t.stay({ confirmationNumber: 'H1', dueAtBookingCash: 100 });
+      const old = await t.stayBooking(stay.body.id);
+      await t.post(`/bookings/${old.id}/cancel`, { cancelledAt: '2027-01-05' });
+      const { BookingRepository } = await import('../repositories/bookingRepository');
+      await new BookingRepository().createBooking(t.tripId, { elementIds: [stay.body.id], travelerIds: [] } as any);
+      const res = await t.post(`/bookings/${old.id}/uncancel`);
+      expect(res.status).toBe(409);
+      expect((await t.get(`/bookings/${old.id}`)).body.status).toBe('cancelled');
+    });
+  });
+
+  describe('first payment matches the booking dues', () => {
+    async function plannedFlight(travelerCount: number) {
+      const flight = await t.flight();
+      const travelers = [await t.traveler('A'), await t.traveler('B')].slice(0, travelerCount);
+      const planned = await t.post('/bookings', {
+        elementIds: [flight], travelerIds: travelers, status: 'planned', journeyPrices: [{ elementId: flight, priceCash: 100 }],
+      });
+      return { flight, travelers, planned: planned.body };
+    }
+
+    it('/book with fewer travelers charges the recomputed dues', async () => {
+      const { travelers, planned } = await plannedFlight(2);
+      expect(planned.dueAtBookingCash).toBe(200);
+      const res = await t.post(`/bookings/${planned.id}/book`, { travelerIds: [travelers[0]], firstTransaction: { transactionDate: '2027-01-05' } });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ dueAtBookingCash: 100, actualTotalCash: 100 });
+    });
+
+    it('/book with new prices and fewer travelers charges the new dues', async () => {
+      const { flight, travelers, planned } = await plannedFlight(2);
+      const res = await t.post(`/bookings/${planned.id}/book`, {
+        travelerIds: [travelers[0]], journeyPrices: [{ elementId: flight, priceCash: 80 }], firstTransaction: { transactionDate: '2027-01-05' },
+      });
+      expect(res.body).toMatchObject({ dueAtBookingCash: 80, actualTotalCash: 80 });
+    });
+
+    it('/book merges a single due field over the current dues', async () => {
+      const { planned } = await (async () => {
+        const stay = await t.stay({ dueAtBookingCash: 300, dueAtBookingPoints: 5000 });
+        const created = await t.stayBooking(stay.body.id);
+        const { BookingRepository } = await import('../repositories/bookingRepository');
+        await new BookingRepository().setStatus(created.id, 'planned');
+        return { planned: created };
+      })();
+      const res = await t.post(`/bookings/${planned.id}/book`, { dueAtBookingCash: 280, firstTransaction: { transactionDate: '2027-01-05' } });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ dueAtBookingCash: 280, dueAtBookingPoints: 5000, actualTotalCash: 280, actualTotalPoints: 5000 });
+    });
+
+    it('/rebook with fewer travelers and prices charges the new dues', async () => {
+      const { booking, flight, dad } = await paidFlight();
+      const mom = await t.traveler('Mom');
+      expect((await t.post(`/bookings/${booking.id}/travelers`, { participantId: mom })).body.travelerIds).toHaveLength(2);
+      const res = await t.post(`/bookings/${booking.id}/rebook`, {
+        cancel: { cancelledAt: '2027-01-05' },
+        booking: { travelerIds: [dad], journeyPrices: [{ elementId: flight, priceCash: 90 }], firstTransaction: { transactionDate: '2027-01-05' } },
+      });
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({ dueAtBookingCash: 90, actualTotalCash: 90 });
+    });
+  });
+
+  describe('travelerIds validation', () => {
+    it('400s on duplicate or non-string ids in rebook and book', async () => {
+      const { booking, dad } = await paidFlight();
+      const dup = await t.post(`/bookings/${booking.id}/rebook`, { cancel: { cancelledAt: '2027-01-05' }, booking: { travelerIds: [dad, dad] } });
+      expect(dup.status).toBe(400);
+      expect((await t.post(`/bookings/${booking.id}/rebook`, { cancel: { cancelledAt: '2027-01-05' }, booking: { travelerIds: [5] } })).status).toBe(400);
+      expect((await t.get(`/bookings/${booking.id}`)).body.status).toBe('booked');
+      const planned = await t.post('/bookings', { elementIds: [await t.flight('G', '2027-02-01')], travelerIds: [dad], status: 'planned' });
+      expect((await t.post(`/bookings/${planned.body.id}/book`, { travelerIds: [dad, dad] })).status).toBe(400);
+    });
+  });
 });

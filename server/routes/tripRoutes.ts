@@ -3,14 +3,14 @@ import { TripRepository } from '../repositories/tripRepository';
 import { TripElementRepository } from '../repositories/tripElementRepository';
 import { TripElementConfirmationRepository } from '../repositories/tripElementConfirmationRepository';
 import { TripParticipantRepository } from '../repositories/tripParticipantRepository';
-import { BookingRepository, BookingConflictError, pickBookingInput } from '../repositories/bookingRepository';
+import { Booking, BookingRepository, BookingConflictError, pickBookingInput } from '../repositories/bookingRepository';
 import { LodgingRoomRepository, RoomConflictError } from '../repositories/lodgingRoomRepository';
 import { StayService } from '../services/stayService';
 import { BookingLifecycleService, BookingStateError } from '../services/bookingLifecycleService';
 import { CancelInput, parseCancelInput } from '../utils/cancelInput';
 import { BookingService } from '../services/bookingService';
 import { parseFirstTransaction } from '../utils/firstTransaction';
-import { JourneyPriceInput, journeyDues, journeyPricesError, normalizeJourneyPrices } from '../utils/journeyPrices';
+import { JourneyPriceInput, journeyDues, journeyPricesError, normalizeJourneyPrices, pruneJourneyPrices } from '../utils/journeyPrices';
 import { BookingTransactionRepository } from '../repositories/bookingTransactionRepository';
 import { PaymentMethodRepository } from '../repositories/paymentMethodRepository';
 import { FlightTravelerSeatRepository } from '../repositories/flightTravelerSeatRepository';
@@ -865,9 +865,22 @@ tripRouter.post('/:tripId/bookings/:id/uncancel', authMiddleware, tripAccessMidd
   }
 });
 
-// Validates booking fields shared by rebook and mark-as-booked. `travelerIds` is the booking's travelers after the request.
+// The dues the booking will have once `body` is applied, so the first payment matches them.
+function duesAfterUpdate(body: any, current: Booking | null, travelerIds: string[]): { dueAtBookingCash?: unknown; dueAtBookingPoints?: unknown } {
+  // Changing travelers re-derives dues from the existing per-person prices.
+  if (current && body.travelerIds !== undefined && current.journeyPrices.length > 0) {
+    return journeyDues(pruneJourneyPrices(current.journeyPrices, current.elementIds, travelerIds), travelerIds);
+  }
+  return {
+    dueAtBookingCash: 'dueAtBookingCash' in body ? body.dueAtBookingCash : current?.dueAtBookingCash,
+    dueAtBookingPoints: 'dueAtBookingPoints' in body ? body.dueAtBookingPoints : current?.dueAtBookingPoints,
+  };
+}
+
+// Validates booking fields shared by rebook and mark-as-booked. `current` is the booking being updated (null for a rebook,
+// whose new booking starts empty); `travelerIds` is the booking's travelers after the request.
 async function lifecycleBookingError(
-  tripId: string, familyId: string, kind: string, body: any, elementIds: string[], travelerIds: string[], currentDues: object,
+  tripId: string, familyId: string, kind: string, body: any, elementIds: string[], travelerIds: string[], current: Booking | null,
 ): Promise<{ error?: string; first?: ReturnType<typeof parseFirstTransaction>['value'] }> {
   if (body.status !== undefined) return { error: 'Use the booking actions to change status' };
   if (body.elementIds !== undefined) return { error: 'A rebooked booking keeps the same flights or stay' };
@@ -875,6 +888,8 @@ async function lifecycleBookingError(
     if (!Array.isArray(body.travelerIds)) return { error: 'travelerIds must be an array' };
     if (kind === 'hotel') return { error: 'Stay travelers are set on rooms' };
     if (body.travelerIds.length === 0) return { error: 'At least one travelerId is required' };
+    if (body.travelerIds.some((id: unknown) => typeof id !== 'string')) return { error: 'travelerIds must be strings' };
+    if (new Set(body.travelerIds).size !== body.travelerIds.length) return { error: 'travelerIds must not repeat' };
     const foreign = await findForeignBookingRef(tripId, [], body.travelerIds);
     if (foreign) return { error: foreign };
   }
@@ -882,7 +897,7 @@ async function lifecycleBookingError(
   if (fieldsError) return { error: fieldsError };
   const prices = checkJourneyPrices(body.journeyPrices, kind, elementIds, travelerIds);
   if (prices.error) return { error: prices.error };
-  const dues = prices.dues ?? ('dueAtBookingCash' in body || 'dueAtBookingPoints' in body ? body : currentDues);
+  const dues = prices.dues ?? duesAfterUpdate(body, current, travelerIds);
   const first = parseFirstTransaction(body.firstTransaction, dues);
   if (first.error) return { error: first.error };
   if (first.value) {
@@ -910,7 +925,7 @@ tripRouter.post('/:tripId/bookings/:id/rebook', authMiddleware, tripAccessMiddle
     if (!body || typeof body !== 'object' || Array.isArray(body)) return res.status(400).json({ error: 'booking must be an object' });
     const kind = await bookingKind(old.elementIds);
     const checked = await lifecycleBookingError(
-      req.trip!.id, req.trip!.family_id, kind, body, old.elementIds, body.travelerIds ?? old.travelerIds, {},
+      req.trip!.id, req.trip!.family_id, kind, body, old.elementIds, body.travelerIds ?? old.travelerIds, null,
     );
     if (checked.error) return res.status(400).json({ error: checked.error });
     const created = await bookingLifecycleService.rebook(req.params.id, cancel.value!, lifecycleBookingInput(body) as any, checked.first ?? null);
@@ -928,7 +943,7 @@ tripRouter.post('/:tripId/bookings/:id/book', authMiddleware, tripAccessMiddlewa
     const kind = await bookingKind(booking.elementIds);
     const checked = await lifecycleBookingError(
       req.trip!.id, req.trip!.family_id, kind, body, booking.elementIds, body.travelerIds ?? booking.travelerIds,
-      { dueAtBookingCash: booking.dueAtBookingCash, dueAtBookingPoints: booking.dueAtBookingPoints },
+      booking,
     );
     if (checked.error) return res.status(400).json({ error: checked.error });
     const updated = await bookingLifecycleService.markBooked(req.params.id, lifecycleBookingInput(body) as any, checked.first ?? null);
