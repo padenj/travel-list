@@ -87,7 +87,6 @@ export interface Booking {
   updatedAt: string;
   elementIds: string[];
   travelerIds: string[];
-  currentConfirmationNumber: string | null;
   actualTotalCash: number;
   actualTotalPoints: number;
   coupons: BookingCoupon[];
@@ -205,12 +204,7 @@ export class BookingRepository {
     const travelerMarks = travelerIds.map(() => '?').join(', ');
     return db.all(
       `SELECT b.id AS bookingId,
-              COALESCE(
-                (SELECT t.confirmation_number FROM booking_transactions t
-                 WHERE t.booking_id = b.id AND t.confirmation_number IS NOT NULL AND t.confirmation_number != ''
-                 ORDER BY t.created_at DESC LIMIT 1),
-                NULLIF(b.confirmation_number, '')
-              ) AS confirmationNumber,
+              NULLIF(b.confirmation_number, '') AS confirmationNumber,
               bl.element_id AS elementId, e.name AS elementName,
               bt.participant_id AS participantId, p.display_name AS travelerName
        FROM bookings b
@@ -384,12 +378,6 @@ export class BookingRepository {
        FROM booking_transactions WHERE booking_id = ?`,
       [row.id]
     );
-    const latestTxnConfirmation = await db.get(
-      `SELECT confirmation_number as confirmationNumber FROM booking_transactions
-       WHERE booking_id = ? AND confirmation_number IS NOT NULL
-       ORDER BY created_at DESC LIMIT 1`,
-      [row.id]
-    );
     const couponRows = await db.all('SELECT * FROM booking_coupons WHERE booking_id = ? ORDER BY position', [row.id]);
 
     return {
@@ -403,7 +391,6 @@ export class BookingRepository {
       travelerIds: travelerRows.map((r: any) => r.participantId),
       actualTotalCash: totals?.totalCash ?? 0,
       actualTotalPoints: totals?.totalPoints ?? 0,
-      currentConfirmationNumber: latestTxnConfirmation?.confirmationNumber || row.confirmationNumber || null,
     };
   }
 }

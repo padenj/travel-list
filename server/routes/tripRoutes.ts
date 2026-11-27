@@ -793,7 +793,7 @@ async function paymentMethodError(familyId: string, value: unknown, current: str
   return null;
 }
 
-const TRANSACTION_UPDATE_KEYS = ['amountCash', 'amountPoints', 'transactionDate', 'confirmationNumber', 'notes', 'paymentMethodId'] as const;
+const TRANSACTION_UPDATE_KEYS = ['amountCash', 'amountPoints', 'transactionDate', 'notes', 'paymentMethodId'] as const;
 
 // ===== Booking transactions =====
 
@@ -816,14 +816,17 @@ tripRouter.post('/:tripId/bookings/:bookingId/transactions', authMiddleware, tri
     if (!booking || booking.tripId !== req.trip!.id) {
       return res.status(404).json({ error: 'Booking not found' });
     }
-    const { amountCash, amountPoints, transactionDate, confirmationNumber, notes, paymentMethodId } = req.body;
+    const { kind, amountCash, amountPoints, transactionDate, notes, paymentMethodId } = req.body;
+    if (kind !== undefined && kind !== 'payment' && kind !== 'refund') {
+      return res.status(400).json({ error: "kind must be 'payment' or 'refund'" });
+    }
     const methodError = await paymentMethodError(req.trip!.family_id, paymentMethodId);
     if (methodError) return res.status(400).json({ error: methodError });
     const transaction = await bookingTransactionRepository.addTransaction(req.params.bookingId, {
+      kind,
       amountCash,
       amountPoints,
       transactionDate,
-      confirmationNumber,
       notes,
       paymentMethodId,
     });
