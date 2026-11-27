@@ -438,7 +438,10 @@ tripRouter.delete('/:tripId/elements/:elementId', authMiddleware, tripAccessMidd
     if (!element || element.tripId !== req.trip!.id) {
       return res.status(404).json({ error: 'Element not found' });
     }
-    await tripElementRepository.deleteElement(req.params.elementId);
+    await withTransaction(await getDb(), async () => {
+      await tripElementRepository.deleteElement(req.params.elementId);
+      await bookingRepository.recomputeDuesForElement(req.params.elementId);
+    });
     res.status(204).send();
   } catch (error) {
     res.status(500).json({ error: 'Failed to delete element' });

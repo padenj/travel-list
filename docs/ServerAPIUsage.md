@@ -250,7 +250,10 @@ This document maps server routes implemented in `server/routes.ts` to their purp
 
 - POST /trips/:tripId/bookings/:id/book
   - Purpose: Planned → booked (400 otherwise). Body is booking fields plus optional `travelerIds` (flights), `journeyPrices` and `firstTransaction`. Fields are merged over the booking's current values, and the first payment is validated against the dues after the update: `dueAtBookingCash` / `dueAtBookingPoints` sent in the body replace the current ones field by field; when `travelerIds` changes on a flight with per-person prices, dues are re-derived from those prices. Duplicate or non-string `travelerIds` → 400. Returns the booking.
-  - Whenever a booking becomes booked (created as booked, uncancel, `book`, a rebook's new booking) the linked elements' `dismissedAt` is cleared.
+  - Whenever a booking becomes booked (created as booked, uncancel, `book`, a rebook's new booking) the linked elements' `dismissedAt` is cleared; so is it when flights are added to a booked booking (`PATCH` `elementIds`, link element).
+
+- DELETE /trips/:tripId/elements/:elementId
+  - Purpose: Soft-deletes the element; in the same transaction the dues of non-cancelled priced bookings linked to it are recomputed from the remaining flights (bookings without price rows keep their stored dues). 204.
 
 - POST /trips/:tripId/elements/:elementId/dismiss, POST …/restore
   - Purpose: Set/clear `dismissedAt` ("Not booking this"). Dismiss is 409 when a linked booking is booked. Return the element.

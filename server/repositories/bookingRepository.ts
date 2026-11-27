@@ -272,6 +272,17 @@ export class BookingRepository {
       [dues.dueAtBookingCash, dues.dueAtBookingPoints, bookingId]);
   }
 
+  // Re-derives dues of priced bookings linked to an element (e.g. after it is deleted); legacy and cancelled bookings keep theirs.
+  async recomputeDuesForElement(elementId: string): Promise<void> {
+    const db = await this.db;
+    const rows: { id: string }[] = await db.all(
+      `SELECT DISTINCT bl.booking_id AS id FROM booking_links bl
+       JOIN bookings b ON b.id = bl.booking_id AND b.status != 'cancelled'
+       WHERE bl.element_id = ? AND EXISTS (SELECT 1 FROM booking_journey_prices jp WHERE jp.booking_id = bl.booking_id)`,
+      [elementId]);
+    for (const { id } of rows) await this.recomputeDues(db, id);
+  }
+
   // A booked element is never dismissed, so becoming booked un-dismisses the booking's elements.
   private async clearDismissals(db: any, bookingId: string): Promise<void> {
     await db.run(
@@ -422,6 +433,7 @@ export class BookingRepository {
       await this.writeCoupons(db, id, updates.coupons);
       if (updates.journeyPrices !== undefined) await this.writeJourneyPrices(db, id, updates.journeyPrices);
       else if (elementIds || travelerIds) await this.pruneJourneyPrices(db, id);
+      if (elementIds && current.status === 'booked') await this.clearDismissals(db, id);
     });
     return this.getBookingById(id) as Promise<Booking>;
   }
@@ -446,10 +458,13 @@ export class BookingRepository {
       await this.assertNoTravelerConflicts(booking.tripId, [elementId], booking.travelerIds, bookingId);
     }
     const db = await this.db;
-    await db.run(
-      `INSERT OR IGNORE INTO booking_links (booking_id, element_id) VALUES (?, ?)`,
-      [bookingId, elementId]
-    );
+    await withTransaction(db, async () => {
+      await db.run(
+        `INSERT OR IGNORE INTO booking_links (booking_id, element_id) VALUES (?, ?)`,
+        [bookingId, elementId]
+      );
+      if (booking?.status === 'booked') await this.clearDismissals(db, bookingId);
+    });
   }
 
   async unlinkElement(bookingId: string, elementId: string): Promise<void> {
