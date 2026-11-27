@@ -146,6 +146,17 @@ describe('20261128_01_booking_status_and_rebook migration', () => {
     await expect(db.run(`UPDATE booking_transactions SET kind = 'gift' WHERE id = 'x1'`)).rejects.toThrow(/CHECK/);
   });
 
+  it('keeps the latest-created confirmation number even when its transaction_date is earlier', async () => {
+    await db.exec(`
+      INSERT INTO bookings (id, trip_id, confirmation_number) VALUES ('b3', 't1', 'ORIG3');
+      INSERT INTO booking_transactions (id, booking_id, amount_cash, transaction_date, confirmation_number, created_at)
+        VALUES ('y1', 'b3', 1, '2027-02-10', 'DATE_LATER', '2027-02-01 10:00:00'),
+               ('y2', 'b3', 1, '2027-02-05', 'CREATED_LATER', '2027-02-02 10:00:00');
+    `);
+    await migration.up({ db });
+    expect((await db.get(`SELECT confirmation_number AS conf FROM bookings WHERE id = 'b3'`)).conf).toBe('CREATED_LATER');
+  });
+
   it('is idempotent', async () => {
     await migration.up({ db });
     await migration.up({ db });
@@ -154,8 +165,15 @@ describe('20261128_01_booking_status_and_rebook migration', () => {
   });
 
   it('down restores the previous schema and keeps rows', async () => {
+    const count = async (table: string) => (await db.get(`SELECT COUNT(*) AS n FROM ${table}`)).n;
+    const links = await count('booking_links');
+    const travelers = await count('booking_travelers');
     await migration.up({ db });
+    expect(await count('booking_links')).toBe(links);
+    expect(await count('booking_travelers')).toBe(travelers);
     await migration.down({ db });
+    expect(await count('booking_links')).toBe(links);
+    expect(await count('booking_travelers')).toBe(travelers);
     expect(await cols(db, 'bookings')).not.toContain('status');
     expect(await cols(db, 'bookings')).not.toContain('replaces_booking_id');
     expect(await cols(db, 'trip_elements')).not.toContain('dismissed_at');

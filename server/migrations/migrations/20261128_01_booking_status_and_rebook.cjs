@@ -76,7 +76,8 @@ async function backfillJourneyPrices(db) {
 
 async function foldConfirmationNumbers(db) {
   const rows = await db.all(`
-    SELECT booking_id AS bookingId, TRIM(confirmation_number) AS conf, transaction_date AS date
+    SELECT booking_id AS bookingId, TRIM(confirmation_number) AS conf, transaction_date AS date,
+           created_at AS createdAt, rowid AS rid
       FROM booking_transactions
      WHERE confirmation_number IS NOT NULL AND TRIM(confirmation_number) != ''
      ORDER BY booking_id, transaction_date, created_at, rowid`);
@@ -88,7 +89,8 @@ async function foldConfirmationNumbers(db) {
   for (const [bookingId, list] of byBooking) {
     const booking = await db.get('SELECT notes, confirmation_number AS conf FROM bookings WHERE id = ?', [bookingId]);
     if (!booking) continue;
-    const latest = list[list.length - 1].conf;
+    // Matches the app's currentConfirmationNumber: newest created_at wins, ties broken by insertion order.
+    const latest = list.reduce((a, r) => (r.createdAt > a.createdAt || (r.createdAt === a.createdAt && r.rid > a.rid) ? r : a)).conf;
     const lines = [];
     if (booking.notes && booking.notes.trim()) lines.push(booking.notes);
     if (booking.conf && booking.conf.trim() && booking.conf.trim() !== latest) lines.push(`Original confirmation ${booking.conf.trim()}`);
