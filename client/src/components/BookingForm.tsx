@@ -6,7 +6,8 @@ import { FirstPaymentFields } from './FirstPaymentFields';
 import { JourneyPriceGrid } from './JourneyPriceGrid';
 import { emptyFirstPayment, firstTransactionForDues } from '../utils/priceEntry';
 import { formatPrice } from '../utils/flightRows';
-import { JourneyGridValue, gridDues, gridFromBooking, gridPayload, syncGrid, validateGrid } from '../utils/journeyPrices';
+import { bookingTotal } from '../utils/bookingChain';
+import { JourneyGridValue, gridDues, gridFromBooking, gridPayload, mergeGrid, syncGrid, validateGrid } from '../utils/journeyPrices';
 import { bookedTravelers, bookingLabel, flightOptionLabel, sortFlightsByDate } from '../utils/bookingCoverage';
 
 interface BookingFormProps {
@@ -60,12 +61,14 @@ export function BookingForm({
   const [error, setError] = useState<string | null>(null);
 
   const taken = bookedTravelers(bookings, elementIds, booking?.id);
-  // The grid follows the ticked flights (in date order) and travelers; typed values survive unticking.
+  // The grid shows the ticked flights (in date order) and travelers; values for unticked ones stay in `grid`.
   const journeyIds = flights.filter(f => elementIds.includes(f.id)).map(f => f.id);
   const priced = syncGrid(grid, journeyIds, travelerIds);
   const extraTravelers = newTravelerName.trim() ? 1 : 0;
   const dues = gridDues(priced, [...travelerIds, ...(extraTravelers ? ['__new'] : [])]);
   const dueLabel = formatPrice(dues.dueAtBookingCash, dues.dueAtBookingPoints);
+  const storedTotal = booking && !(booking.journeyPrices?.length) ? bookingTotal(booking) : null;
+  const storedTotalLabel = storedTotal ? formatPrice(storedTotal.cash, storedTotal.points) : '';
   const offerPayment = !booking && !planned && Boolean(dueLabel);
 
   const save = async () => {
@@ -173,12 +176,17 @@ export function BookingForm({
       <Box mt="sm">
         <JourneyPriceGrid
           value={priced}
-          onChange={setGrid}
+          onChange={next => setGrid(mergeGrid(grid, next))}
           flights={flights}
           travelers={participants.filter(p => travelerIds.includes(p.id))}
           extraTravelers={extraTravelers}
         />
       </Box>
+      {storedTotalLabel && (
+        <Text size="xs" c="dimmed" mt="xs">
+          Current total {storedTotalLabel} (entered as a total). Entering per-person prices replaces it.
+        </Text>
+      )}
       {offerPayment && (
         <Box mt="xs">
           <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} amountLabel={dueLabel} />

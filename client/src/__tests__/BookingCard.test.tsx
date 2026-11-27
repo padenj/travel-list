@@ -334,4 +334,47 @@ describe('BookingCard', () => {
     await waitFor(() => expect(api.updateBooking).toHaveBeenCalled());
     expect(api.updateBooking.mock.calls[0][2]).not.toHaveProperty('journeyPrices');
   }, 15000);
+
+  it('shows a legacy booking\'s stored total and says per-person prices replace it', async () => {
+    const user = userEvent.setup();
+    renderCard({ bookings: [makeBooking({ dueAtBookingCash: 754.4, dueLaterCash: 70 }), b2] });
+    await user.click(screen.getAllByRole('button', { name: /edit booking/i })[0]);
+    expect(screen.getByText('Current total $824.40 (entered as a total). Entering per-person prices replaces it.')).toBeTruthy();
+  }, 15000);
+
+  it('does not show the legacy total line for a booking with per-person prices', async () => {
+    const user = userEvent.setup();
+    const priced = makeBooking({
+      dueAtBookingCash: 11.2,
+      journeyPrices: [{ elementId: 'el-1', priceCash: 5.6, pricePoints: null, travelerPrices: [] }],
+    });
+    renderCard({ bookings: [priced, b2] });
+    await user.click(screen.getAllByRole('button', { name: /edit booking/i })[0]);
+    expect(screen.queryByText(/entered as a total/)).toBeNull();
+  }, 15000);
+
+  it('keeps a price typed for a flight that is unticked and ticked again', async () => {
+    const user = userEvent.setup();
+    renderCard();
+    await user.click(screen.getByRole('button', { name: '+ Booking' }));
+    await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs cash'), '5');
+    await user.click(checkbox('MCO → DEN · Sep 5 · 1 leg'));
+    await user.click(checkbox('DEN → MCO · Aug 29 · 2 legs'));
+    await user.type(screen.getByLabelText('MCO → DEN · Sep 5 · 1 leg cash'), '7');
+    await user.click(checkbox('DEN → MCO · Aug 29 · 2 legs'));
+    expect((screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs cash') as HTMLInputElement).value).toBe('5');
+    expect((screen.getByLabelText('MCO → DEN · Sep 5 · 1 leg cash') as HTMLInputElement).value).toBe('7');
+  }, 15000);
+
+  it('sends no first payment after switching from Booked with "Also record payment" to Planned', async () => {
+    const user = userEvent.setup();
+    renderCard();
+    await user.click(screen.getByRole('button', { name: '+ Booking' }));
+    await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs cash'), '150');
+    await user.click(screen.getByLabelText('Also record payment'));
+    await user.click(screen.getByRole('radio', { name: 'Planned' }));
+    await user.click(screen.getByRole('button', { name: 'Save booking' }));
+    await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith('trip-1', expect.objectContaining({ status: 'planned' })));
+    expect(api.createBooking.mock.calls[0][1]).not.toHaveProperty('firstTransaction');
+  }, 15000);
 });

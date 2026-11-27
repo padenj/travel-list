@@ -53,6 +53,17 @@ export function syncGrid(value: JourneyGridValue, elementIds: string[], traveler
   return { ...value, journeys };
 }
 
+// Folds an edit made on a synced (narrowed) copy back into the full grid, so values typed for
+// currently unticked flights/travelers aren't lost.
+export function mergeGrid(full: JourneyGridValue, edited: JourneyGridValue): JourneyGridValue {
+  const editedIds = new Set(edited.journeys.map(j => j.elementId));
+  const journeys = edited.journeys.map(row => {
+    const old = full.journeys.find(j => j.elementId === row.elementId);
+    return old ? { ...row, travelers: { ...old.travelers, ...row.travelers } } : row;
+  });
+  return { ...edited, journeys: [...journeys, ...full.journeys.filter(j => !editedIds.has(j.elementId))] };
+}
+
 // Sets a journey's default; travelers that still matched the old default follow it.
 export function setJourneyDefault(value: JourneyGridValue, elementId: string, price: PriceDraft): JourneyGridValue {
   return {

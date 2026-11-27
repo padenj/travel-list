@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Booking } from '../types/trip';
 import {
-  JourneyGridValue, gridDues, gridFromBooking, gridPayload, gridTotals, journeyPriceLabel, setJourneyDefault, setPerTraveler, setTravelerPrice, syncGrid, validateGrid,
+  JourneyGridValue, gridDues, gridFromBooking, gridPayload, gridTotals, journeyPriceLabel, mergeGrid, setJourneyDefault, setPerTraveler, setTravelerPrice, syncGrid, validateGrid,
 } from '../utils/journeyPrices';
 
 const booking = (over: Partial<Booking> = {}): Booking => ({
@@ -133,5 +133,19 @@ describe('setPerTraveler', () => {
     const on = setPerTraveler(off, true);
     expect(on.perTraveler).toBe(true);
     expect(on.journeys[0].travelers).toEqual({ dad: { cash: '5.6', points: '12000' }, mom: { cash: '5.6', points: '0' } });
+  });
+});
+
+describe('mergeGrid', () => {
+  it('keeps rows and traveler entries that the edited copy dropped', () => {
+    const full = gridFromBooking(booking(), ['out', 'back'], ['dad', 'mom']);
+    const synced = syncGrid(full, ['out'], ['dad']);
+    const edited = setJourneyDefault(synced, 'out', { cash: '9', points: '' });
+    const merged = mergeGrid(full, edited);
+    expect(merged.journeys.map(j => j.elementId).sort()).toEqual(['back', 'out']);
+    const out = merged.journeys.find(j => j.elementId === 'out')!;
+    expect(out.price).toEqual({ cash: '9', points: '' });
+    expect(out.travelers.mom).toEqual(full.journeys[0].travelers.mom);
+    expect(merged.journeys.find(j => j.elementId === 'back')).toEqual(full.journeys[1]);
   });
 });
