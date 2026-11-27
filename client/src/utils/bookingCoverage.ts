@@ -34,7 +34,7 @@ export function flightOptionLabel(element: TripElement): string {
 }
 
 export function bookingLabel(booking: Booking): string {
-  return booking.currentConfirmationNumber || 'no confirmation #';
+  return booking.confirmationNumber || 'no confirmation #';
 }
 
 // participantId -> the other booking that already has them on any of `elementIds`.

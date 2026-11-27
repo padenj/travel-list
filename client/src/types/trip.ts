@@ -31,6 +31,7 @@ export interface TripElement {
   hotelDetails?: HotelDetails;
   rooms?: LodgingRoom[];
   bookingId?: string | null;
+  dismissedAt?: string | null;
   carRentalDetails?: CarRentalDetails;
   activityDetails?: ActivityDetails;
 }
@@ -196,6 +197,22 @@ export interface BookingMoneyFields {
   payAt?: PayAt;
 }
 
+export type BookingStatus = 'planned' | 'booked' | 'cancelled';
+
+export interface TravelerPrice {
+  participantId: string;
+  priceCash: number | null;
+  pricePoints: number | null;
+}
+
+// Per-person price for one journey (flight element) on a booking; `travelerPrices` are overrides.
+export interface JourneyPrice {
+  elementId: string;
+  priceCash: number | null;
+  pricePoints: number | null;
+  travelerPrices: TravelerPrice[];
+}
+
 export interface Booking extends BookingMoneyFields {
   id: string;
   tripId: string;
@@ -208,10 +225,24 @@ export interface Booking extends BookingMoneyFields {
   updatedAt: string;
   elementIds: string[];
   travelerIds: string[];
-  currentConfirmationNumber: string | null;
+  /** Net of refunds. */
   actualTotalCash: number;
   actualTotalPoints: number;
   coupons?: BookingCoupon[];
+  /** Missing means 'booked' (older fixtures). */
+  status?: BookingStatus;
+  replacesBookingId?: string | null;
+  cancelledAt?: string | null;
+  journeyPrices?: JourneyPrice[];
+  refundedCash?: number;
+  refundedPoints?: number;
+}
+
+export interface JourneyPricePayload {
+  elementId: string;
+  priceCash: number | null;
+  pricePoints: number | null;
+  travelerPrices?: TravelerPrice[];
 }
 
 export interface CreateBookingPayload extends BookingMoneyFields {
@@ -224,17 +255,22 @@ export interface CreateBookingPayload extends BookingMoneyFields {
   travelerIds: string[];
   coupons?: Omit<BookingCoupon, 'id'>[];
   firstTransaction?: FirstTransactionPayload;
+  status?: 'planned' | 'booked';
+  journeyPrices?: JourneyPricePayload[];
 }
 
-export type StayBookingPayload = Omit<CreateBookingPayload, 'elementIds' | 'travelerIds' | 'firstTransaction'>;
+export type StayBookingPayload = Omit<CreateBookingPayload, 'elementIds' | 'travelerIds' | 'firstTransaction' | 'journeyPrices'>;
+
+export type TransactionKind = 'payment' | 'refund';
 
 export interface BookingTransaction {
   id: string;
   bookingId: string;
+  /** Missing means 'payment'. Refund amounts are positive. */
+  kind?: TransactionKind;
   amountCash: number;
   amountPoints: number;
   transactionDate: string;
-  confirmationNumber: string | null;
   notes: string | null;
   paymentMethodId?: string | null;
   paymentMethodNickname?: string | null;
@@ -242,13 +278,36 @@ export interface BookingTransaction {
 }
 
 export interface AddBookingTransactionPayload {
+  kind?: TransactionKind;
   amountCash?: number;
   amountPoints?: number;
   transactionDate?: string;
-  confirmationNumber?: string | null;
   notes?: string | null;
   paymentMethodId?: string | null;
 }
+
+export interface RefundPayload {
+  amountCash?: number;
+  amountPoints?: number;
+  transactionDate?: string;
+  paymentMethodId?: string | null;
+  notes?: string | null;
+}
+
+export interface CancelPayload {
+  cancelledAt: string;
+  refund?: RefundPayload | null;
+}
+
+// Fields for a replacement or newly-booked booking. Flights/stay are kept from the old booking.
+export type LifecycleBookingPayload = Partial<Omit<CreateBookingPayload, 'elementIds' | 'status'>>;
+
+export interface RebookPayload {
+  cancel: CancelPayload;
+  booking: LifecycleBookingPayload;
+}
+
+export type MarkBookedPayload = Omit<LifecycleBookingPayload, 'travelerIds'>;
 
 export interface FirstTransactionPayload {
   transactionDate: string;

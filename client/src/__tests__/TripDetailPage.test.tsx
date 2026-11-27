@@ -155,8 +155,7 @@ describe('TripDetailPage', () => {
     api.listBookings.mockResolvedValue([
       {
         id: 'b-1', tripId: 'trip-1', confirmationNumber: 'ABC123', advertisedPriceCash: 500, advertisedPricePoints: null,
-        loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '', elementIds: ['el-1'], travelerIds: [],
-        currentConfirmationNumber: 'ABC123', actualTotalCash: 0, actualTotalPoints: 0,
+        loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '', elementIds: ['el-1'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0,
       },
     ]);
 
@@ -209,8 +208,7 @@ describe('TripDetailPage', () => {
       rooms: [{ id: 'r-1', elementId: 'h-1', position: 0, roomType: null, beds: [], description: null, amenities: [], otherAmenities: null, travelerIds: [] }],
       hotelDetails: { address: '1 Beach Rd', phone: null, website: null, checkInDate: '2026-09-01', checkInTime: null, checkOutDate: '2026-09-03', checkOutTime: null, destinationId: null } };
     api.listElements.mockResolvedValue([hotel]);
-    api.listBookings.mockResolvedValue([{ id: 'b-1', tripId: 'trip-1', elementIds: ['h-1'], travelerIds: [], confirmationNumber: 'H-1',
-      currentConfirmationNumber: 'H-1', advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null, notes: null,
+    api.listBookings.mockResolvedValue([{ id: 'b-1', tripId: 'trip-1', elementIds: ['h-1'], travelerIds: [], confirmationNumber: 'H-1', advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null, notes: null,
       createdAt: '', updatedAt: '', actualTotalCash: 0, actualTotalPoints: 0, bookingSite: 'Expedia', siteItineraryNumber: '7231004' }]);
     renderPage();
     await user.click(await screen.findByRole('button', { name: 'Open Resort' }));
@@ -332,7 +330,7 @@ describe('TripDetailPage', () => {
     const user = userEvent.setup();
     const booking = {
       id: 'b1', tripId: 'trip-1', confirmationNumber: 'ABC', advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null,
-      notes: null, createdAt: '', updatedAt: '', elementIds: ['el-7'], travelerIds: [], currentConfirmationNumber: 'ABC', actualTotalCash: 0, actualTotalPoints: 0,
+      notes: null, createdAt: '', updatedAt: '', elementIds: ['el-7'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0,
     };
     api.listElements.mockResolvedValue([twoLegFlight()]);
     api.listBookings.mockResolvedValue([booking]);

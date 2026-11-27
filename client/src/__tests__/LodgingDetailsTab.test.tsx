@@ -18,8 +18,7 @@ const element: TripElement = {
 
 const booking: Booking = {
   id: 'b1', tripId: 't1', confirmationNumber: 'H-80000', advertisedPriceCash: 1612, advertisedPricePoints: null,
-  loyaltyProgram: 'World of Hyatt', notes: null, createdAt: '', updatedAt: '', elementIds: ['h1'], travelerIds: [],
-  currentConfirmationNumber: 'H-88213', actualTotalCash: 1430, actualTotalPoints: 0,
+  loyaltyProgram: 'World of Hyatt', notes: null, createdAt: '', updatedAt: '', elementIds: ['h1'], travelerIds: [], actualTotalCash: 1430, actualTotalPoints: 0,
   bookingSite: 'Expedia', siteItineraryNumber: '7231004', advertisedIncludesTaxes: true, advertisedRateCash: 403,
   dueAtBookingCash: 1430, dueLaterCash: 182.4, dueLaterNotes: 'Resort fee', refundability: 'nonrefundable',
   cancellationPolicy: 'No refunds', coupons: [{ id: 'c1', code: 'EXP10', savingsCash: 10, savingsPoints: null, notes: null }],
@@ -76,7 +75,7 @@ describe('LodgingDetailsTab', () => {
 
   it('shows booking, price, payment, cancellation, amenities and coupons', () => {
     renderTab();
-    expect(screen.getByText('Expedia 7231004 · Hotel H-88213 · orig H-80000')).toBeTruthy();
+    expect(screen.getByText('Expedia 7231004 · Hotel H-80000')).toBeTruthy();
     expect(screen.getByText('Loyalty: World of Hyatt')).toBeTruthy();
     expect(screen.getByText('Adv $403.00/nt · $1,612.00 total incl. taxes')).toBeTruthy();
     expect(screen.getByText('Total $1,612.40 · At booking $1,430.00 · At check-in $182.40 (Resort fee)')).toBeTruthy();

@@ -80,7 +80,7 @@ export function buildFlightRows(elements: TripElement[], bookings: Booking[]): F
         .map(b => formatPrice(b.advertisedPriceCash, b.advertisedPricePoints))
         .filter(Boolean);
       const confirmations = linked
-        .map(b => b.currentConfirmationNumber ?? b.confirmationNumber)
+        .map(b => b.confirmationNumber)
         .filter((c): c is string => Boolean(c));
 
       return {

@@ -8,8 +8,7 @@ import { Booking } from '../types/trip';
 
 const booking = (over: Partial<Booking> = {}): Booking => ({
   id: 'b1', tripId: 't1', confirmationNumber: null, advertisedPriceCash: null, advertisedPricePoints: null,
-  loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '', elementIds: ['h1'], travelerIds: [],
-  currentConfirmationNumber: null, actualTotalCash: 0, actualTotalPoints: 0, ...over,
+  loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '', elementIds: ['h1'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0, ...over,
 });
 
 describe('lodging labels', () => {

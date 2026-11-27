@@ -41,11 +41,9 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function bookingLine(b: Booking): string {
-  const conf = b.currentConfirmationNumber ?? b.confirmationNumber;
   return [
     [b.bookingSite, b.siteItineraryNumber].filter(Boolean).join(' '),
-    conf ? `Hotel ${conf}` : '',
-    b.confirmationNumber && b.confirmationNumber !== conf ? `orig ${b.confirmationNumber}` : '',
+    b.confirmationNumber ? `Hotel ${b.confirmationNumber}` : '',
   ].filter(Boolean).join(' · ');
 }
 

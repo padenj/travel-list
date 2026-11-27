@@ -20,7 +20,7 @@ import type { BookingTransaction } from '../types/trip';
 
 const txn: BookingTransaction = {
   id: 't1', bookingId: 'b1', amountCash: 5, amountPoints: 2000, transactionDate: '2026-11-27',
-  confirmationNumber: null, notes: 'Fee breakdown', paymentMethodId: 'pm1', paymentMethodNickname: 'Southwest CC 1234', createdAt: '',
+  notes: 'Fee breakdown', paymentMethodId: 'pm1', paymentMethodNickname: 'Southwest CC 1234', createdAt: '',
 };
 
 function renderModal(props: Partial<React.ComponentProps<typeof TransactionFormModal>> = {}) {

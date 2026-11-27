@@ -58,13 +58,13 @@ function makeBooking(extra: Partial<Booking> = {}): Booking {
   return {
     id: 'b1', tripId: 'trip-1', confirmationNumber: 'ABC123', advertisedPriceCash: 412, advertisedPricePoints: null,
     loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '',
-    elementIds: ['el-1', 'el-2'], travelerIds: ['p1'], currentConfirmationNumber: 'ABC123', actualTotalCash: 0, actualTotalPoints: 0,
+    elementIds: ['el-1', 'el-2'], travelerIds: ['p1'], actualTotalCash: 0, actualTotalPoints: 0,
     ...extra,
   };
 }
 
 const b1 = makeBooking();
-const b2 = makeBooking({ id: 'b2', confirmationNumber: 'XYZ999', currentConfirmationNumber: 'XYZ999', elementIds: ['el-2'], travelerIds: ['p2'] });
+const b2 = makeBooking({ id: 'b2', confirmationNumber: 'XYZ999', elementIds: ['el-2'], travelerIds: ['p2'] });
 
 function renderCard(props: Partial<React.ComponentProps<typeof BookingCard>> = {}) {
   const handlers = {
@@ -187,8 +187,8 @@ describe('BookingCard', () => {
   it('deletes a booking after confirming, naming its transactions', async () => {
     const user = userEvent.setup();
     api.listBookingTransactions.mockResolvedValue([
-      { id: 't1', bookingId: 'b1', amountCash: 400, amountPoints: 0, transactionDate: '2026-01-01', confirmationNumber: null, notes: null, createdAt: '' },
-      { id: 't2', bookingId: 'b1', amountCash: 12, amountPoints: 0, transactionDate: '2026-01-02', confirmationNumber: null, notes: null, createdAt: '' },
+      { id: 't1', bookingId: 'b1', amountCash: 400, amountPoints: 0, transactionDate: '2026-01-01', notes: null, createdAt: '' },
+      { id: 't2', bookingId: 'b1', amountCash: 12, amountPoints: 0, transactionDate: '2026-01-02', notes: null, createdAt: '' },
     ]);
     const { onBookingsChanged } = renderCard();
     await screen.findByText('$400.00');
@@ -225,7 +225,7 @@ describe('BookingCard', () => {
   it('drops a flight that no longer exists from elementIds when editing and saving', async () => {
     const user = userEvent.setup();
     const stale = makeBooking({
-      id: 'b-stale', confirmationNumber: 'STALE1', currentConfirmationNumber: 'STALE1',
+      id: 'b-stale', confirmationNumber: 'STALE1',
       elementIds: ['el-1', 'el-deleted'], travelerIds: ['p3'],
     });
     renderCard({ bookings: [stale] });
@@ -240,8 +240,8 @@ describe('BookingCard', () => {
 
   it('allows only one booking form open at a time', async () => {
     const user = userEvent.setup();
-    const first = makeBooking({ id: 'b-first', confirmationNumber: 'AAA111', currentConfirmationNumber: 'AAA111', elementIds: ['el-1'], travelerIds: ['p2'] });
-    const second = makeBooking({ id: 'b-second', confirmationNumber: 'BBB222', currentConfirmationNumber: 'BBB222', elementIds: ['el-1'], travelerIds: ['p3'] });
+    const first = makeBooking({ id: 'b-first', confirmationNumber: 'AAA111', elementIds: ['el-1'], travelerIds: ['p2'] });
+    const second = makeBooking({ id: 'b-second', confirmationNumber: 'BBB222', elementIds: ['el-1'], travelerIds: ['p3'] });
     renderCard({ bookings: [first, second] });
 
     expect(screen.getByRole('button', { name: '+ Booking' })).toBeTruthy();

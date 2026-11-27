@@ -53,7 +53,7 @@ export function buildLodgingRows(elements: TripElement[], bookings: Booking[], d
         priceLabel = `Paid ${formatPrice(b.actualTotalCash, b.actualTotalPoints)}`;
       }
 
-      const confirmation = b ? [b.siteItineraryNumber, b.currentConfirmationNumber].filter(Boolean).join(' / ') || '—' : '—';
+      const confirmation = b ? [b.siteItineraryNumber, b.confirmationNumber].filter(Boolean).join(' / ') || '—' : '—';
       const state = cancelDeadlineState(b?.cancelBy ?? null, now);
       const summary = paymentSummary(b);
       const dest = h?.destinationId ? destinations.find(d => d.id === h.destinationId) : undefined;

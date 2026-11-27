@@ -73,7 +73,7 @@ export function BookingBlock({
     );
   }
 
-  const conf = booking.currentConfirmationNumber;
+  const conf = booking.confirmationNumber;
   const covered = sortFlightsByDate(elements.filter(e => booking.elementIds.includes(e.id)));
   const travelerNames = booking.travelerIds.map(id => participants.find(p => p.id === id)?.displayName ?? 'Unknown traveler');
   const deletePrompt = `Delete ${conf ? `booking ${conf}` : 'this booking'}${
@@ -86,9 +86,6 @@ export function BookingBlock({
       <Group justify="space-between" wrap="nowrap" align="flex-start" gap="xs">
         <Group gap="xs">
           <Text fw={700}>{conf || 'No confirmation number'}</Text>
-          {booking.confirmationNumber && booking.confirmationNumber !== conf && (
-            <Text size="xs" c="dimmed">{`orig ${booking.confirmationNumber}`}</Text>
-          )}
           {travelerNames.map((name, index) => (
             <Badge key={`${name}-${index}`} variant="outline" tt="none" size="sm">{name}</Badge>
           ))}

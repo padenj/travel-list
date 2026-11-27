@@ -44,7 +44,6 @@ function booking(id: string, elementIds: string[], extra: Partial<Booking> = {})
     updatedAt: '',
     elementIds,
     travelerIds: [],
-    currentConfirmationNumber: null,
     actualTotalCash: 0,
     actualTotalPoints: 0,
     ...extra,
@@ -107,14 +106,14 @@ describe('buildFlightRows', () => {
   });
 
   it('uses linked bookings for price, confirmation, count and shared flag', () => {
-    const roundTrip = booking('b1', ['el-1', 'el-2'], { currentConfirmationNumber: 'XYZ789', confirmationNumber: 'ABC123', advertisedPriceCash: 11.2, advertisedPricePoints: 14000 });
+    const roundTrip = booking('b1', ['el-1', 'el-2'], { confirmationNumber: 'ABC123', advertisedPriceCash: 11.2, advertisedPricePoints: 14000 });
     const solo = booking('b2', ['el-1'], { confirmationNumber: 'QRS456' });
     const rows = buildFlightRows([outbound, inbound], [roundTrip, solo]);
-    expect(rows[0].confirmation).toBe('XYZ789, QRS456');
+    expect(rows[0].confirmation).toBe('ABC123, QRS456');
     expect(rows[0].priceLabel).toBe('14,000 pts + $11.20');
     expect(rows[0].priceShared).toBe(true);
     expect(rows[0].bookingCount).toBe(2);
-    expect(rows[1].confirmation).toBe('XYZ789');
+    expect(rows[1].confirmation).toBe('ABC123');
     expect(rows[1].bookingCount).toBe(1);
   });
 

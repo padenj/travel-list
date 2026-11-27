@@ -32,7 +32,7 @@ describe('BookingTransactionList', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (tripApi.listBookingTransactions as any).mockResolvedValue([
-      { id: 't1', bookingId: 'b1', amountCash: 78.98, amountPoints: 0, transactionDate: '2026-01-15', confirmationNumber: null, notes: 'Fee breakdown', paymentMethodId: 'pm1', paymentMethodNickname: 'Visa - 1234', createdAt: '' },
+      { id: 't1', bookingId: 'b1', amountCash: 78.98, amountPoints: 0, transactionDate: '2026-01-15', notes: 'Fee breakdown', paymentMethodId: 'pm1', paymentMethodNickname: 'Visa - 1234', createdAt: '' },
     ]);
   });
 
@@ -46,7 +46,7 @@ describe('BookingTransactionList', () => {
 
   it('shows points, negative amounts, and only a transaction’s own new confirmation number', async () => {
     (tripApi.listBookingTransactions as any).mockResolvedValue([
-      { id: 't1', bookingId: 'b1', amountCash: 157.96, amountPoints: 0, transactionDate: '2026-10-24', confirmationNumber: null, notes: null, createdAt: '' },
+      { id: 't1', bookingId: 'b1', amountCash: 157.96, amountPoints: 0, transactionDate: '2026-10-24', notes: null, createdAt: '' },
       { id: 't2', bookingId: 'b1', amountCash: -20, amountPoints: 5000, transactionDate: '2026-10-26', confirmationNumber: 'XYZ789', notes: null, createdAt: '' },
     ]);
     renderList();

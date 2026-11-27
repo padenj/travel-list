@@ -15,8 +15,7 @@ function stay(id: string, over: Partial<TripElement> = {}, checkIn = '2027-03-01
 function booking(elementId: string, over: Partial<Booking> = {}): Booking {
   return {
     id: `b-${elementId}`, tripId: 't1', confirmationNumber: null, advertisedPriceCash: null, advertisedPricePoints: null,
-    loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '', elementIds: [elementId], travelerIds: [],
-    currentConfirmationNumber: null, actualTotalCash: 0, actualTotalPoints: 0, ...over,
+    loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '', elementIds: [elementId], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0, ...over,
   };
 }
 
@@ -33,7 +32,7 @@ describe('buildLodgingRows', () => {
   it('builds price with nightly rate, confirm label, room count and remaining', () => {
     const el = stay('h1', { rooms: [{ id: 'r1', elementId: 'h1', position: 0, roomType: 'suite', beds: [], description: null, amenities: [], otherAmenities: null, travelerIds: [] }] });
     const b = booking('h1', {
-      advertisedPriceCash: 1612, advertisedRateCash: 403, siteItineraryNumber: '7231004', currentConfirmationNumber: 'H-88213',
+      advertisedPriceCash: 1612, advertisedRateCash: 403, siteItineraryNumber: '7231004', confirmationNumber: 'H-88213',
       dueAtBookingCash: 1430, dueLaterCash: 182.4, actualTotalCash: 1430, refundability: 'free', cancelBy: '2027-02-27T18:00',
     });
     const [row] = buildLodgingRows([el], [b], [], now);
@@ -56,7 +55,7 @@ describe('buildLodgingRows', () => {
   });
 
   it('uses only whichever confirmation numbers exist', () => {
-    expect(buildLodgingRows([stay('h1')], [booking('h1', { currentConfirmationNumber: 'H-1' })], [], now)[0].confirmation).toBe('H-1');
+    expect(buildLodgingRows([stay('h1')], [booking('h1', { confirmationNumber: 'H-1' })], [], now)[0].confirmation).toBe('H-1');
   });
 
   it('attaches the destination and sorts by check-in', () => {
