@@ -137,14 +137,7 @@ export function journeyPriceLabel(j: JourneyPrice): string {
   return j.travelerPrices.length ? `${base} (varies)` : base;
 }
 
-// On: every traveler starts at the journey default. Off: overrides are ignored (and not sent).
+// Off ignores (and doesn't send) overrides but keeps them, so toggling back on restores them.
 export function setPerTraveler(value: JourneyGridValue, on: boolean): JourneyGridValue {
-  if (!on) return { ...value, perTraveler: false };
-  return {
-    perTraveler: true,
-    journeys: value.journeys.map(j => ({
-      ...j,
-      travelers: Object.fromEntries(Object.keys(j.travelers).map(t => [t, { ...j.price }])),
-    })),
-  };
+  return { ...value, perTraveler: on };
 }

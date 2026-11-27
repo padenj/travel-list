@@ -48,6 +48,39 @@ describe('JourneyPriceGrid', () => {
     expect(screen.getByText('Was 15,000 pts + $5.60/person')).toBeTruthy();
   });
 
+  it('flags a previous price that varied by traveler', () => {
+    const prev = (cash: number | null, points: number | null): JourneyPrice[] => [
+      { elementId: 'out', priceCash: cash, pricePoints: points, travelerPrices: [{ participantId: 'mom', priceCash: 5.6, pricePoints: 0 }] },
+    ];
+    const { unmount } = renderWithMantine(<Harness previous={prev(5.6, 12000)} />);
+    expect(screen.getByText('Was 12,000 pts + $5.60/person (varies)')).toBeTruthy();
+    unmount();
+    renderWithMantine(<Harness previous={prev(null, null)} />);
+    expect(screen.getByText('Was: varies by traveler')).toBeTruthy();
+  });
+
+  it('hides traveler rows when unchecked and totals the default for every traveler', () => {
+    renderWithMantine(<Harness />);
+    fireEvent.change(screen.getByLabelText('MCI → SAN points'), { target: { value: '12000' } });
+    fireEvent.click(screen.getByLabelText('Adjust per traveler'));
+    fireEvent.change(screen.getByLabelText('Mom MCI → SAN points'), { target: { value: '0' } });
+    expect(screen.getByText('Total (2 travelers): 12,000 pts')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Adjust per traveler'));
+    expect(screen.queryByLabelText('Mom MCI → SAN points')).toBeNull();
+    expect(screen.getByText('Total (2 travelers): 24,000 pts')).toBeTruthy();
+  });
+
+  it('keeps overrides across an off and on round trip', () => {
+    renderWithMantine(<Harness />);
+    fireEvent.change(screen.getByLabelText('MCI → SAN points'), { target: { value: '12000' } });
+    fireEvent.click(screen.getByLabelText('Adjust per traveler'));
+    fireEvent.change(screen.getByLabelText('Mom MCI → SAN points'), { target: { value: '0' } });
+    fireEvent.click(screen.getByLabelText('Adjust per traveler'));
+    fireEvent.click(screen.getByLabelText('Adjust per traveler'));
+    expect((screen.getByLabelText('Mom MCI → SAN points') as HTMLInputElement).value).toBe('0');
+    expect(screen.getByText('Total (2 travelers): 12,000 pts')).toBeTruthy();
+  });
+
   it('counts travelers who are not created yet', () => {
     renderWithMantine(<Harness extraTravelers={1} />);
     fireEvent.change(screen.getByLabelText('MCI → SAN cash'), { target: { value: '10' } });

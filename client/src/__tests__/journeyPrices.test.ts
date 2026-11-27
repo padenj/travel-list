@@ -126,11 +126,12 @@ describe('traveler rows', () => {
 });
 
 describe('setPerTraveler', () => {
-  it('turning on copies each journey default to every traveler; turning off keeps values but ignores them', () => {
+  it('toggling off then on keeps per-traveler overrides', () => {
     const grid = gridFromBooking(booking(), ['out', 'back'], ['dad', 'mom']);
     const off = setPerTraveler(grid, false);
     expect(off.perTraveler).toBe(false);
     const on = setPerTraveler(off, true);
-    expect(on.journeys[0].travelers).toEqual({ dad: { cash: '5.6', points: '12000' }, mom: { cash: '5.6', points: '12000' } });
+    expect(on.perTraveler).toBe(true);
+    expect(on.journeys[0].travelers).toEqual({ dad: { cash: '5.6', points: '12000' }, mom: { cash: '5.6', points: '0' } });
   });
 });

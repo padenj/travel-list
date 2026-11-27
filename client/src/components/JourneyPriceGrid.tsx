@@ -1,8 +1,9 @@
 import { Box, Checkbox, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { JourneyPrice, TripElement, TripParticipant } from '../types/trip';
 import { flightOptionLabel } from '../utils/bookingCoverage';
+import { formatPrice } from '../utils/flightRows';
 import {
-  JourneyGridValue, PriceDraft, gridTotals, journeyPriceLabel, setJourneyDefault, setPerTraveler, setTravelerPrice,
+  JourneyGridValue, PriceDraft, gridTotals, setJourneyDefault, setPerTraveler, setTravelerPrice,
 } from '../utils/journeyPrices';
 
 interface JourneyPriceGridProps {
@@ -33,6 +34,12 @@ function PriceInputs({ label, value, onChange }: { label: string; value: PriceDr
   );
 }
 
+function wasText(j: JourneyPrice): string {
+  const base = formatPrice(j.priceCash, j.pricePoints);
+  if (!j.travelerPrices.length) return base && `Was ${base}/person`;
+  return base ? `Was ${base}/person (varies)` : 'Was: varies by traveler';
+}
+
 // "Price per person": one row per ticked flight; optionally one row per traveler under each.
 export function JourneyPriceGrid({ value, onChange, flights, travelers, extraTravelers = 0, previous }: JourneyPriceGridProps) {
   const ids = travelers.map(t => t.id);
@@ -48,11 +55,11 @@ export function JourneyPriceGrid({ value, onChange, flights, travelers, extraTra
         const flight = flights.find(f => f.id === row.elementId);
         const label = flight ? flightOptionLabel(flight) : 'Flight';
         const was = previous?.find(p => p.elementId === row.elementId);
-        const wasLabel = was ? journeyPriceLabel(was) : '';
+        const wasLabel = was ? wasText(was) : '';
         return (
           <Box key={row.elementId}>
             <Text size="sm">{label}</Text>
-            {wasLabel && <Text size="xs" c="dimmed">{`Was ${wasLabel}/person`}</Text>}
+            {wasLabel && <Text size="xs" c="dimmed">{wasLabel}</Text>}
             <PriceInputs label={label} value={row.price} onChange={p => onChange(setJourneyDefault(value, row.elementId, p))} />
             {value.perTraveler && travelers.map(t => (
               <Box key={t.id} pl="md" mt={4}>
