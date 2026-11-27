@@ -446,7 +446,7 @@ Cancellation date, "No refund yet", refund cash/points, refund date, refund-to p
   - `RebookModal`
   - `MarkBookedModal`
 
-New-booking inputs: confirmation number plus `JourneyPriceGrid` for flights, or the stay booking sections for stays, plus "Also record payment". Takes a `previousTotal` prop (the "Was …" hint when rebooking) and falls back to `legacyTotalLabel` for bookings with only a legacy total. Drafts are built and validated by `utils/newBookingDraft.ts` (`validateNewBooking(..., { requirePrice })`; a price is required when marking booked, optional when rebooking).
+New-booking inputs: confirmation number plus `JourneyPriceGrid` for flights, or the stay booking sections for stays, plus "Also record payment". Takes a `previousTotal` prop (the "Was …" hint when rebooking) and falls back to `legacyTotalLabel` for bookings with only a legacy total. Drafts are built and validated by `utils/newBookingDraft.ts` (`validateNewBooking(..., { requirePrice })`; a flight price is required when rebooking, optional when marking booked).
 
 ### RebookModal
 **Used in:**
