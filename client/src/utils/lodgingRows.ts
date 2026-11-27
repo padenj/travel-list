@@ -1,6 +1,7 @@
 import { Booking, TripDestination, TripElement } from '../types/trip';
 import { formatPrice } from './flightRows';
 import { formatMoney } from './money';
+import { ElementStatus, bookingStatus, elementStatus } from './elementStatus';
 import { nightsBetween } from './tripDates';
 import { DeadlineState, cancelDeadlineState, cancelLabel, nightlyPrice, paymentSummary } from './lodging';
 
@@ -13,6 +14,7 @@ export interface LodgingRow {
   priceLabel: string;
   confirmation: string;
   roomCount: number;
+  status: ElementStatus;
   destination: { name: string; color: string | null } | null;
   deadline: { label: string; state: Exclude<DeadlineState, 'none'> } | null;
   remaining: string | null;
@@ -24,13 +26,15 @@ function shortDate(ymd: string | null | undefined): string {
   return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-// The stay's single booking: by bookingId, else the first booking linking only this stay.
+// The stay's booking: by bookingId (the server's active booking), else the non-cancelled one linking only this stay,
+// else the last cancelled one (an archived stay).
 export function stayBooking(element: TripElement, bookings: Booking[]): Booking | null {
   if (element.bookingId) {
     const byId = bookings.find(b => b.id === element.bookingId);
     if (byId) return byId;
   }
-  return bookings.find(b => b.elementIds.length === 1 && b.elementIds[0] === element.id) ?? null;
+  const linked = bookings.filter(b => b.elementIds.length === 1 && b.elementIds[0] === element.id);
+  return linked.find(b => bookingStatus(b) !== 'cancelled') ?? linked[linked.length - 1] ?? null;
 }
 
 export function buildLodgingRows(elements: TripElement[], bookings: Booking[], destinations: TripDestination[], now: Date = new Date()): LodgingRow[] {
@@ -39,6 +43,8 @@ export function buildLodgingRows(elements: TripElement[], bookings: Booking[], d
     .map(element => {
       const h = element.hotelDetails;
       const b = stayBooking(element, bookings);
+      const status = elementStatus(element, bookings);
+      const booked = b !== null && bookingStatus(b) === 'booked';
       const nights = nightsBetween(h?.checkInDate, h?.checkOutDate);
       const dateLabel = h?.checkInDate && h?.checkOutDate
         ? `${shortDate(h.checkInDate)} → ${shortDate(h.checkOutDate)}${nights ? ` · ${nights} nt${nights === 1 ? '' : 's'}` : ''}`
@@ -54,8 +60,8 @@ export function buildLodgingRows(elements: TripElement[], bookings: Booking[], d
       }
 
       const confirmation = b ? [b.siteItineraryNumber, b.confirmationNumber].filter(Boolean).join(' / ') || '—' : '—';
-      const state = cancelDeadlineState(b?.cancelBy ?? null, now);
-      const summary = paymentSummary(b);
+      const state = booked ? cancelDeadlineState(b.cancelBy ?? null, now) : 'none';
+      const summary = booked ? paymentSummary(b) : null;
       const dest = h?.destinationId ? destinations.find(d => d.id === h.destinationId) : undefined;
 
       return {
@@ -67,6 +73,7 @@ export function buildLodgingRows(elements: TripElement[], bookings: Booking[], d
         priceLabel,
         confirmation,
         roomCount: element.rooms?.length ?? 0,
+        status,
         destination: dest ? { name: dest.name, color: dest.color } : null,
         deadline: state !== 'none' ? { label: cancelLabel(b), state } : null,
         remaining: summary && (summary.remainingCash > 0 || summary.remainingPoints > 0) ? summary.label : null,
@@ -89,7 +96,7 @@ export function lodgingTotals(elements: TripElement[], bookings: Booking[]): { c
   for (const element of elements) {
     if (element.elementType !== 'hotel') continue;
     const b = stayBooking(element, bookings);
-    if (!b) continue;
+    if (!b || bookingStatus(b) !== 'booked') continue;
     const summary = paymentSummary(b);
     if (summary) {
       cash += summary.dueCash;

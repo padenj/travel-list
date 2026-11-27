@@ -105,16 +105,33 @@ describe('buildFlightRows', () => {
     expect(buildFlightRows([hotel, outbound], []).map(r => r.id)).toEqual(['el-1']);
   });
 
-  it('uses linked bookings for price, confirmation, count and shared flag', () => {
-    const roundTrip = booking('b1', ['el-1', 'el-2'], { confirmationNumber: 'ABC123', advertisedPriceCash: 11.2, advertisedPricePoints: 14000 });
-    const solo = booking('b2', ['el-1'], { confirmationNumber: 'QRS456' });
-    const rows = buildFlightRows([outbound, inbound], [roundTrip, solo]);
-    expect(rows[0].confirmation).toBe('ABC123, QRS456');
-    expect(rows[0].priceLabel).toBe('14,000 pts + $11.20');
-    expect(rows[0].priceShared).toBe(true);
-    expect(rows[0].bookingCount).toBe(2);
-    expect(rows[1].confirmation).toBe('ABC123');
-    expect(rows[1].bookingCount).toBe(1);
+  it('uses non-cancelled bookings for per-person price, confirmation and count', () => {
+    const roundTrip = booking('b1', ['el-1', 'el-2'], {
+      confirmationNumber: 'ABC123',
+      journeyPrices: [
+        { elementId: 'el-1', priceCash: 5.6, pricePoints: 14000, travelerPrices: [] },
+        { elementId: 'el-2', priceCash: 5.6, pricePoints: 9000, travelerPrices: [] },
+      ],
+    });
+    const solo = booking('b2', ['el-1'], {
+      confirmationNumber: 'QRS456', journeyPrices: [{ elementId: 'el-1', priceCash: 5.6, pricePoints: null, travelerPrices: [] }],
+    });
+    const cancelled = booking('b3', ['el-1'], {
+      confirmationNumber: 'OLD999', status: 'cancelled', journeyPrices: [{ elementId: 'el-1', priceCash: 900, pricePoints: null, travelerPrices: [] }],
+    });
+    const rows = buildFlightRows([outbound, inbound], [roundTrip, solo, cancelled]);
+    expect(rows[0]).toMatchObject({ confirmation: 'ABC123, QRS456', priceLabel: '14,000 pts + $5.60 · $5.60', bookingCount: 2, status: 'booked' });
+    expect(rows[1]).toMatchObject({ confirmation: 'ABC123', priceLabel: '9,000 pts + $5.60', bookingCount: 1 });
+  });
+
+  it('gives each row its element status; cancelled-only flights still show their bookings', () => {
+    const planned = booking('b1', ['el-1'], { status: 'planned', journeyPrices: [{ elementId: 'el-1', priceCash: 120, pricePoints: null, travelerPrices: [] }] });
+    const cancelled = booking('b2', ['el-2'], { status: 'cancelled', confirmationNumber: 'OLD1' });
+    const dismissed = flight('el-5', 'Maybe', [], { dismissedAt: '2027-01-05' });
+    const rows = buildFlightRows([outbound, inbound, dismissed], [planned, cancelled]);
+    expect(rows.map(r => [r.id, r.status])).toEqual([['el-1', 'planned'], ['el-2', 'cancelled'], ['el-5', 'dismissed']]);
+    expect(rows[0].priceLabel).toBe('$120.00');
+    expect(rows[1]).toMatchObject({ confirmation: 'OLD1', bookingCount: 1 });
   });
 
   it('does not show the deprecated element-level booking reference', () => {
@@ -124,31 +141,25 @@ describe('buildFlightRows', () => {
 });
 
 describe('flightTotals', () => {
-  it('counts each booking once even when it links several flights', () => {
-    const a = flight('el-1', 'A', []);
-    const b = flight('el-2', 'B', []);
-    const shared = booking('b1', ['el-1', 'el-2'], { advertisedPriceCash: 11.2, advertisedPricePoints: 14000 });
-    const other = booking('b2', ['el-2'], { advertisedPriceCash: 100 });
-    const unrelated = booking('b3', ['hotel-1'], { advertisedPriceCash: 999 });
-    const totals = flightTotals([a, b], [shared, other, unrelated]);
-    expect(totals.cash).toBeCloseTo(111.2);
-    expect(totals.points).toBe(14000);
-    expect(totals.label).toBe('14,000 pts + $111.20');
+  const a = flight('el-1', 'A', []);
+  const b = flight('el-2', 'B', []);
+
+  it('sums booked bookings once each, from their dues', () => {
+    const shared = booking('b1', ['el-1', 'el-2'], { dueAtBookingCash: 11.2, dueAtBookingPoints: 14000 });
+    const other = booking('b2', ['el-2'], { dueAtBookingCash: 100, dueLaterCash: 20 });
+    const unrelated = booking('b3', ['hotel-1'], { dueAtBookingCash: 999 });
+    expect(flightTotals([a, b], [shared, other, unrelated])).toEqual({ cash: 131.2, points: 14000, label: '14,000 pts + $131.20' });
+  });
+
+  it('leaves out planned and cancelled bookings', () => {
+    const planned = booking('b1', ['el-1'], { status: 'planned', dueAtBookingCash: 500 });
+    const cancelled = booking('b2', ['el-1'], { status: 'cancelled', dueAtBookingCash: 480, actualTotalCash: 20 });
+    const booked = booking('b3', ['el-1'], { status: 'booked', dueAtBookingCash: 420 });
+    expect(flightTotals([a], [planned, cancelled, booked])).toMatchObject({ cash: 420, points: 0 });
   });
 
   it('returns an empty label when nothing is priced', () => {
-    expect(flightTotals([flight('el-1', 'A', [])], []).label).toBe('');
-  });
-
-  it('uses the booking total when dues are set', () => {
-    const a = flight('el-1', 'A', []);
-    const b = booking('b1', ['el-1'], { travelerIds: ['p1', 'p2'], advertisedPriceCash: 200, dueAtBookingCash: 380, dueLaterCash: 70, dueAtBookingPoints: 1000 });
-    expect(flightTotals([a], [b])).toMatchObject({ cash: 450, points: 1000 });
-  });
-
-  it('falls back to advertised per person × travelers', () => {
-    const a = flight('el-1', 'A', []);
-    const b = booking('b1', ['el-1'], { travelerIds: ['p1', 'p2', 'p3'], advertisedPriceCash: 100.1, advertisedPricePoints: 5000 });
-    expect(flightTotals([a], [b])).toMatchObject({ cash: 300.3, points: 15000 });
+    expect(flightTotals([a], []).label).toBe('');
+    expect(flightTotals([a], [booking('b1', ['el-1'], { advertisedPriceCash: 100, travelerIds: ['p1'] })]).label).toBe('');
   });
 });

@@ -20,11 +20,16 @@ function booking(elementId: string, over: Partial<Booking> = {}): Booking {
 }
 
 describe('stayBooking', () => {
-  it('finds by bookingId, else by link', () => {
+  it('finds by bookingId, else the non-cancelled link, else the last cancelled one', () => {
     const b = booking('h1');
     expect(stayBooking(stay('h1'), [b])).toBe(b);
     expect(stayBooking(stay('h1', { bookingId: undefined }), [b])).toBe(b);
     expect(stayBooking(stay('h2'), [b])).toBeNull();
+
+    const old = booking('h1', { id: 'b-old', status: 'cancelled' });
+    const current = booking('h1', { id: 'b-new', replacesBookingId: 'b-old' });
+    expect(stayBooking(stay('h1', { bookingId: undefined }), [old, current])).toBe(current);
+    expect(stayBooking(stay('h1', { bookingId: undefined }), [old])).toBe(old);
   });
 });
 
@@ -66,6 +71,19 @@ describe('buildLodgingRows', () => {
     expect(rows.map(r => r.id)).toEqual(['b', 'a']);
     expect(rows[0].destination).toEqual({ name: 'Cabo', color: 'teal' });
   });
+  it('adds the status; only booked stays get a deadline or remaining amount', () => {
+    const due = { dueAtBookingCash: 100, dueLaterCash: 50, actualTotalCash: 100, refundability: 'free' as const, cancelBy: '2027-02-27T18:00' };
+    const rows = buildLodgingRows(
+      [stay('h1'), stay('h2'), stay('h3'), stay('h4', { dismissedAt: '2027-01-05' })],
+      [booking('h1', due), booking('h2', { ...due, status: 'planned' }), booking('h3', { ...due, status: 'cancelled' }), booking('h4', { status: 'planned' })],
+      [], now,
+    );
+    const byId = Object.fromEntries(rows.map(r => [r.id, r]));
+    expect(byId.h1).toMatchObject({ status: 'booked', remaining: 'Remaining $50.00 at check-in', deadline: { state: 'soon' } });
+    expect(byId.h2).toMatchObject({ status: 'planned', remaining: null, deadline: null });
+    expect(byId.h3).toMatchObject({ status: 'cancelled', remaining: null, deadline: null });
+    expect(byId.h4.status).toBe('dismissed');
+  });
 });
 
 describe('lodgingTotals', () => {
@@ -77,5 +95,15 @@ describe('lodgingTotals', () => {
       booking('h3', { actualTotalCash: 50 }),
     ];
     expect(lodgingTotals(els, bs)).toEqual({ cash: 470, points: 1000, label: '1,000 pts + $470.00' });
+  });
+
+  it('counts booked stays only', () => {
+    const els = [stay('h1'), stay('h2'), stay('h3')];
+    const bs = [
+      booking('h1', { dueAtBookingCash: 100 }),
+      booking('h2', { dueAtBookingCash: 200, status: 'planned' }),
+      booking('h3', { dueAtBookingCash: 300, status: 'cancelled', actualTotalCash: 20 }),
+    ];
+    expect(lodgingTotals(els, bs)).toEqual({ cash: 100, points: 0, label: '$100.00' });
   });
 });

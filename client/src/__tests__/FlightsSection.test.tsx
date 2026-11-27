@@ -11,7 +11,7 @@ const rows: FlightRow[] = [
     name: 'DEN → SJD',
     dateLabel: 'Sat 8/29',
     priceLabel: '9,000 pts + $5.60',
-    priceShared: true,
+    status: 'booked',
     confirmation: 'ABC123',
     bookingCount: 2,
     sortKey: '2026-08-29T09:00',
@@ -25,7 +25,7 @@ const rows: FlightRow[] = [
     name: 'Home',
     dateLabel: '',
     priceLabel: '',
-    priceShared: false,
+    status: 'planned',
     confirmation: '',
     bookingCount: 0,
     sortKey: '9999',
@@ -47,7 +47,6 @@ describe('FlightsSection', () => {
     expect(screen.getByText(/WN722 DEN → PHX/)).toBeTruthy();
     expect(screen.getByText('9:00 AM → 10:10 AM')).toBeTruthy();
     expect(screen.getByText(/1h 10m layover/i)).toBeTruthy();
-    expect(screen.getByText(/shared/i)).toBeTruthy();
     expect(screen.getByText(/2 bookings/i)).toBeTruthy();
   });
 

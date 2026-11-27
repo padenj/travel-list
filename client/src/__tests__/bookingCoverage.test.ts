@@ -59,4 +59,11 @@ describe('bookingCoverage', () => {
     expect(unbookedTravelers([b1], 'f1', people).map(p => p.displayName)).toEqual(['Bob']);
     expect(unbookedTravelers([b1], 'f2', people).map(p => p.displayName)).toEqual(['Alice', 'Bob']);
   });
+
+  it('ignores cancelled bookings when checking who is already booked', () => {
+    const cancelled = { ...booking('b-c', ['f1'], ['p1'], 'OLD'), status: 'cancelled' as const };
+    const planned = { ...booking('b-p', ['f1'], ['p2']), status: 'planned' as const };
+    expect([...bookedTravelers([cancelled, planned], ['f1']).keys()]).toEqual(['p2']);
+    expect(unbookedTravelers([cancelled, planned], 'f1', people).map(p => p.id)).toEqual(['p1']);
+  });
 });

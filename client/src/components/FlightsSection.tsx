@@ -52,10 +52,7 @@ export function FlightsSection({ rows, totalLabel, onOpen }: FlightsSectionProps
         >
           <span className={`${classes.name} ${classes.strong}`}>{row.name}</span>
           <span className={classes.date}>{row.dateLabel}</span>
-          <span className={classes.price}>
-            {row.priceLabel}
-            {row.priceLabel && row.priceShared && <span className={classes.muted}> (shared)</span>}
-          </span>
+          <span className={classes.price}>{row.priceLabel}</span>
           <span className={classes.confirm}>{row.confirmation}</span>
           <span className={classes.badges}>
             {row.bookingCount > 0 && (
