@@ -249,7 +249,10 @@ export class TripElementRepository {
       const link = await db.get(
         `SELECT bl.booking_id AS bookingId FROM booking_links bl JOIN bookings b ON b.id = bl.booking_id
           WHERE bl.element_id = ?
-          ORDER BY (b.status = 'cancelled'), b.created_at DESC, b.rowid DESC LIMIT 1`, [elementId]);
+          ORDER BY (b.status = 'cancelled'),
+                   CASE WHEN b.status = 'cancelled' THEN b.created_at END DESC,
+                   CASE WHEN b.status = 'cancelled' THEN b.rowid END DESC,
+                   b.created_at, b.id LIMIT 1`, [elementId]);
       (row as any).bookingId = link?.bookingId ?? null;
     } else if (row.elementType === 'car_rental') {
       const details = await db.get(

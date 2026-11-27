@@ -39,4 +39,13 @@ describe('TripElementRepository: dismissed and stay booking', () => {
     await bookings.setStatus(second.id, 'cancelled', '2027-01-02');
     expect((await elements.getElementById(el.id))!.bookingId).toBe(second.id);
   });
+
+  it('with several non-cancelled bookings, bookingId matches getBookingIdForElement', async () => {
+    const el = await stay();
+    await bookings.createBooking(tripId, { elementIds: [el.id], travelerIds: [] });
+    await bookings.createBooking(tripId, { elementIds: [el.id], travelerIds: [] });
+    const expected = await bookings.getBookingIdForElement(el.id);
+    expect(expected).not.toBeNull();
+    expect((await elements.getElementById(el.id))!.bookingId).toBe(expected);
+  });
 });
