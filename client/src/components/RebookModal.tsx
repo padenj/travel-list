@@ -4,7 +4,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import { Booking, TripElement, TripParticipant } from '../types/trip';
 import { tripApi } from '../api/tripApi';
 import { CancelDraft, cancelDraftFor, cancelPayload, validateCancelDraft } from '../utils/cancelDraft';
-import { NewBookingDraft, newBookingDraft, newBookingPayload, validateNewBooking } from '../utils/newBookingDraft';
+import { NewBookingDraft, legacyTotalLabel, newBookingDraft, newBookingPayload, validateNewBooking } from '../utils/newBookingDraft';
 import { CancelFields } from './CancelFields';
 import { NewBookingFields } from './NewBookingFields';
 import { useReportNestedModal } from '../contexts/NestedModalContext';
@@ -38,7 +38,7 @@ export function RebookModal({ opened, tripId, booking, elements, participants, o
   }, [opened, booking.id]);
 
   const submit = async () => {
-    const problem = validateCancelDraft(cancel, booking) ?? validateNewBooking(draft);
+    const problem = validateCancelDraft(cancel, booking) ?? validateNewBooking(draft, { requirePrice: true });
     if (problem) {
       setError(problem);
       return;
@@ -64,12 +64,12 @@ export function RebookModal({ opened, tripId, booking, elements, participants, o
       fullScreen={isMobile}
       centered={!isMobile}
     >
-      {error && <Alert color="red" mb="sm">{error}</Alert>}
       <Text size="sm" fw={700} mb={4}>Cancel current booking</Text>
       <CancelFields booking={booking} value={cancel} onChange={setCancel} />
       <Divider my="md" />
       <Text size="sm" fw={700} mb={4}>New booking</Text>
-      <NewBookingFields value={draft} onChange={setDraft} elements={elements} participants={participants} previous={booking.journeyPrices} />
+      <NewBookingFields value={draft} onChange={setDraft} elements={elements} participants={participants} previous={booking.journeyPrices} previousTotal={legacyTotalLabel(booking)} />
+      {error && <Alert color="red" mt="md">{error}</Alert>}
       <Group mt="md" justify="flex-end" gap="xs">
         <Button variant="default" onClick={onClose}>Back</Button>
         <Button onClick={submit} loading={saving}>Rebook</Button>

@@ -1,6 +1,7 @@
 /* @vitest-environment jsdom */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { MantineProvider } from '@mantine/core';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
 import { Booking, TripElement, TripParticipant } from '../types/trip';
 
@@ -102,5 +103,66 @@ describe('RebookModal', () => {
     renderModal(flightBooking, [flight]);
     fireEvent.click(await screen.findByRole('button', { name: 'Rebook' }));
     expect(await screen.findByText('This booking was already rebooked')).toBeTruthy();
+  });
+
+  it('shows the stored total of a legacy flight booking and requires a new price', async () => {
+    (tripApi.rebookBooking as any).mockResolvedValue({ id: 'b9' });
+    const legacy: Booking = { ...flightBooking, journeyPrices: [], dueAtBookingCash: 11.2, dueAtBookingPoints: 30000 };
+    renderModal(legacy, [flight]);
+    expect(await screen.findByText('Was 30,000 pts + $11.20 total')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Rebook' }));
+    expect(await screen.findByText('Enter the new price')).toBeTruthy();
+    expect(tripApi.rebookBooking).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('MCI → SAN points'), { target: { value: '12000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Rebook' }));
+    await waitFor(() => expect(tripApi.rebookBooking).toHaveBeenCalled());
+  });
+
+  it('does not show a stored total when per-person prices exist', async () => {
+    renderModal({ ...flightBooking, dueAtBookingCash: 11.2, dueAtBookingPoints: 30000 }, [flight]);
+    await screen.findByText('Rebook ABC123', { selector: 'h2' });
+    expect(screen.queryByText(/total$/)).toBeNull();
+  });
+
+  it('blocks an invalid new price before calling the server', async () => {
+    renderModal(flightBooking, [flight]);
+    fireEvent.change(await screen.findByLabelText('MCI → SAN points'), { target: { value: '-5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Rebook' }));
+    expect(await screen.findByText('Points must be a whole number, 0 or more')).toBeTruthy();
+    expect(tripApi.rebookBooking).not.toHaveBeenCalled();
+  });
+
+  it('sends per-traveler prices', async () => {
+    (tripApi.rebookBooking as any).mockResolvedValue({ id: 'b9' });
+    renderModal(flightBooking, [flight]);
+    fireEvent.click(await screen.findByLabelText('Adjust per traveler'));
+    fireEvent.change(screen.getByLabelText('Mom MCI → SAN points'), { target: { value: '9000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Rebook' }));
+    await waitFor(() => expect(tripApi.rebookBooking).toHaveBeenCalled());
+    const payload = (tripApi.rebookBooking as any).mock.calls[0][2];
+    expect(payload.booking.journeyPrices).toEqual([
+      { elementId: 'out', priceCash: 5.6, pricePoints: 15000, travelerPrices: [{ participantId: 'mom', priceCash: 5.6, pricePoints: 9000 }] },
+    ]);
+  });
+
+  it('shows errors next to the Rebook button', async () => {
+    renderModal(flightBooking, [flight]);
+    fireEvent.change(await screen.findByLabelText('Refund (cash)'), { target: { value: '99' } });
+    const button = screen.getByRole('button', { name: 'Rebook' });
+    fireEvent.click(button);
+    const alert = await screen.findByText('Refund is more than was paid');
+    expect(alert.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(alert.closest('[role="alert"]')?.nextElementSibling?.contains(button)).toBe(true);
+  });
+
+  it('resets typed values when reopened', async () => {
+    const props = { tripId: 'trip-1', booking: flightBooking, elements: [flight], participants: people, onClose: vi.fn(), onRebooked: vi.fn() };
+    const { rerender } = renderWithMantine(<RebookModal opened {...props} />);
+    fireEvent.change(await screen.findByLabelText('Confirmation number'), { target: { value: 'TYPED' } });
+    fireEvent.change(screen.getByLabelText('MCI → SAN points'), { target: { value: '1' } });
+    rerender(<MantineProvider env="test"><RebookModal opened={false} {...props} /></MantineProvider>);
+    rerender(<MantineProvider env="test"><RebookModal opened {...props} /></MantineProvider>);
+    await waitFor(() => expect((screen.getByLabelText('Confirmation number') as HTMLInputElement).value).toBe(''));
+    expect((screen.getByLabelText('MCI → SAN points') as HTMLInputElement).value).toBe('15000');
   });
 });

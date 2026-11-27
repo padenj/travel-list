@@ -50,8 +50,8 @@ export function MarkBookedModal({ opened, tripId, booking, elements, participant
 
   return (
     <Modal opened={opened} onClose={onClose} title="Mark as booked" size="lg" zIndex={300} fullScreen={isMobile} centered={!isMobile}>
-      {error && <Alert color="red" mb="sm">{error}</Alert>}
       <NewBookingFields value={draft} onChange={setDraft} elements={elements} participants={participants} />
+      {error && <Alert color="red" mt="md">{error}</Alert>}
       <Group mt="md" justify="flex-end" gap="xs">
         <Button variant="default" onClick={onClose}>Back</Button>
         <Button onClick={submit} loading={saving}>Mark as booked</Button>

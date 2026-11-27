@@ -1,4 +1,4 @@
-import { Box, SimpleGrid, Stack, TextInput } from '@mantine/core';
+import { Box, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { JourneyPrice, TripElement, TripParticipant } from '../types/trip';
 import { NewBookingDraft, newBookingDueLabel } from '../utils/newBookingDraft';
 import { StayDraft } from '../utils/stayDraft';
@@ -14,9 +14,11 @@ interface NewBookingFieldsProps {
   participants: TripParticipant[];
   /** Per-person prices on the booking being replaced. */
   previous?: JourneyPrice[];
+  /** Total of a replaced booking that has no per-person prices, e.g. "$420.00". */
+  previousTotal?: string;
 }
 
-export function NewBookingFields({ value, onChange, elements, participants, previous }: NewBookingFieldsProps) {
+export function NewBookingFields({ value, onChange, elements, participants, previous, previousTotal }: NewBookingFieldsProps) {
   const dueLabel = newBookingDueLabel(value);
   const payment = dueLabel
     ? <FirstPaymentFields value={value.first} onChange={first => onChange({ ...value, first })} amountLabel={dueLabel} />
@@ -44,6 +46,7 @@ export function NewBookingFields({ value, onChange, elements, participants, prev
         <TextInput label="Loyalty program" value={current.loyaltyProgram}
           onChange={e => onChange({ ...current, loyaltyProgram: e.currentTarget.value })} />
       </SimpleGrid>
+      {previousTotal && <Text size="xs" c="dimmed">{`Was ${previousTotal} total`}</Text>}
       <JourneyPriceGrid
         value={current.grid}
         onChange={grid => onChange({ ...current, grid })}

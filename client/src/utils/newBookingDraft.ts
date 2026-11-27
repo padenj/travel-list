@@ -4,6 +4,7 @@ import { JourneyGridValue, gridDues, gridFromBooking, gridPayload, validateGrid 
 import { StayDraft, stayDraftFromElement, stayPayload, validateStayDraft } from './stayDraft';
 import { formatPrice } from './flightRows';
 import { sortFlightsByDate } from './bookingCoverage';
+import { bookingTotal } from './bookingChain';
 
 export interface FlightBookingDraft {
   kind: 'flight';
@@ -47,8 +48,20 @@ export function newBookingDueLabel(d: NewBookingDraft): string {
   return formatPrice(dues.dueAtBookingCash, dues.dueAtBookingPoints);
 }
 
-export function validateNewBooking(d: NewBookingDraft): string | null {
-  return d.kind === 'stay' ? validateStayDraft(d.stay) : validateGrid(d.grid);
+// Bookings from before per-person prices only have stored dues; '' when there's nothing to show.
+export function legacyTotalLabel(booking: Booking): string {
+  if (booking.journeyPrices?.length) return '';
+  const total = bookingTotal(booking);
+  return formatPrice(total.cash, total.points);
+}
+
+// A rebooked flight must carry a price, otherwise the old fare would count as savings.
+export function validateNewBooking(d: NewBookingDraft, { requirePrice = false }: { requirePrice?: boolean } = {}): string | null {
+  if (d.kind === 'stay') return validateStayDraft(d.stay);
+  const problem = validateGrid(d.grid);
+  if (problem || !requirePrice) return problem;
+  const dues = gridDues(d.grid, d.travelerIds);
+  return dues.dueAtBookingCash == null && dues.dueAtBookingPoints == null ? 'Enter the new price' : null;
 }
 
 export function newBookingPayload(d: NewBookingDraft): LifecycleBookingPayload {

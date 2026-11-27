@@ -65,4 +65,25 @@ describe('MarkBookedModal', () => {
     expect(payload).toMatchObject({ confirmationNumber: 'H-9', dueAtBookingCash: 500 });
     expect(payload).not.toHaveProperty('firstTransaction');
   });
+
+  it('allows booking a flight without a price', async () => {
+    (tripApi.markBooked as any).mockResolvedValue({ id: 'b1', status: 'booked' });
+    renderModal({ ...base, id: 'b1', confirmationNumber: null, elementIds: ['out'], travelerIds: ['dad'], journeyPrices: [] }, [flight]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as booked' }));
+    await waitFor(() => expect(tripApi.markBooked).toHaveBeenCalled());
+    expect((tripApi.markBooked as any).mock.calls[0][2]).not.toHaveProperty('firstTransaction');
+  });
+
+  it('blocks an invalid price and shows the error next to the button', async () => {
+    renderModal({
+      ...base, id: 'b1', confirmationNumber: null, elementIds: ['out'], travelerIds: ['dad'],
+      journeyPrices: [{ elementId: 'out', priceCash: 5.6, pricePoints: 12000, travelerPrices: [] }],
+    }, [flight]);
+    fireEvent.change(await screen.findByLabelText('MCI → SAN points'), { target: { value: '-5' } });
+    const button = screen.getByRole('button', { name: 'Mark as booked' });
+    fireEvent.click(button);
+    const alert = await screen.findByText('Points must be a whole number, 0 or more');
+    expect(tripApi.markBooked).not.toHaveBeenCalled();
+    expect(alert.closest('[role="alert"]')?.nextElementSibling?.contains(button)).toBe(true);
+  });
 });
