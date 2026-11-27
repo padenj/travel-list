@@ -5,6 +5,7 @@ import { Booking, Trip, TripDestination, TripElement, TripParticipant } from '..
 import { tripApi } from '../api/tripApi';
 import { buildFlightRows, flightTotals } from '../utils/flightRows';
 import { buildLodgingRows, lodgingTotals, stayBooking } from '../utils/lodgingRows';
+import { elementStatus } from '../utils/elementStatus';
 import { TripHeader } from '../components/TripHeader';
 import { TripTravelersStrip } from '../components/TripTravelersStrip';
 import TripPackingSection from '../components/TripPackingSection';
@@ -90,6 +91,12 @@ export function TripDetailPage() {
     }
   }, [tripId]);
 
+  // Cancel, rebook, mark booked, dismiss and duplicate change elements and bookings together.
+  const reloadAll = useCallback(async () => {
+    await reload();
+    setBookingsVersion(v => v + 1);
+  }, [reload]);
+
   const handleParticipantsFromBooking = (next: TripParticipant[]) => {
     setParticipants(next);
     setParticipantsVersion(v => v + 1);
@@ -138,6 +145,7 @@ export function TripDetailPage() {
           key={el.id}
           tripId={tripId}
           element={el}
+          status={elementStatus(el, bookings)}
           onChanged={reload}
           onDeleted={async () => {
             openElement(null);
@@ -160,7 +168,7 @@ export function TripDetailPage() {
           bookings={bookings}
           onParticipantsChanged={handleParticipantsFromBooking}
           refreshKey={bookingsVersion}
-          onBookingsChanged={reloadBookings}
+          onBookingsChanged={reloadAll}
           onEditingChange={setEditingBookings}
         />
       ),
@@ -185,10 +193,15 @@ export function TripDetailPage() {
             element={el}
             booking={booking}
             destinations={destinations}
-            onChanged={reload}
+            participants={participants}
+            onChanged={reloadAll}
             onDeleted={async () => {
               openElement(null);
               await reload();
+            }}
+            onDuplicated={async created => {
+              await reload();
+              openElement(created.id);
             }}
             onEditingChange={setEditingDetails}
             onDirtyChange={setDetailsDirty}
@@ -222,6 +235,8 @@ export function TripDetailPage() {
             key={el.id}
             tripId={tripId}
             booking={booking}
+            bookings={bookings}
+            elements={elements}
             refreshKey={bookingsVersion}
             onChanged={reloadBookings}
             onCountChange={setPaymentCount}

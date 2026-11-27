@@ -1,25 +1,35 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { ActionIcon, Alert, Anchor, Button, Group, Stack, Text } from '@mantine/core';
+import { ActionIcon, Alert, Anchor, Badge, Button, Group, Stack, Text } from '@mantine/core';
 import { IconPencil, IconTrash } from '@tabler/icons-react';
-import { Booking, TripDestination, TripElement } from '../types/trip';
+import { Booking, TripDestination, TripElement, TripParticipant } from '../types/trip';
 import { tripApi } from '../api/tripApi';
 import { LodgingStayForm } from './LodgingStayForm';
+import { CancelBookingModal } from './CancelBookingModal';
+import { MarkBookedModal } from './MarkBookedModal';
+import { RebookModal } from './RebookModal';
 import { StayDraft, isStayDraftDirty, stayDraftFromElement, stayPayload, validateStayDraft } from '../utils/stayDraft';
 import { amenitiesLabel, cancelDeadlineState, cancelLabel, couponsLabel, formatTime } from '../utils/lodging';
 import { formatPrice } from '../utils/flightRows';
 import { duesLine } from '../utils/priceEntry';
 import { formatNights, nightsBetween } from '../utils/tripDates';
+import { ELEMENT_STATUS_COLOR, ELEMENT_STATUS_LABEL, elementStatus, isArchived } from '../utils/elementStatus';
+import { previousBookingLine } from '../utils/bookingChain';
 
 interface LodgingDetailsTabProps {
   tripId: string;
   element: TripElement;
+  /** The stay's active booking, or its last cancelled one (see `stayBooking`). */
   booking: Booking | null;
   destinations: TripDestination[];
+  participants?: TripParticipant[];
   onChanged: () => Promise<void> | void;
   onDeleted: () => Promise<void> | void;
+  onDuplicated?: (created: TripElement) => Promise<void> | void;
   onEditingChange: (editing: boolean) => void;
   onDirtyChange: (dirty: boolean) => void;
 }
+
+type Dialog = 'cancel' | 'rebook' | 'book' | null;
 
 const DEADLINE_COLOR = { ok: 'green', soon: 'orange', passed: 'dimmed', none: undefined } as const;
 
@@ -58,20 +68,24 @@ function priceLine(b: Booking): string {
 }
 
 export function LodgingDetailsTab({
-  tripId, element, booking, destinations, onChanged, onDeleted, onEditingChange, onDirtyChange,
+  tripId, element, booking, destinations, participants = [], onChanged, onDeleted, onDuplicated, onEditingChange, onDirtyChange,
 }: LodgingDetailsTabProps) {
   const [draft, setDraft] = useState<StayDraft | null>(null);
   const [initialDraft, setInitialDraft] = useState<StayDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const onEditingChangeRef = useRef(onEditingChange);
   onEditingChangeRef.current = onEditingChange;
   const onDirtyChangeRef = useRef(onDirtyChange);
   onDirtyChangeRef.current = onDirtyChange;
 
-  const editing = draft !== null;
+  const status = elementStatus(element, booking ? [booking] : []);
+  const archived = isArchived(status);
+  const editing = draft !== null || dialog !== null;
   const dirty = Boolean(draft && initialDraft && isStayDraftDirty(initialDraft, draft));
   useEffect(() => {
     onEditingChangeRef.current(editing);
@@ -135,11 +149,51 @@ export function LodgingDetailsTab({
     }
   };
 
+  // Runs one lifecycle action, showing its error inline.
+  const run = async (name: string, action: () => Promise<unknown>, fallback: string) => {
+    try {
+      setBusy(name);
+      setError(null);
+      setConfirmingDelete(false);
+      await action();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : fallback);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const dismiss = () => run('dismiss', async () => {
+    await tripApi.dismissElement(tripId, element.id);
+    await onChanged();
+  }, 'Failed to update stay');
+
+  const restore = () => run('restore', async () => {
+    await tripApi.restoreElement(tripId, element.id);
+    await onChanged();
+  }, 'Failed to restore stay');
+
+  const undoCancel = () => run('uncancel', async () => {
+    if (!booking) return;
+    await tripApi.uncancelBooking(tripId, booking.id);
+    await onChanged();
+  }, 'Failed to undo cancel');
+
+  const duplicate = () => run('duplicate', async () => {
+    const created = await tripApi.duplicateElement(tripId, element.id);
+    await onDuplicated?.(created);
+  }, 'Failed to duplicate stay');
+
+  const dialogDone = async () => {
+    setDialog(null);
+    await onChanged();
+  };
+
   if (draft) {
     return (
       <Stack gap={0}>
         {error && <Alert color="red" mb="xs">{error}</Alert>}
-        <LodgingStayForm draft={draft} onChange={setDraft} destinations={destinations} />
+        <LodgingStayForm draft={draft} onChange={setDraft} destinations={destinations} planned={status === 'planned'} />
         <Group mt="sm" justify="flex-end">
           <Button variant="default" size="xs" onClick={stopEdit}>Cancel</Button>
           <Button size="xs" onClick={save} loading={saving}>Save</Button>
@@ -155,7 +209,7 @@ export function LodgingDetailsTab({
   const price = booking ? priceLine(booking) : '';
   const payment = booking ? duesLine(booking, { withTotal: true }) : '';
   const cancel = cancelLabel(booking);
-  const deadline = cancelDeadlineState(booking?.cancelBy ?? null);
+  const deadline = status === 'booked' ? cancelDeadlineState(booking?.cancelBy ?? null) : 'none';
   const amenities = amenitiesLabel(h?.amenities, h?.otherAmenities);
   const coupons = couponsLabel(booking?.coupons);
 
@@ -165,13 +219,44 @@ export function LodgingDetailsTab({
       <Group justify="space-between" wrap="nowrap" align="flex-start">
         <Text fw={600}>{range}{nights ? ` · ${formatNights(nights)}` : ''}</Text>
         <Group gap={2} wrap="nowrap">
-          <ActionIcon variant="subtle" size="lg" aria-label="Edit stay" onClick={startEdit}>
-            <IconPencil size={16} />
-          </ActionIcon>
+          {!archived && (
+            <ActionIcon variant="subtle" size="lg" aria-label="Edit stay" onClick={startEdit}>
+              <IconPencil size={16} />
+            </ActionIcon>
+          )}
           <ActionIcon variant="subtle" color="red" size="lg" aria-label="Delete stay" onClick={() => setConfirmingDelete(true)}>
             <IconTrash size={16} />
           </ActionIcon>
         </Group>
+      </Group>
+
+      {status !== 'booked' && (
+        <Group gap="xs">
+          <Badge color={ELEMENT_STATUS_COLOR[status]} variant="light" tt="none">{ELEMENT_STATUS_LABEL[status]}</Badge>
+          {status === 'cancelled' && booking && <Text size="sm" c="dimmed">{previousBookingLine(booking)}</Text>}
+        </Group>
+      )}
+
+      <Group gap={4}>
+        {status === 'planned' && booking && (
+          <Button size="compact-xs" variant="light" onClick={() => setDialog('book')}>Mark as booked</Button>
+        )}
+        {status === 'planned' && (
+          <Button size="compact-xs" variant="light" color="gray" onClick={dismiss} loading={busy === 'dismiss'}>Not booking this</Button>
+        )}
+        {status === 'booked' && booking && (
+          <>
+            <Button size="compact-xs" variant="light" onClick={() => setDialog('rebook')}>Rebook</Button>
+            <Button size="compact-xs" variant="light" color="red" onClick={() => setDialog('cancel')}>Cancel stay</Button>
+          </>
+        )}
+        {status === 'cancelled' && booking && (
+          <Button size="compact-xs" variant="light" onClick={undoCancel} loading={busy === 'uncancel'}>Undo cancel</Button>
+        )}
+        {status === 'dismissed' && (
+          <Button size="compact-xs" variant="light" onClick={restore} loading={busy === 'restore'}>Restore</Button>
+        )}
+        <Button size="compact-xs" variant="subtle" onClick={duplicate} loading={busy === 'duplicate'}>Duplicate</Button>
       </Group>
 
       {confirmingDelete && (
@@ -205,7 +290,7 @@ export function LodgingDetailsTab({
         </Section>
       )}
       {price && <Section title="Price"><Text size="sm">{price}</Text></Section>}
-      {payment && <Section title="What you'll pay"><Text size="sm">{payment}</Text></Section>}
+      {payment && <Section title={status === 'planned' ? 'Estimated price' : "What you'll pay"}><Text size="sm">{payment}</Text></Section>}
       {(cancel || booking?.cancellationPolicy) && (
         <Section title="Cancellation">
           {cancel && (
@@ -217,6 +302,22 @@ export function LodgingDetailsTab({
       {amenities && <Section title="Property amenities"><Text size="sm">{amenities}</Text></Section>}
       {coupons && <Text size="sm">{coupons}</Text>}
       {element.notes && <Text size="sm" style={{ whiteSpace: 'pre-line' }}>{element.notes}</Text>}
+
+      {booking && dialog === 'cancel' && (
+        <CancelBookingModal opened tripId={tripId} booking={booking} onClose={() => setDialog(null)} onCancelled={dialogDone} />
+      )}
+      {booking && dialog === 'rebook' && (
+        <RebookModal
+          opened tripId={tripId} booking={booking} elements={[element]} participants={participants}
+          onClose={() => setDialog(null)} onRebooked={dialogDone}
+        />
+      )}
+      {booking && dialog === 'book' && (
+        <MarkBookedModal
+          opened tripId={tripId} booking={booking} elements={[element]} participants={participants}
+          onClose={() => setDialog(null)} onBooked={dialogDone}
+        />
+      )}
     </Stack>
   );
 }

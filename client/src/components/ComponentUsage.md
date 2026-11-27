@@ -150,7 +150,7 @@ Generic modal with swipeable tabs (Details/Bookings/Seats for flights, Details/R
 **Used in:**
   - `pages/TripDetailPage.tsx` (passed into `ElementDialog`)
 
-Flight legs via `FlightLegList` (inline per-leg edit/add/delete), click-to-edit notes, and delete flight. Reports editing state so tab swipe is disabled while a form is open.
+Flight legs via `FlightLegList` (inline per-leg edit/add/delete), click-to-edit notes, and delete flight. Reports editing state so tab swipe is disabled while a form is open. Takes `status` from the page: a Planned / Cancelled / Not booking badge, with Not booking this (planned) and Restore (dismissed).
 
 ### FlightSeatsTab
 **Used in:**
@@ -226,7 +226,7 @@ Creates a stay with its booking (and optionally its first payment; asks before d
 **Used in:**
   - `pages/TripDetailPage.tsx` (passed into `ElementDialog`)
 
-Stay read view (maps, phone, website, booking references, price, payment schedule, cancellation, amenities, coupons) with edit and delete; reports dirty state.
+Stay read view (maps, phone, website, booking references, price, payment schedule, cancellation, amenities, coupons) with edit and delete; reports dirty state. Shows the stay's status (Planned / Cancelled / Not booking) with lifecycle actions: Rebook and Cancel stay (`RebookModal`, `CancelBookingModal`), Mark as booked (`MarkBookedModal`), Not booking this, Restore, Undo cancel and Duplicate; archived stays can't be edited.
 
 ### LodgingRoomsTab
 **Used in:**
@@ -251,7 +251,7 @@ Room form: type, beds, description, room amenities and travelers.
 **Used in:**
   - `pages/TripDetailPage.tsx` (passed into `ElementDialog`)
 
-Due / paid / remaining summary for the stay's booking plus `BookingTransactionList`.
+Due / paid / remaining summary for the stay's booking (paid / refunded line for a cancelled one, which defaults new transactions to refunds; "not booked yet" for a planned one), `BookingHistory` and `BookingTransactionList`.
 
 ### HourPicker
 **Used in:**

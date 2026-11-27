@@ -1,23 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Group, Text, Textarea, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { Alert, Badge, Button, Group, Text, Textarea, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { TripElement } from '../types/trip';
 import { tripApi } from '../api/tripApi';
 import { FlightLegList } from './FlightLegList';
+import { ELEMENT_STATUS_COLOR, ELEMENT_STATUS_LABEL, ElementStatus } from '../utils/elementStatus';
 
 interface FlightDetailsTabProps {
   tripId: string;
   element: TripElement;
+  status?: ElementStatus;
   onChanged: () => Promise<void> | void;
   onDeleted: () => Promise<void> | void;
   onEditingChange: (editing: boolean) => void;
 }
 
-export function FlightDetailsTab({ tripId, element, onChanged, onDeleted, onEditingChange }: FlightDetailsTabProps) {
+export function FlightDetailsTab({ tripId, element, status, onChanged, onDeleted, onEditingChange }: FlightDetailsTabProps) {
   const [legsEditing, setLegsEditing] = useState(false);
   const [notesDraft, setNotesDraft] = useState<string | null>(null);
   const [savingNotes, setSavingNotes] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [statusBusy, setStatusBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const notesTextareaRef = useRef<HTMLTextAreaElement>(null);
   const notesButtonRef = useRef<HTMLButtonElement>(null);
@@ -73,9 +76,38 @@ export function FlightDetailsTab({ tripId, element, onChanged, onDeleted, onEdit
     }
   };
 
+  const setDismissed = async (dismissed: boolean) => {
+    try {
+      setStatusBusy(true);
+      setError(null);
+      if (dismissed) await tripApi.dismissElement(tripId, element.id);
+      else await tripApi.restoreElement(tripId, element.id);
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update flight');
+    } finally {
+      setStatusBusy(false);
+    }
+  };
+
   return (
     <div>
       {error && <Alert color="red" mb="sm">{error}</Alert>}
+      {status && status !== 'booked' && (
+        <Group gap="xs" mb="sm">
+          <Badge color={ELEMENT_STATUS_COLOR[status]} variant="light" tt="none">{ELEMENT_STATUS_LABEL[status]}</Badge>
+          {status === 'planned' && (
+            <Button size="compact-xs" variant="light" color="gray" onClick={() => setDismissed(true)} loading={statusBusy} disabled={editing}>
+              Not booking this
+            </Button>
+          )}
+          {status === 'dismissed' && (
+            <Button size="compact-xs" variant="light" onClick={() => setDismissed(false)} loading={statusBusy} disabled={editing}>
+              Restore
+            </Button>
+          )}
+        </Group>
+      )}
       <FlightLegList
         tripId={tripId}
         elementId={element.id}

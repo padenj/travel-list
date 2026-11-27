@@ -5,9 +5,18 @@ import userEvent from '@testing-library/user-event';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
 import { LodgingDetailsTab } from '../components/LodgingDetailsTab';
 import { tripApi } from '../api/tripApi';
+import { paymentMethodApi } from '../api/paymentMethodApi';
 import { Booking, TripElement } from '../types/trip';
 
-vi.mock('../api/tripApi', () => ({ tripApi: { updateElement: vi.fn(), deleteElement: vi.fn() } }));
+vi.mock('../api/tripApi', () => ({
+  tripApi: {
+    updateElement: vi.fn(), deleteElement: vi.fn(), dismissElement: vi.fn(), restoreElement: vi.fn(), duplicateElement: vi.fn(),
+    uncancelBooking: vi.fn(), cancelBooking: vi.fn(), rebookBooking: vi.fn(), markBooked: vi.fn(),
+  },
+}));
+vi.mock('../api/paymentMethodApi', () => ({
+  paymentMethodApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
 
 const element: TripElement = {
   id: 'h1', tripId: 't1', elementType: 'hotel', name: 'Hyatt Ziva', sortPosition: 0, createdAt: '', updatedAt: '', notes: 'Ocean view',
@@ -32,7 +41,10 @@ function renderTab(props: Partial<React.ComponentProps<typeof LodgingDetailsTab>
 }
 
 describe('LodgingDetailsTab', () => {
-  beforeEach(() => { vi.mocked(tripApi.updateElement).mockReset(); vi.mocked(tripApi.deleteElement).mockReset(); });
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(paymentMethodApi.list).mockResolvedValue([]);
+  });
   afterEach(() => cleanup());
 
   it('shows details with links', () => {
@@ -115,5 +127,70 @@ describe('LodgingDetailsTab', () => {
     const payload = vi.mocked(tripApi.updateElement).mock.calls[0][2] as any;
     expect(payload).not.toHaveProperty('elementType');
     expect(payload.booking).toMatchObject({ dueAtBookingCash: 1412.4, dueLaterCash: 200, payAt: 'booking', siteItineraryNumber: '7231004' });
+  });
+
+  it('booked stay: Rebook, Cancel stay and Duplicate; no planned actions', async () => {
+    renderTab();
+    expect(screen.queryByText('Planned')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Rebook' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Duplicate' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Not booking this' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel stay' }));
+    expect(await screen.findByRole('dialog', { name: 'Cancel booking H-80000' })).toBeTruthy();
+  });
+
+  it('planned stay: Mark as booked, Not booking this and the planned edit form', async () => {
+    vi.mocked(tripApi.dismissElement).mockResolvedValue({} as any);
+    const onChanged = vi.fn();
+    renderTab({ booking: { ...booking, status: 'planned', confirmationNumber: null }, onChanged });
+    expect(screen.getByText('Planned')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Mark as booked' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Rebook' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel stay' })).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit stay' }));
+    expect(screen.queryByLabelText('Hotel confirmation #')).toBeNull();
+    expect(screen.getByText('Estimated price')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Not booking this' }));
+    await waitFor(() => expect(tripApi.dismissElement).toHaveBeenCalledWith('t1', 'h1'));
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('cancelled stay: status line, Undo cancel, no edit', async () => {
+    vi.mocked(tripApi.uncancelBooking).mockResolvedValue({} as any);
+    const onChanged = vi.fn();
+    renderTab({ booking: { ...booking, status: 'cancelled', cancelledAt: '2027-01-05', actualTotalCash: 20, refundedCash: 1410 }, onChanged });
+    expect(screen.getByText('Cancelled')).toBeTruthy();
+    expect(screen.getByText('Paid $1,430.00 · Refunded $1,410.00 · Cancelled Jan 5, 2027')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit stay' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Rebook' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo cancel' }));
+    await waitFor(() => expect(tripApi.uncancelBooking).toHaveBeenCalledWith('t1', 'b1'));
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('dismissed stay: Restore and Duplicate, no edit', async () => {
+    vi.mocked(tripApi.restoreElement).mockResolvedValue({} as any);
+    const copy = { ...element, id: 'h2' };
+    vi.mocked(tripApi.duplicateElement).mockResolvedValue(copy);
+    const onChanged = vi.fn();
+    const onDuplicated = vi.fn();
+    renderTab({ element: { ...element, dismissedAt: '2027-01-05' }, booking: { ...booking, status: 'planned' }, onChanged, onDuplicated });
+    expect(screen.getByText('Not booking')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit stay' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Duplicate' }));
+    await waitFor(() => expect(onDuplicated).toHaveBeenCalledWith(copy));
+    await userEvent.click(screen.getByRole('button', { name: 'Restore' }));
+    await waitFor(() => expect(tripApi.restoreElement).toHaveBeenCalledWith('t1', 'h1'));
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('shows why an action failed', async () => {
+    vi.mocked(tripApi.dismissElement).mockRejectedValue(new Error('A booked stay cannot be dismissed'));
+    renderTab({ booking: { ...booking, status: 'planned' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Not booking this' }));
+    expect(await screen.findByText('A booked stay cannot be dismissed')).toBeTruthy();
   });
 });

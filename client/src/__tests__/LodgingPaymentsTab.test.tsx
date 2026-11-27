@@ -6,7 +6,9 @@ import { LodgingPaymentsTab } from '../components/LodgingPaymentsTab';
 import { Booking } from '../types/trip';
 
 vi.mock('../components/BookingTransactionList', () => ({
-  BookingTransactionList: (props: { bookingId: string }) => <div>{`transactions for ${props.bookingId}`}</div>,
+  BookingTransactionList: (props: { bookingId: string; addKind?: string }) => (
+    <div>{`transactions for ${props.bookingId}${props.addKind === 'refund' ? ' (refund)' : ''}`}</div>
+  ),
 }));
 
 function booking(overrides: Partial<Booking> = {}): Booking {
@@ -17,9 +19,9 @@ function booking(overrides: Partial<Booking> = {}): Booking {
   };
 }
 
-function renderTab(b: Booking | null) {
+function renderTab(b: Booking | null, extra: Partial<React.ComponentProps<typeof LodgingPaymentsTab>> = {}) {
   return renderWithMantine(
-    <LodgingPaymentsTab tripId="t1" booking={b} refreshKey={0} onChanged={() => {}} onCountChange={() => {}} onEditingChange={() => {}} />,
+    <LodgingPaymentsTab tripId="t1" booking={b} refreshKey={0} onChanged={() => {}} onCountChange={() => {}} onEditingChange={() => {}} {...extra} />,
   );
 }
 
@@ -44,5 +46,26 @@ describe('LodgingPaymentsTab', () => {
     renderTab(null);
     expect(screen.getByText('Save the stay details to start recording payments.')).toBeTruthy();
     expect(screen.queryByText(/transactions for/)).toBeNull();
+  });
+
+  it('cancelled booking: paid / refunded line and refunds by default', () => {
+    renderTab(booking({ status: 'cancelled', cancelledAt: '2027-01-05', actualTotalCash: 20, refundedCash: 1410, dueAtBookingCash: 1430 }));
+    expect(screen.getByText('Paid $1,430.00 · Refunded $1,410.00 · Cancelled Jan 5, 2027')).toBeTruthy();
+    expect(screen.queryByText(/Remaining/)).toBeNull();
+    expect(screen.getByText('transactions for b1 (refund)')).toBeTruthy();
+  });
+
+  it('planned booking: no remaining amount', () => {
+    renderTab(booking({ status: 'planned', dueAtBookingCash: 2000, actualTotalCash: 0 }));
+    expect(screen.getByText('Planned · not booked yet')).toBeTruthy();
+    expect(screen.queryByText(/Remaining/)).toBeNull();
+  });
+
+  it('shows the savings of a rebooked stay', () => {
+    const old = booking({ id: 'b0', status: 'cancelled', cancelledAt: '2027-01-05', dueAtBookingCash: 500, actualTotalCash: 20, refundedCash: 480 });
+    const current = booking({ id: 'b1', replacesBookingId: 'b0', dueAtBookingCash: 450, actualTotalCash: 450 });
+    renderTab(current, { bookings: [old, current], elements: [] });
+    expect(screen.getByText('Rebooked 1× · Saved $30.00 (fees $20.00)')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Previous bookings (1)' })).toBeTruthy();
   });
 });
