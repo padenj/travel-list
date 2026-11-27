@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Booking } from '../types/trip';
 import {
-  JourneyGridValue, gridDues, gridFromBooking, gridPayload, gridTotals, journeyPriceLabel, setJourneyDefault, syncGrid, validateGrid,
+  JourneyGridValue, gridDues, gridFromBooking, gridPayload, gridTotals, journeyPriceLabel, setJourneyDefault, setTravelerPrice, syncGrid, validateGrid,
 } from '../utils/journeyPrices';
 
 const booking = (over: Partial<Booking> = {}): Booking => ({
@@ -91,5 +91,36 @@ describe('journeyPriceLabel', () => {
   it('shows the per-person default and flags overrides', () => {
     expect(journeyPriceLabel(booking().journeyPrices![0])).toBe('12,000 pts + $5.60 (varies)');
     expect(journeyPriceLabel(booking().journeyPrices![1])).toBe('10,500 pts + $5.60');
+  });
+
+  it("says 'Varies' when only overrides carry a price", () => {
+    const j = { elementId: 'out', priceCash: null, pricePoints: null, travelerPrices: [{ participantId: 'mom', priceCash: 5.6, pricePoints: 0 }] };
+    expect(journeyPriceLabel(j)).toBe('Varies');
+    expect(journeyPriceLabel({ ...j, travelerPrices: [] })).toBe('');
+  });
+});
+
+describe('setTravelerPrice', () => {
+  it('changes one traveler on one journey only', () => {
+    const grid = gridFromBooking(booking(), ['out', 'back'], ['dad', 'mom']);
+    const next = setTravelerPrice(grid, 'back', 'mom', { cash: '1', points: '2' });
+    expect(next.journeys[1].travelers.mom).toEqual({ cash: '1', points: '2' });
+    expect(next.journeys[1].travelers.dad).toEqual(grid.journeys[1].travelers.dad);
+    expect(next.journeys[0]).toEqual(grid.journeys[0]);
+  });
+});
+
+describe('traveler rows', () => {
+  const grid = gridFromBooking(booking(), ['out', 'back'], ['dad', 'mom']);
+
+  it('validateGrid checks traveler values only when per-traveler is on', () => {
+    const bad = setTravelerPrice(grid, 'out', 'mom', { cash: '-1', points: '' });
+    expect(validateGrid(bad)).toBe('Amounts must be 0 or more');
+    expect(validateGrid({ ...bad, perTraveler: false })).toBeNull();
+  });
+
+  it('an override with a blank field counts that field as nothing, not the default', () => {
+    const next = setTravelerPrice(grid, 'out', 'mom', { cash: '', points: '5000' });
+    expect(gridDues(next, ['dad', 'mom'])).toEqual({ dueAtBookingCash: 16.8, dueAtBookingPoints: 12000 + 5000 + 10500 + 10500 });
   });
 });

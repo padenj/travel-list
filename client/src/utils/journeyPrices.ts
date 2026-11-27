@@ -130,9 +130,9 @@ export function gridPayload(value: JourneyGridValue): JourneyPricePayload[] {
   });
 }
 
-// "12,000 pts + $5.60 (varies)"; '' when no default price is set.
+// "12,000 pts + $5.60 (varies)"; 'Varies' when only overrides carry a price; '' when nothing is set.
 export function journeyPriceLabel(j: JourneyPrice): string {
   const base = formatPrice(j.priceCash, j.pricePoints);
-  if (!base) return '';
+  if (!base) return j.travelerPrices.length ? 'Varies' : '';
   return j.travelerPrices.length ? `${base} (varies)` : base;
 }
