@@ -263,6 +263,8 @@ tripRouter.post('/:tripId/elements', authMiddleware, tripAccessMiddleware, async
       }
       const bookingError = validateBookingFields(req.body.booking ?? {});
       if (bookingError) return res.status(400).json({ error: bookingError });
+      const { status, error: statusError } = parseCreateStatus({ ...(req.body.booking ?? {}), firstTransaction: req.body.firstTransaction });
+      if (statusError) return res.status(400).json({ error: statusError });
       const first = parseFirstTransaction(req.body.firstTransaction, req.body.booking ?? {});
       if (first.error) return res.status(400).json({ error: first.error });
       if (first.value) {
@@ -270,7 +272,7 @@ tripRouter.post('/:tripId/elements', authMiddleware, tripAccessMiddleware, async
         if (methodError) return res.status(400).json({ error: methodError });
       }
       const stay = await stayService.createStay(req.trip!.id, {
-        name, notes, typeSpecificData, booking: pickBookingInput(req.body.booking ?? {}), firstTransaction: first.value,
+        name, notes, typeSpecificData, booking: { ...pickBookingInput(req.body.booking ?? {}), status }, firstTransaction: first.value,
       });
       return res.status(201).json(stay);
     }
@@ -331,6 +333,8 @@ tripRouter.put('/:tripId/elements/:elementId', authMiddleware, tripAccessMiddlew
         }
       }
       if (booking !== undefined) {
+        const current = element.bookingId ? await bookingRepository.getBookingById(element.bookingId) : null;
+        if (current?.status === 'cancelled') return res.status(400).json({ error: CANCELLED_READ_ONLY });
         const bookingError = validateBookingFields(booking);
         if (bookingError) return res.status(400).json({ error: bookingError });
       }
@@ -438,6 +442,50 @@ tripRouter.delete('/:tripId/elements/:elementId', authMiddleware, tripAccessMidd
     res.status(204).send();
   } catch (error) {
     res.status(500).json({ error: 'Failed to delete element' });
+  }
+});
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+async function findTripElement(tripId: string, elementId: string) {
+  const element = await tripElementRepository.getElementById(elementId);
+  return element && element.tripId === tripId && !element.deletedAt ? element : null;
+}
+
+tripRouter.post('/:tripId/elements/:elementId/dismiss', authMiddleware, tripAccessMiddleware, async (req: Request, res: Response) => {
+  try {
+    const element = await findTripElement(req.trip!.id, req.params.elementId);
+    if (!element) return res.status(404).json({ error: 'Element not found' });
+    const bookings = await bookingRepository.getBookingsForTrip(req.trip!.id, element.id);
+    if (bookings.some(b => b.status === 'booked')) {
+      return res.status(409).json({ error: 'Cancel the booking before marking this as not booking' });
+    }
+    await tripElementRepository.setDismissedAt(element.id, today());
+    res.json(await tripElementRepository.getElementById(element.id));
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to dismiss element' });
+  }
+});
+
+tripRouter.post('/:tripId/elements/:elementId/restore', authMiddleware, tripAccessMiddleware, async (req: Request, res: Response) => {
+  try {
+    const element = await findTripElement(req.trip!.id, req.params.elementId);
+    if (!element) return res.status(404).json({ error: 'Element not found' });
+    await tripElementRepository.setDismissedAt(element.id, null);
+    res.json(await tripElementRepository.getElementById(element.id));
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to restore element' });
+  }
+});
+
+tripRouter.post('/:tripId/elements/:elementId/duplicate', authMiddleware, tripAccessMiddleware, async (req: Request, res: Response) => {
+  try {
+    const element = await findTripElement(req.trip!.id, req.params.elementId);
+    if (!element) return res.status(404).json({ error: 'Element not found' });
+    if (element.elementType !== 'hotel') return res.status(400).json({ error: 'Only stays can be duplicated' });
+    res.status(201).json(await stayService.duplicateStay(req.trip!.id, element.id));
+  } catch (error) {
+    sendRoomError(res, error, 'Failed to duplicate stay');
   }
 });
 

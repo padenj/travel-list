@@ -15,15 +15,6 @@ describe('booking lifecycle routes', () => {
     return { flight, dad, booking: res.body };
   }
 
-  // Planned stays can't be created over the API yet, so flip the status directly.
-  async function plannedStay(booking: Record<string, unknown>) {
-    const stay = await t.stay(booking);
-    const created = await t.stayBooking(stay.body.id);
-    const { BookingRepository } = await import('../repositories/bookingRepository');
-    await new BookingRepository().setStatus(created.id, 'planned');
-    return { stay, planned: await t.stayBooking(stay.body.id) };
-  }
-
   describe('POST /bookings/:id/cancel', () => {
     it('cancels with a refund to a payment method', async () => {
       const { booking } = await paidFlight();
@@ -133,7 +124,8 @@ describe('booking lifecycle routes', () => {
 
   describe('POST /bookings/:id/book', () => {
     it('marks a planned stay booked with a payment', async () => {
-      const { planned } = await plannedStay({ dueAtBookingCash: 300 });
+      const stay = await t.stay({ status: 'planned', dueAtBookingCash: 300 });
+      const planned = await t.stayBooking(stay.body.id);
       expect(planned.status).toBe('planned');
       const res = await t.post(`/bookings/${planned.id}/book`, {
         confirmationNumber: 'H1', dueAtBookingCash: 280, firstTransaction: { transactionDate: '2027-01-05' },
@@ -143,7 +135,8 @@ describe('booking lifecycle routes', () => {
     });
 
     it('pays from the existing dues when the body has none', async () => {
-      const { planned } = await plannedStay({ dueAtBookingCash: 300 });
+      const stay = await t.stay({ status: 'planned', dueAtBookingCash: 300 });
+      const planned = await t.stayBooking(stay.body.id);
       const res = await t.post(`/bookings/${planned.id}/book`, { firstTransaction: { transactionDate: '2027-01-05' } });
       expect(res.body.actualTotalCash).toBe(300);
     });
