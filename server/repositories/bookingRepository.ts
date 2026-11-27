@@ -170,13 +170,16 @@ export interface TravelerConflict {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+// Only prices of live (not soft-deleted) flights, so dues and the returned prices agree.
 async function readJourneyPrices(db: any, bookingId: string): Promise<JourneyPrice[]> {
   const rows = await db.all(
-    `SELECT element_id AS elementId, price_cash AS priceCash, price_points AS pricePoints
-       FROM booking_journey_prices WHERE booking_id = ? ORDER BY rowid`, [bookingId]);
+    `SELECT jp.element_id AS elementId, jp.price_cash AS priceCash, jp.price_points AS pricePoints
+       FROM booking_journey_prices jp JOIN trip_elements e ON e.id = jp.element_id AND e.deleted_at IS NULL
+      WHERE jp.booking_id = ? ORDER BY jp.rowid`, [bookingId]);
   const overrides = await db.all(
-    `SELECT element_id AS elementId, participant_id AS participantId, price_cash AS priceCash, price_points AS pricePoints
-       FROM booking_traveler_prices WHERE booking_id = ? ORDER BY rowid`, [bookingId]);
+    `SELECT tp.element_id AS elementId, tp.participant_id AS participantId, tp.price_cash AS priceCash, tp.price_points AS pricePoints
+       FROM booking_traveler_prices tp JOIN trip_elements e ON e.id = tp.element_id AND e.deleted_at IS NULL
+      WHERE tp.booking_id = ? ORDER BY tp.rowid`, [bookingId]);
   return rows.map((r: any) => ({
     elementId: r.elementId,
     priceCash: r.priceCash ?? null,
@@ -416,14 +419,16 @@ export class BookingRepository {
 
   async deleteBooking(id: string): Promise<void> {
     const db = await this.db;
-    await db.run(`DELETE FROM booking_transactions WHERE booking_id = ?`, [id]);
-    await db.run(`DELETE FROM booking_coupons WHERE booking_id = ?`, [id]);
-    await db.run(`DELETE FROM booking_travelers WHERE booking_id = ?`, [id]);
-    await db.run(`DELETE FROM booking_links WHERE booking_id = ?`, [id]);
-    await db.run(`DELETE FROM booking_traveler_prices WHERE booking_id = ?`, [id]);
-    await db.run(`DELETE FROM booking_journey_prices WHERE booking_id = ?`, [id]);
-    await db.run(`UPDATE bookings SET replaces_booking_id = NULL WHERE replaces_booking_id = ?`, [id]);
-    await db.run(`DELETE FROM bookings WHERE id = ?`, [id]);
+    await withTransaction(db, async () => {
+      await db.run(`DELETE FROM booking_transactions WHERE booking_id = ?`, [id]);
+      await db.run(`DELETE FROM booking_coupons WHERE booking_id = ?`, [id]);
+      await db.run(`DELETE FROM booking_travelers WHERE booking_id = ?`, [id]);
+      await db.run(`DELETE FROM booking_links WHERE booking_id = ?`, [id]);
+      await db.run(`DELETE FROM booking_traveler_prices WHERE booking_id = ?`, [id]);
+      await db.run(`DELETE FROM booking_journey_prices WHERE booking_id = ?`, [id]);
+      await db.run(`UPDATE bookings SET replaces_booking_id = NULL WHERE replaces_booking_id = ?`, [id]);
+      await db.run(`DELETE FROM bookings WHERE id = ?`, [id]);
+    });
   }
 
   async linkElement(bookingId: string, elementId: string): Promise<void> {
@@ -440,8 +445,10 @@ export class BookingRepository {
 
   async unlinkElement(bookingId: string, elementId: string): Promise<void> {
     const db = await this.db;
-    await db.run(`DELETE FROM booking_links WHERE booking_id = ? AND element_id = ?`, [bookingId, elementId]);
-    await this.pruneJourneyPrices(db, bookingId);
+    await withTransaction(db, async () => {
+      await db.run(`DELETE FROM booking_links WHERE booking_id = ? AND element_id = ?`, [bookingId, elementId]);
+      await this.pruneJourneyPrices(db, bookingId);
+    });
   }
 
   async addTraveler(bookingId: string, participantId: string): Promise<void> {
@@ -450,17 +457,21 @@ export class BookingRepository {
       await this.assertNoTravelerConflicts(booking.tripId, booking.elementIds, [participantId], bookingId);
     }
     const db = await this.db;
-    await db.run(
-      `INSERT OR IGNORE INTO booking_travelers (booking_id, participant_id) VALUES (?, ?)`,
-      [bookingId, participantId]
-    );
-    await this.pruneJourneyPrices(db, bookingId);
+    await withTransaction(db, async () => {
+      await db.run(
+        `INSERT OR IGNORE INTO booking_travelers (booking_id, participant_id) VALUES (?, ?)`,
+        [bookingId, participantId]
+      );
+      await this.pruneJourneyPrices(db, bookingId);
+    });
   }
 
   async removeTraveler(bookingId: string, participantId: string): Promise<void> {
     const db = await this.db;
-    await db.run(`DELETE FROM booking_travelers WHERE booking_id = ? AND participant_id = ?`, [bookingId, participantId]);
-    await this.pruneJourneyPrices(db, bookingId);
+    await withTransaction(db, async () => {
+      await db.run(`DELETE FROM booking_travelers WHERE booking_id = ? AND participant_id = ?`, [bookingId, participantId]);
+      await this.pruneJourneyPrices(db, bookingId);
+    });
   }
 
   private async hydrate(row: any): Promise<Booking> {

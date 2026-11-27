@@ -138,4 +138,48 @@ describe('BookingRepository: status, journey prices, refunds', () => {
     expect((await db.get('SELECT COUNT(*) AS n FROM booking_journey_prices')).n).toBe(0);
     expect((await db.get('SELECT COUNT(*) AS n FROM booking_traveler_prices')).n).toBe(0);
   });
+
+  it('addTraveler recomputes dues at the journey default price', async () => {
+    const b = await repo.createBooking(tripId, { elementIds: [out], travelerIds: [dad], journeyPrices: [{ elementId: out, priceCash: 100 }] });
+    expect(b.dueAtBookingCash).toBe(100);
+    await repo.addTraveler(b.id, mom);
+    expect((await repo.getBookingById(b.id))!.dueAtBookingCash).toBe(200);
+  });
+
+  it('unlinkElement prunes that journey\'s price and recomputes dues', async () => {
+    const b = await repo.createBooking(tripId, {
+      elementIds: [out, back], travelerIds: [dad],
+      journeyPrices: [{ elementId: out, priceCash: 100 }, { elementId: back, priceCash: 50 }],
+    });
+    expect(b.dueAtBookingCash).toBe(150);
+    await repo.unlinkElement(b.id, back);
+    const reloaded = (await repo.getBookingById(b.id))!;
+    expect(reloaded.journeyPrices.map(j => j.elementId)).toEqual([out]);
+    expect(reloaded.dueAtBookingCash).toBe(100);
+    const db = await getDb();
+    expect((await db.get('SELECT COUNT(*) AS n FROM booking_journey_prices WHERE element_id = ?', [back])).n).toBe(0);
+  });
+
+  it('soft-deleted flights no longer count toward dues', async () => {
+    const b = await repo.createBooking(tripId, {
+      elementIds: [out, back], travelerIds: [dad, mom],
+      journeyPrices: [{ elementId: out, priceCash: 100 }, { elementId: back, priceCash: 100 }],
+    });
+    expect(b.dueAtBookingCash).toBe(400);
+    const db = await getDb();
+    await db.run(`UPDATE trip_elements SET deleted_at = datetime('now') WHERE id = ?`, [back]);
+    await repo.removeTraveler(b.id, mom);
+    await repo.addTraveler(b.id, mom);
+    const reloaded = (await repo.getBookingById(b.id))!;
+    expect(reloaded.journeyPrices.map(j => j.elementId)).toEqual([out]);
+    expect(reloaded.dueAtBookingCash).toBe(200);
+  });
+
+  it('deleteBooking unlinks the booking that replaced it', async () => {
+    const first = await repo.createBooking(tripId, { elementIds: [out], travelerIds: [dad] });
+    await repo.setStatus(first.id, 'cancelled', '2027-01-01');
+    const second = await repo.createBooking(tripId, { elementIds: [out], travelerIds: [dad], replacesBookingId: first.id });
+    await repo.deleteBooking(first.id);
+    expect((await repo.getBookingById(second.id))!.replacesBookingId).toBeNull();
+  });
 });
