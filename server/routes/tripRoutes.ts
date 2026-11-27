@@ -8,6 +8,7 @@ import { LodgingRoomRepository, RoomConflictError } from '../repositories/lodgin
 import { StayService } from '../services/stayService';
 import { BookingService } from '../services/bookingService';
 import { parseFirstTransaction } from '../utils/firstTransaction';
+import { JourneyPriceInput, journeyDues, journeyPricesError, normalizeJourneyPrices } from '../utils/journeyPrices';
 import { BookingTransactionRepository } from '../repositories/bookingTransactionRepository';
 import { PaymentMethodRepository } from '../repositories/paymentMethodRepository';
 import { FlightTravelerSeatRepository } from '../repositories/flightTravelerSeatRepository';
@@ -585,6 +586,26 @@ function sendBookingError(res: Response, error: unknown, fallback: string) {
   return res.status(500).json({ error: fallback });
 }
 
+const CANCELLED_READ_ONLY = 'A cancelled booking cannot be edited';
+
+// Validates `journeyPrices` against the booking's flights/travelers after the request; returns the dues they imply.
+function checkJourneyPrices(
+  value: unknown, kind: string, elementIds: string[], travelerIds: string[],
+): { error?: string; dues?: { dueAtBookingCash: number | null; dueAtBookingPoints: number | null } } {
+  if (value === undefined) return {};
+  if (kind !== 'flight') return { error: 'Prices per person are only for flights' };
+  const error = journeyPricesError(value, elementIds, travelerIds);
+  if (error) return { error };
+  return { dues: journeyDues(normalizeJourneyPrices(value as JourneyPriceInput[]), travelerIds) };
+}
+
+function parseCreateStatus(body: any): { status?: 'planned' | 'booked'; error?: string } {
+  const status = body?.status ?? 'booked';
+  if (status !== 'planned' && status !== 'booked') return { error: "Status must be 'planned' or 'booked'" };
+  if (status === 'planned' && body?.firstTransaction != null) return { error: 'Planned bookings cannot record a payment' };
+  return { status };
+}
+
 tripRouter.get('/:tripId/bookings', authMiddleware, tripAccessMiddleware, async (req: Request, res: Response) => {
   try {
     const elementId = typeof req.query.elementId === 'string' ? req.query.elementId : undefined;
@@ -622,14 +643,19 @@ tripRouter.post('/:tripId/bookings', authMiddleware, tripAccessMiddleware, async
     }
     const fieldsError = validateBookingFields(req.body);
     if (fieldsError) return res.status(400).json({ error: fieldsError });
-    const first = parseFirstTransaction(req.body.firstTransaction, req.body);
+    const { status, error: statusError } = parseCreateStatus(req.body);
+    if (statusError) return res.status(400).json({ error: statusError });
+    const prices = checkJourneyPrices(req.body.journeyPrices, kind, elementIds, travelerIds ?? []);
+    if (prices.error) return res.status(400).json({ error: prices.error });
+    const first = parseFirstTransaction(req.body.firstTransaction, prices.dues ?? req.body);
     if (first.error) return res.status(400).json({ error: first.error });
     if (first.value) {
       const methodError = await paymentMethodError(req.trip!.family_id, first.value.paymentMethodId);
       if (methodError) return res.status(400).json({ error: methodError });
     }
     const booking = await bookingService.createBooking(req.trip!.id, {
-      ...pickBookingInput(req.body), elementIds, travelerIds: travelerIds ?? [],
+      ...pickBookingInput(req.body), elementIds, travelerIds: travelerIds ?? [], status,
+      ...(req.body.journeyPrices !== undefined ? { journeyPrices: req.body.journeyPrices } : {}),
     } as any, first.value);
     res.status(201).json(booking);
   } catch (error) {
@@ -654,6 +680,12 @@ tripRouter.patch('/:tripId/bookings/:id', authMiddleware, tripAccessMiddleware, 
     const booking = await bookingRepository.getBookingById(req.params.id);
     if (!booking || booking.tripId !== req.trip!.id) {
       return res.status(404).json({ error: 'Booking not found' });
+    }
+    if (req.body?.status !== undefined) {
+      return res.status(400).json({ error: 'Use the booking actions to change status' });
+    }
+    if (booking.status === 'cancelled' && Object.keys(req.body ?? {}).some(k => k !== 'notes')) {
+      return res.status(400).json({ error: CANCELLED_READ_ONLY });
     }
     const { elementIds, travelerIds } = req.body ?? {};
     if (elementIds !== undefined && (!Array.isArray(elementIds) || elementIds.length === 0)) {
@@ -684,9 +716,12 @@ tripRouter.patch('/:tripId/bookings/:id', authMiddleware, tripAccessMiddleware, 
     }
     const fieldsError = validateBookingFields(req.body ?? {});
     if (fieldsError) return res.status(400).json({ error: fieldsError });
+    const prices = checkJourneyPrices(req.body?.journeyPrices, kind, elementIds ?? booking.elementIds, travelerIds ?? booking.travelerIds);
+    if (prices.error) return res.status(400).json({ error: prices.error });
     const updates: Record<string, unknown> = { ...pickBookingInput(req.body ?? {}) };
     if (elementIds !== undefined) updates.elementIds = elementIds;
     if (travelerIds !== undefined) updates.travelerIds = travelerIds;
+    if (req.body?.journeyPrices !== undefined) updates.journeyPrices = req.body.journeyPrices;
     const updated = await bookingRepository.updateBooking(req.params.id, updates);
     res.json(updated);
   } catch (error) {
@@ -713,6 +748,7 @@ tripRouter.post('/:tripId/bookings/:id/elements', authMiddleware, tripAccessMidd
     if (!booking || booking.tripId !== req.trip!.id) {
       return res.status(404).json({ error: 'Booking not found' });
     }
+    if (booking.status === 'cancelled') return res.status(400).json({ error: CANCELLED_READ_ONLY });
     const { elementId } = req.body;
     if (!elementId) {
       return res.status(400).json({ error: 'Missing required field: elementId' });
@@ -741,6 +777,7 @@ tripRouter.delete('/:tripId/bookings/:id/elements/:elementId', authMiddleware, t
     if (!booking || booking.tripId !== req.trip!.id) {
       return res.status(404).json({ error: 'Booking not found' });
     }
+    if (booking.status === 'cancelled') return res.status(400).json({ error: CANCELLED_READ_ONLY });
     await bookingRepository.unlinkElement(req.params.id, req.params.elementId);
     res.json(await bookingRepository.getBookingById(req.params.id));
   } catch (error) {
@@ -754,6 +791,7 @@ tripRouter.post('/:tripId/bookings/:id/travelers', authMiddleware, tripAccessMid
     if (!booking || booking.tripId !== req.trip!.id) {
       return res.status(404).json({ error: 'Booking not found' });
     }
+    if (booking.status === 'cancelled') return res.status(400).json({ error: CANCELLED_READ_ONLY });
     const { participantId } = req.body;
     if (!participantId) {
       return res.status(400).json({ error: 'Missing required field: participantId' });
@@ -775,6 +813,7 @@ tripRouter.delete('/:tripId/bookings/:id/travelers/:participantId', authMiddlewa
     if (!booking || booking.tripId !== req.trip!.id) {
       return res.status(404).json({ error: 'Booking not found' });
     }
+    if (booking.status === 'cancelled') return res.status(400).json({ error: CANCELLED_READ_ONLY });
     await bookingRepository.removeTraveler(req.params.id, req.params.participantId);
     res.json(await bookingRepository.getBookingById(req.params.id));
   } catch (error) {
