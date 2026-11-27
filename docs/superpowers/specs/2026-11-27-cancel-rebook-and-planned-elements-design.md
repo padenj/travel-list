@@ -40,7 +40,7 @@ New migration `server/migrations/migrations/20261128_01_booking_status_and_reboo
 ### 1.1 `bookings` (new columns)
 
 - `status TEXT NOT NULL DEFAULT 'booked' CHECK (status IN ('planned','booked','cancelled'))` — existing rows become `booked`.
-- `replaces_booking_id TEXT REFERENCES bookings(id) ON DELETE SET NULL` — rebook chain link. Unique among non-null values (a booking is replaced at most once): `CREATE UNIQUE INDEX idx_bookings_replaces ON bookings(replaces_booking_id) WHERE replaces_booking_id IS NOT NULL`.
+- `replaces_booking_id TEXT REFERENCES bookings(id) ON DELETE SET NULL` — rebook chain link. A booking is replaced at most once; the server enforces this (409). No index is added: `server/db.ts` runs its index list before migrations, so an index on a new column would break startup on existing databases.
 - `cancelled_at TEXT` — `YYYY-MM-DD`, set when cancelled, cleared on undo.
 
 ### 1.2 `trip_elements` (new column)
@@ -57,7 +57,7 @@ New migration `server/migrations/migrations/20261128_01_booking_status_and_reboo
 | `price_points` | INTEGER, per person, nullable |
 | `created_at`, `updated_at` | TEXT |
 
-PK `(booking_id, element_id)`; FK `(booking_id, element_id)` → `booking_links(booking_id, element_id)` ON DELETE CASCADE. Used for flight bookings only.
+PK `(booking_id, element_id)`; FK `booking_id` → `bookings` ON DELETE CASCADE, FK `element_id` → `trip_elements` ON DELETE CASCADE. (Not an FK to `booking_links`: `updateBooking` rewrites all links, which would cascade-delete every price.) The repository deletes rows for journeys removed from the booking. Used for flight bookings only.
 
 ### 1.4 `booking_traveler_prices` (new)
 
@@ -66,7 +66,7 @@ PK `(booking_id, element_id)`; FK `(booking_id, element_id)` → `booking_links(
 | `booking_id`, `element_id`, `participant_id` | PK |
 | `price_cash`, `price_points` | per-traveler override for that journey |
 
-FK `(booking_id, element_id)` → `booking_journey_prices` ON DELETE CASCADE; FK `(booking_id, participant_id)` → `booking_travelers` ON DELETE CASCADE. A row exists only when the traveler's price differs from the journey default.
+FK `booking_id` → `bookings` ON DELETE CASCADE, FK `element_id` → `trip_elements` ON DELETE CASCADE, FK `participant_id` → `trip_participants` ON DELETE CASCADE. The repository deletes rows for journeys or travelers removed from the booking. A row exists only when the traveler's price differs from the journey default.
 
 ### 1.5 `booking_transactions`
 
@@ -83,7 +83,9 @@ For each existing booking linked to flight elements with non-null `advertised_pr
 - One journey: that value becomes the journey's per-person price.
 - N journeys: split evenly. Cash is split to cents with the leftover cents on the first journey (by first departure); points split as integers with the remainder on the first journey.
 
-The `advertised_price_*` columns stay in the schema but are no longer read or written for flights.
+The `advertised_price_*` columns stay in the schema but are no longer read or written for flights (hotels keep using them as the advertised total).
+
+A backfilled booking whose dues are all null gets `due_at_booking_cash/points` = advertised per person × traveler count, so flight totals don't disappear. Bookings that already have dues keep them until their next save.
 
 ### 1.7 Derived element status
 
@@ -210,7 +212,7 @@ Display on the current booking (`BookingBlock`, stay Payments tab) when the chai
 
 `AddLodgingDialog` gets a **Planned | Booked** `SegmentedControl` at the top (default Booked).
 
-- Planned: only hotel name required; price section titled **Estimated price** (`PriceEntry`); confirmation number, booking site, itinerary number, refundability/cancel-by and "Also record payment" hidden. The booking is created with `status = 'planned'`.
+- Planned: hotel name and dates required (as for booked stays); price section titled **Estimated price** (`PriceEntry`); confirmation number, booking site, itinerary number, refundability/cancel-by and "Also record payment" hidden. The booking is created with `status = 'planned'`.
 - Hotel `POST /api/trips/:tripId/elements` accepts `booking.status` (`'planned' | 'booked'`); `firstTransaction` with `planned` → 400.
 
 ### 4.2 Planned flights
@@ -237,7 +239,7 @@ Display on the current booking (`BookingBlock`, stay Payments tab) when the chai
 ### 4.6 Lists and totals
 
 - `LodgingSection` / `FlightsSection` main list: elements whose derived status is `planned` or `booked`. Planned rows show a **Planned** badge and dimmed price.
-- **Archived (n)**: collapsed toggle at the bottom of each section listing `dismissed` and `cancelled` elements with a status badge. Opening one shows its dialog read-only except Notes, transactions on cancelled bookings, and **Restore** (dismissed only).
+- **Archived (n)**: collapsed toggle at the bottom of each section listing `dismissed` and `cancelled` elements with a status badge. Opening one shows the usual dialog with a status line: the stay's Edit is hidden, cancelled bookings are read-only except Notes and refunds, and dismissed elements show **Restore**.
 - Band totals, Remaining and cancel-by deadline highlights use **Booked** bookings only.
 
 ## 5. Client types and API
