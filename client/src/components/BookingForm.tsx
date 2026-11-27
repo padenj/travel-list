@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Alert, Box, Button, Checkbox, Group, Paper, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core';
+import { Alert, Box, Button, Checkbox, Group, Paper, SegmentedControl, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { Booking, TripElement, TripParticipant } from '../types/trip';
 import { tripApi } from '../api/tripApi';
-import { PriceEntry } from './PriceEntry';
 import { FirstPaymentFields } from './FirstPaymentFields';
-import {
-  PriceEntryValue, dueAtBookingLabel, emptyFirstPayment, emptyPriceEntry, firstTransactionPayload, fromDues, hasDueAtBooking, toDues, validatePriceEntry,
-} from '../utils/priceEntry';
+import { JourneyPriceGrid } from './JourneyPriceGrid';
+import { emptyFirstPayment, firstTransactionForDues } from '../utils/priceEntry';
+import { formatPrice } from '../utils/flightRows';
+import { JourneyGridValue, gridDues, gridFromBooking, gridPayload, syncGrid, validateGrid } from '../utils/journeyPrices';
 import { bookedTravelers, bookingLabel, flightOptionLabel, sortFlightsByDate } from '../utils/bookingCoverage';
 
 interface BookingFormProps {
@@ -21,11 +21,12 @@ interface BookingFormProps {
   onCancel: () => void;
 }
 
-function parseNumber(value: string): number | null {
-  if (!value.trim()) return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
+type CreateStatus = 'planned' | 'booked';
+
+const STATUS_OPTIONS = [
+  { label: 'Planned', value: 'planned' },
+  { label: 'Booked', value: 'booked' },
+];
 
 function toggle(list: string[], id: string): string[] {
   return list.includes(id) ? list.filter(x => x !== id) : [...list, id];
@@ -36,11 +37,11 @@ export function BookingForm({
   tripId, elements, participants, bookings, booking, defaultElementId, onParticipantsChanged, onSaved, onCancel,
 }: BookingFormProps) {
   const flights = useMemo(() => sortFlightsByDate(elements), [elements]);
+  const [status, setStatus] = useState<CreateStatus>('booked');
+  const planned = booking ? booking.status === 'planned' : status === 'planned';
   const [confirmationNumber, setConfirmationNumber] = useState(booking?.confirmationNumber ?? '');
   const [loyaltyProgram, setLoyaltyProgram] = useState(booking?.loyaltyProgram ?? '');
-  const [priceCash, setPriceCash] = useState(booking?.advertisedPriceCash != null ? String(booking.advertisedPriceCash) : '');
-  const [pricePoints, setPricePoints] = useState(booking?.advertisedPricePoints != null ? String(booking.advertisedPricePoints) : '');
-  const [price, setPrice] = useState<PriceEntryValue>(() => (booking ? fromDues(booking) : emptyPriceEntry()));
+  const [grid, setGrid] = useState<JourneyGridValue>(() => gridFromBooking(booking, booking?.elementIds ?? [], booking?.travelerIds ?? []));
   const [firstPayment, setFirstPayment] = useState(() => emptyFirstPayment());
   const [notes, setNotes] = useState(booking?.notes ?? '');
   const [elementIds, setElementIds] = useState<string[]>(() => {
@@ -59,6 +60,13 @@ export function BookingForm({
   const [error, setError] = useState<string | null>(null);
 
   const taken = bookedTravelers(bookings, elementIds, booking?.id);
+  // The grid follows the ticked flights (in date order) and travelers; typed values survive unticking.
+  const journeyIds = flights.filter(f => elementIds.includes(f.id)).map(f => f.id);
+  const priced = syncGrid(grid, journeyIds, travelerIds);
+  const extraTravelers = newTravelerName.trim() ? 1 : 0;
+  const dues = gridDues(priced, [...travelerIds, ...(extraTravelers ? ['__new'] : [])]);
+  const dueLabel = formatPrice(dues.dueAtBookingCash, dues.dueAtBookingPoints);
+  const offerPayment = !booking && !planned && Boolean(dueLabel);
 
   const save = async () => {
     if (elementIds.length === 0) {
@@ -69,11 +77,14 @@ export function BookingForm({
       setError('Select or add at least one traveler');
       return;
     }
-    const priceProblem = validatePriceEntry(price);
+    const priceProblem = validateGrid(priced);
     if (priceProblem) {
       setError(priceProblem);
       return;
     }
+    // Older bookings may have totals but no per-person prices; don't wipe them by saving an empty grid.
+    const pricesEntered = dues.dueAtBookingCash != null || dues.dueAtBookingPoints != null;
+    const sendPrices = !booking || pricesEntered || (booking.journeyPrices?.length ?? 0) > 0;
     try {
       setSaving(true);
       setError(null);
@@ -87,20 +98,18 @@ export function BookingForm({
         ids.push(created.id);
       }
       const payload = {
-        confirmationNumber: confirmationNumber.trim() || null,
+        confirmationNumber: planned && !booking ? null : confirmationNumber.trim() || null,
         loyaltyProgram: loyaltyProgram.trim() || null,
-        advertisedPriceCash: parseNumber(priceCash),
-        advertisedPricePoints: parseNumber(pricePoints),
         notes: notes.trim() || null,
-        ...toDues(price),
+        ...(sendPrices ? { journeyPrices: gridPayload(priced) } : {}),
         elementIds,
         travelerIds: ids,
       };
       if (booking) {
         await tripApi.updateBooking(tripId, booking.id, payload);
       } else {
-        const firstTransaction = firstTransactionPayload(firstPayment, price);
-        await tripApi.createBooking(tripId, { ...payload, ...(firstTransaction ? { firstTransaction } : {}) });
+        const firstTransaction = offerPayment ? firstTransactionForDues(firstPayment, dues) : undefined;
+        await tripApi.createBooking(tripId, { ...payload, status, ...(firstTransaction ? { firstTransaction } : {}) });
       }
       await onSaved();
     } catch (err) {
@@ -113,20 +122,16 @@ export function BookingForm({
   return (
     <Paper withBorder p="sm" mt="xs">
       {error && <Alert color="red" mb="xs">{error}</Alert>}
+      {!booking && (
+        <SegmentedControl
+          aria-label="Booking status" fullWidth size="xs" mb="xs" data={STATUS_OPTIONS}
+          value={status} onChange={v => setStatus(v as CreateStatus)}
+        />
+      )}
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-        <TextInput label="Confirmation number" value={confirmationNumber} onChange={e => setConfirmationNumber(e.currentTarget.value)} />
+        {!planned && <TextInput label="Confirmation number" value={confirmationNumber} onChange={e => setConfirmationNumber(e.currentTarget.value)} />}
         <TextInput label="Loyalty program" value={loyaltyProgram} onChange={e => setLoyaltyProgram(e.currentTarget.value)} />
-        <TextInput label="Advertised price per person (cash)" type="number" step="0.01" value={priceCash} onChange={e => setPriceCash(e.currentTarget.value)} />
-        <TextInput label="Advertised price per person (points)" type="number" step="1" value={pricePoints} onChange={e => setPricePoints(e.currentTarget.value)} />
       </SimpleGrid>
-      <Box mt="sm">
-        <PriceEntry value={price} onChange={setPrice} />
-        {!booking && hasDueAtBooking(price) && (
-          <Box mt="xs">
-            <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} amountLabel={dueAtBookingLabel(price)} />
-          </Box>
-        )}
-      </Box>
       <Textarea mt="xs" label="Notes" autosize minRows={1} value={notes} onChange={e => setNotes(e.currentTarget.value)} />
 
       <Text size="sm" fw={600} mt="sm">Flights</Text>
@@ -164,6 +169,21 @@ export function BookingForm({
         value={newTravelerName}
         onChange={e => setNewTravelerName(e.currentTarget.value)}
       />
+
+      <Box mt="sm">
+        <JourneyPriceGrid
+          value={priced}
+          onChange={setGrid}
+          flights={flights}
+          travelers={participants.filter(p => travelerIds.includes(p.id))}
+          extraTravelers={extraTravelers}
+        />
+      </Box>
+      {offerPayment && (
+        <Box mt="xs">
+          <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} amountLabel={dueLabel} />
+        </Box>
+      )}
 
       <Group mt="sm" justify="flex-end">
         <Button variant="default" size="xs" onClick={onCancel}>Cancel</Button>

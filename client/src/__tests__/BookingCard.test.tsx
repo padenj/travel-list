@@ -135,8 +135,8 @@ describe('BookingCard', () => {
     await user.click(screen.getByRole('button', { name: 'Save booking' }));
 
     await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith('trip-1', {
-      confirmationNumber: 'NEW1', loyaltyProgram: null, advertisedPriceCash: null, advertisedPricePoints: null, notes: null,
-      dueAtBookingCash: null, dueAtBookingPoints: null, dueLaterCash: null, dueLaterNotes: null, payAt: 'booking',
+      confirmationNumber: 'NEW1', loyaltyProgram: null, notes: null, status: 'booked',
+      journeyPrices: [{ elementId: 'el-1', priceCash: null, pricePoints: null }],
       elementIds: ['el-1'], travelerIds: ['p2', 'p3'],
     }));
     expect(onBookingsChanged).toHaveBeenCalled();
@@ -169,7 +169,7 @@ describe('BookingCard', () => {
     await user.click(screen.getByRole('button', { name: 'Save booking' }));
 
     await waitFor(() => expect(api.updateBooking).toHaveBeenCalledWith('trip-1', 'b1', expect.objectContaining({
-      confirmationNumber: 'ABC123', advertisedPriceCash: 412, elementIds: ['el-1'], travelerIds: ['p1'],
+      confirmationNumber: 'ABC123', elementIds: ['el-1'], travelerIds: ['p1'],
     })));
     expect(onBookingsChanged).toHaveBeenCalled();
   });
@@ -262,46 +262,76 @@ describe('BookingCard', () => {
     editButtonsAfter.forEach(btn => expect((btn as HTMLButtonElement).disabled).toBe(false));
   });
 
-  it('saves the total price and pay-at with the booking', async () => {
+  it('saves one per-person price per ticked flight', async () => {
     const user = userEvent.setup();
     renderCard();
     await user.click(screen.getByRole('button', { name: '+ Booking' }));
-    await user.type(screen.getByLabelText('Total price (cash)'), '824.40');
-    await user.type(screen.getByLabelText('Due at check-in'), '70');
-    await user.type(screen.getByLabelText('Check-in note'), 'Bags');
+    expect(screen.queryByLabelText('Total price (cash)')).toBeNull();
+    expect(screen.queryByLabelText(/Advertised price per person/)).toBeNull();
+    await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs points'), '12000');
+    await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs cash'), '5.60');
+    expect(screen.getByText('Total (2 travelers): 24,000 pts + $11.20')).toBeTruthy();
     await user.click(screen.getByLabelText('Also record payment'));
     await user.click(screen.getByRole('button', { name: 'Save booking' }));
     await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith('trip-1', expect.objectContaining({
-      dueAtBookingCash: 754.4, dueLaterCash: 70, dueLaterNotes: 'Bags', payAt: 'booking',
+      journeyPrices: [{ elementId: 'el-1', priceCash: 5.6, pricePoints: 12000 }],
     })));
     expect(api.createBooking.mock.calls[0][1]).not.toHaveProperty('firstTransaction');
-  }, 15000);
-
-  it('prefills the total when editing and shows what is still owed', async () => {
-    const user = userEvent.setup();
-    renderCard({ bookings: [makeBooking({ dueAtBookingCash: 754.4, dueLaterCash: 70 }), b2] });
-    expect(screen.getByText('Remaining $824.40 (incl. $754.40 due at booking)')).toBeTruthy();
-    await user.click(screen.getAllByRole('button', { name: /edit booking/i })[0]);
-    expect((screen.getByLabelText('Total price (cash)') as HTMLInputElement).value).toBe('824.4');
-    expect((screen.getByLabelText('Due at check-in') as HTMLInputElement).value).toBe('70');
   }, 15000);
 
   it('records the first payment with a new flight booking', async () => {
     const user = userEvent.setup();
     renderCard();
     await user.click(screen.getByRole('button', { name: '+ Booking' }));
-    await user.type(screen.getByLabelText('Total price (cash)'), '412.20');
+    await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs cash'), '206.10');
+    expect(screen.getByText('Records a payment of $412.20')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save booking' }));
     await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith('trip-1', expect.objectContaining({
-      dueAtBookingCash: 412.2,
       firstTransaction: expect.objectContaining({ paymentMethodId: null }),
     })));
   }, 15000);
 
-  it('does not offer to record a payment when editing', async () => {
+  it('creates a planned booking without a confirmation number or payment', async () => {
     const user = userEvent.setup();
-    renderCard({ bookings: [makeBooking({ dueAtBookingCash: 100 }), b2] });
-    await user.click(screen.getAllByRole('button', { name: /edit booking/i })[0]);
+    renderCard();
+    await user.click(screen.getByRole('button', { name: '+ Booking' }));
+    await user.click(screen.getByRole('radio', { name: 'Planned' }));
+    expect(screen.queryByLabelText('Confirmation number')).toBeNull();
+    await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs cash'), '150');
     expect(screen.queryByLabelText('Also record payment')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Save booking' }));
+    await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith('trip-1', expect.objectContaining({
+      status: 'planned', confirmationNumber: null, journeyPrices: [{ elementId: 'el-1', priceCash: 150, pricePoints: null }],
+    })));
+    expect(api.createBooking.mock.calls[0][1]).not.toHaveProperty('firstTransaction');
+  }, 15000);
+
+  it('prefills per-person prices when editing and still shows what is owed', async () => {
+    const user = userEvent.setup();
+    const priced = makeBooking({
+      dueAtBookingCash: 754.4, dueLaterCash: 70,
+      journeyPrices: [{ elementId: 'el-1', priceCash: 5.6, pricePoints: 12000, travelerPrices: [] }],
+    });
+    renderCard({ bookings: [priced, b2] });
+    expect(screen.getByText('Remaining $824.40 (incl. $754.40 due at booking)')).toBeTruthy();
+    await user.click(screen.getAllByRole('button', { name: /edit booking/i })[0]);
+    expect((screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs points') as HTMLInputElement).value).toBe('12000');
+    expect(screen.queryByLabelText('Also record payment')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Save booking' }));
+    await waitFor(() => expect(api.updateBooking).toHaveBeenCalledWith('trip-1', 'b1', expect.objectContaining({
+      journeyPrices: [
+        { elementId: 'el-1', priceCash: 5.6, pricePoints: 12000 },
+        { elementId: 'el-2', priceCash: null, pricePoints: null },
+      ],
+    })));
+  }, 15000);
+
+  it('keeps an older booking\'s totals when no per-person prices are entered', async () => {
+    const user = userEvent.setup();
+    renderCard({ bookings: [makeBooking({ dueAtBookingCash: 754.4 }), b2] });
+    await user.click(screen.getAllByRole('button', { name: /edit booking/i })[0]);
+    await user.click(screen.getByRole('button', { name: 'Save booking' }));
+    await waitFor(() => expect(api.updateBooking).toHaveBeenCalled());
+    expect(api.updateBooking.mock.calls[0][2]).not.toHaveProperty('journeyPrices');
   }, 15000);
 });
