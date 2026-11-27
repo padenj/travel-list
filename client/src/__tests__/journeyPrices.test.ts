@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Booking } from '../types/trip';
 import {
-  JourneyGridValue, gridDues, gridFromBooking, gridPayload, gridTotals, journeyPriceLabel, setJourneyDefault, setTravelerPrice, syncGrid, validateGrid,
+  JourneyGridValue, gridDues, gridFromBooking, gridPayload, gridTotals, journeyPriceLabel, setJourneyDefault, setPerTraveler, setTravelerPrice, syncGrid, validateGrid,
 } from '../utils/journeyPrices';
 
 const booking = (over: Partial<Booking> = {}): Booking => ({
@@ -122,5 +122,15 @@ describe('traveler rows', () => {
   it('an override with a blank field counts that field as nothing, not the default', () => {
     const next = setTravelerPrice(grid, 'out', 'mom', { cash: '', points: '5000' });
     expect(gridDues(next, ['dad', 'mom'])).toEqual({ dueAtBookingCash: 16.8, dueAtBookingPoints: 12000 + 5000 + 10500 + 10500 });
+  });
+});
+
+describe('setPerTraveler', () => {
+  it('turning on copies each journey default to every traveler; turning off keeps values but ignores them', () => {
+    const grid = gridFromBooking(booking(), ['out', 'back'], ['dad', 'mom']);
+    const off = setPerTraveler(grid, false);
+    expect(off.perTraveler).toBe(false);
+    const on = setPerTraveler(off, true);
+    expect(on.journeys[0].travelers).toEqual({ dad: { cash: '5.6', points: '12000' }, mom: { cash: '5.6', points: '12000' } });
   });
 });
