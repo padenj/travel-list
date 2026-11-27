@@ -6,6 +6,7 @@ import { OTHER_AMOUNT_LABEL, PriceEntryValue, duesLine, toDues, validatePriceEnt
 interface PriceEntryProps {
   value: PriceEntryValue;
   onChange: (value: PriceEntryValue) => void;
+  title?: string;
 }
 
 const PAY_AT_OPTIONS = [
@@ -14,7 +15,7 @@ const PAY_AT_OPTIONS = [
 ];
 
 // "What you'll pay": the total (after coupons), when most of it is paid, and the amount paid at the other time.
-export function PriceEntry({ value, onChange }: PriceEntryProps) {
+export function PriceEntry({ value, onChange, title = "What you'll pay" }: PriceEntryProps) {
   const uid = useId();
   const set = <K extends keyof PriceEntryValue>(key: K, next: PriceEntryValue[K]) => onChange({ ...value, [key]: next });
   const problem = validatePriceEntry(value);
@@ -22,7 +23,7 @@ export function PriceEntry({ value, onChange }: PriceEntryProps) {
 
   return (
     <Stack gap="xs">
-      <Text size="sm" fw={600}>What you'll pay</Text>
+      <Text size="sm" fw={600}>{title}</Text>
       <Group grow gap="xs" align="flex-start">
         <TextInput id={`${uid}-total-cash`} label="Total price (cash)" description="After coupons, incl. taxes" type="number" step="0.01"
           value={value.totalCash} onChange={e => set('totalCash', e.currentTarget.value)} />

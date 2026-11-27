@@ -51,4 +51,10 @@ describe('PriceEntry', () => {
     type('Due at check-in', '20');
     expect(screen.getByText("Due at check-in can't be more than the total price")).toBeTruthy();
   });
+
+  it('can be titled differently', () => {
+    renderWithMantine(<PriceEntry value={emptyPriceEntry()} onChange={() => {}} title="Estimated price" />);
+    expect(screen.getByText('Estimated price')).toBeTruthy();
+    expect(screen.queryByText("What you'll pay")).toBeNull();
+  });
 });

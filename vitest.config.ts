@@ -55,6 +55,7 @@ export default defineConfig({
       'client/src/__tests__/lodgingRows.test.ts', // Lodging row model and totals
       'client/src/__tests__/AddMenu.test.tsx', // Add menu (Flight / Lodging)
       'client/src/__tests__/AddLodgingDialog.test.tsx', // Add lodging dialog
+      'client/src/__tests__/LodgingStayForm.test.tsx', // Stay form, booked vs planned
       'client/src/__tests__/LodgingDetailsTab.test.tsx', // Stay details tab
       'client/src/__tests__/RoomForm.test.tsx', // Room form (beds, amenities, coupons)
       'client/src/__tests__/LodgingRoomsTab.test.tsx', // Rooms tab and room blocks
