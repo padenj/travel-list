@@ -68,6 +68,7 @@ export default defineConfig({
       'client/src/__tests__/FirstPaymentFields.test.tsx', // "Also record payment" on create
       'client/src/__tests__/elementStatus.test.ts', // Planned/booked/cancelled/dismissed element status
       'client/src/__tests__/bookingChain.test.ts', // Rebook chain and savings
+      'client/src/__tests__/journeyPrices.test.ts', // Per-person journey price grid model
       'src/**/*.test.{ts,tsx}',           // Frontend unit tests
       'server/**/*.test.ts',              // Backend unit tests
       'tests/integration/**/*.test.ts',   // Integration tests

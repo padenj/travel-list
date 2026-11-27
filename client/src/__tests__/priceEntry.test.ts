@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   emptyPriceEntry, toDues, fromDues, validatePriceEntry, duesLine, hasDueAtBooking, dueAtBookingLabel,
-  todayLocal, emptyFirstPayment, firstTransactionPayload, PriceEntryValue,
+  todayLocal, emptyFirstPayment, firstTransactionPayload, firstTransactionForDues, PriceEntryValue,
 } from '../utils/priceEntry';
 import { dueTotals } from '../utils/dues';
 
@@ -97,5 +97,15 @@ describe('first payment', () => {
     expect(firstTransactionPayload(first, due)).toEqual({ transactionDate: '2027-01-05', paymentMethodId: 'pm1' });
     expect(firstTransactionPayload({ ...first, enabled: false }, due)).toBeUndefined();
     expect(firstTransactionPayload(first, entry({ totalCash: '100', payAt: 'checkin' }))).toBeUndefined();
+  });
+});
+
+describe('firstTransactionForDues', () => {
+  it('returns a payload only when enabled and something is due', () => {
+    const first = { enabled: true, transactionDate: '2027-01-05', paymentMethodId: 'pm1' };
+    expect(firstTransactionForDues(first, { dueAtBookingCash: 10, dueAtBookingPoints: null }))
+      .toEqual({ transactionDate: '2027-01-05', paymentMethodId: 'pm1' });
+    expect(firstTransactionForDues(first, { dueAtBookingCash: null, dueAtBookingPoints: 0 })).toBeUndefined();
+    expect(firstTransactionForDues({ ...first, enabled: false }, { dueAtBookingCash: 10, dueAtBookingPoints: null })).toBeUndefined();
   });
 });

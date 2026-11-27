@@ -139,3 +139,12 @@ export function firstTransactionPayload(first: FirstPaymentDraft, price: PriceEn
   if (!first.enabled || !hasDueAtBooking(price)) return undefined;
   return { transactionDate: first.transactionDate || todayLocal(), paymentMethodId: first.paymentMethodId };
 }
+
+// Same as firstTransactionPayload, for dues computed elsewhere (e.g. the flight price grid).
+export function firstTransactionForDues(
+  first: FirstPaymentDraft,
+  dues: { dueAtBookingCash: number | null; dueAtBookingPoints: number | null },
+): FirstTransactionPayload | undefined {
+  if (!first.enabled || !((dues.dueAtBookingCash ?? 0) > 0 || (dues.dueAtBookingPoints ?? 0) > 0)) return undefined;
+  return { transactionDate: first.transactionDate || todayLocal(), paymentMethodId: first.paymentMethodId };
+}
