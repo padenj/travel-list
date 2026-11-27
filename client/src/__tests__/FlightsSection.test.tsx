@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
 import { FlightsSection } from '../components/FlightsSection';
 import { FlightRow } from '../utils/flightRows';
@@ -69,5 +69,28 @@ describe('FlightsSection', () => {
     expect(onOpen).toHaveBeenLastCalledWith('el-2');
     fireEvent.keyDown(rowButton, { key: ' ' });
     expect(onOpen).toHaveBeenLastCalledWith('el-1');
+  });
+
+  it('badges planned rows and keeps archived rows behind a toggle', () => {
+    const archived: FlightRow[] = [
+      { ...rows[0], id: 'el-3', name: 'Old flight', status: 'cancelled' },
+      { ...rows[0], id: 'el-4', name: 'Maybe flight', status: 'dismissed' },
+    ];
+    renderWithMantine(<FlightsSection rows={[...rows, ...archived]} totalLabel="" onOpen={() => {}} />);
+    expect(screen.getByText(/flights \(2\)/i)).toBeTruthy();
+    expect(within(screen.getByRole('button', { name: 'Open Home' })).getByText('Planned')).toBeTruthy();
+    expect(within(screen.getByRole('button', { name: 'Open DEN → SJD' })).queryByText('Booked')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open Old flight' })).toBeNull();
+
+    const toggle = screen.getByRole('button', { name: 'Archived (2)' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(within(screen.getByRole('button', { name: 'Open Old flight' })).getByText('Cancelled')).toBeTruthy();
+    expect(within(screen.getByRole('button', { name: 'Open Maybe flight' })).getByText('Not booking')).toBeTruthy();
+  });
+
+  it('shows no Archived toggle when nothing is archived', () => {
+    renderWithMantine(<FlightsSection rows={rows} totalLabel="" onOpen={() => {}} />);
+    expect(screen.queryByRole('button', { name: /Archived/ })).toBeNull();
   });
 });

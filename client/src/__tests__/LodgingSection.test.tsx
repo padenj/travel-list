@@ -54,4 +54,17 @@ describe('LodgingSection', () => {
     renderWithMantine(<LodgingSection rows={only} totalLabel="" onOpen={() => {}} />);
     expect(screen.getByText('Remaining $50.00 at check-in')).toBeTruthy();
   });
+
+  it('badges planned stays and moves cancelled stays under Archived', () => {
+    const more: LodgingRow[] = [
+      { ...rows[1], id: 'h3', name: 'Maybe Inn', status: 'planned', deadline: null },
+      { ...rows[1], id: 'h4', name: 'Old Inn', status: 'cancelled', deadline: null },
+    ];
+    renderWithMantine(<LodgingSection rows={[...rows, ...more]} totalLabel="" onOpen={() => {}} />);
+    expect(screen.getByText(/Lodging \(3\)/)).toBeTruthy();
+    expect(within(screen.getByRole('button', { name: 'Open Maybe Inn' })).getByText('Planned')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open Old Inn' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Archived (1)' }));
+    expect(within(screen.getByRole('button', { name: 'Open Old Inn' })).getByText('Cancelled')).toBeTruthy();
+  });
 });
