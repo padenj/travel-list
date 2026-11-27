@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { Booking } from '../types/trip';
+import { Booking, TripElement } from '../types/trip';
 import {
-  JourneyGridValue, gridDues, gridFromBooking, gridPayload, gridTotals, journeyPriceLabel, mergeGrid, setJourneyDefault, setPerTraveler, setTravelerPrice, syncGrid, validateGrid,
+  JourneyGridValue, gridDues, gridFromBooking, gridPayload, gridTotals, journeyPriceLabel, journeyPriceLines, mergeGrid, setJourneyDefault, setPerTraveler, setTravelerPrice, syncGrid, validateGrid,
 } from '../utils/journeyPrices';
 
 const booking = (over: Partial<Booking> = {}): Booking => ({
@@ -147,5 +147,16 @@ describe('mergeGrid', () => {
     expect(out.price).toEqual({ cash: '9', points: '' });
     expect(out.travelers.mom).toEqual(full.journeys[0].travelers.mom);
     expect(merged.journeys.find(j => j.elementId === 'back')).toEqual(full.journeys[1]);
+  });
+});
+
+describe('journeyPriceLines', () => {
+  it('names each flight and skips journeys without a price', () => {
+    const elements = [{ id: 'out', name: 'MCI → SAN' }, { id: 'back', name: 'SAN → MCI' }] as TripElement[];
+    const priced = booking({ journeyPrices: [
+      { elementId: 'out', priceCash: 5.6, pricePoints: 12000, travelerPrices: [] },
+      { elementId: 'back', priceCash: null, pricePoints: null, travelerPrices: [] },
+    ] });
+    expect(journeyPriceLines(priced, elements)).toEqual(['MCI → SAN 12,000 pts + $5.60/person']);
   });
 });

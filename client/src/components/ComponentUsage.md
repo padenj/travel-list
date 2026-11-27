@@ -294,7 +294,7 @@ Lists/add/removes trip travelers (family members and outside guests).
 **Used in:**
   - `pages/TripDetailPage.tsx` (Bookings tab of the flight dialog)
 
-Thin container for one flight's bookings. Receives the trip-wide `bookings` list, shows a "Not booked: …" hint, a "+ Booking" button that opens `BookingForm`, and one `BookingBlock` per booking on this flight. Reports editing state (any form open) so tab swipe is disabled.
+Thin container for one flight's bookings (only the current booking of each rebook chain, booked first, then planned, then cancelled). Receives the trip-wide `bookings` list, shows a "Not booked: …" hint, a "+ Booking" button that opens `BookingForm`, and one `BookingBlock` per booking on this flight. Reports editing state (any form open) so tab swipe is disabled.
 
 ### BookingForm
 **Used in:**
@@ -307,11 +307,18 @@ Create/edit form: confirmation, loyalty program, advertised prices, total price 
 **Used in:**
   - `BookingCard` (one per booking)
 
-Read-mode booking: confirmation (and original), traveler chips, money line, "Covers:" flights and every covered leg, edit (swaps to `BookingForm`) and delete with a confirm naming the transaction count. Renders `BookingTransactionList` and disables its own edit/delete actions via `actionsDisabled` while a sibling booking's form is open.
+Read-mode booking: confirmation, status badge (not for booked), traveler chips, lifecycle actions (Rebook / Cancel booking, Mark as booked, Undo cancel; opens `RebookModal` / `CancelBookingModal` / `MarkBookedModal`), per-person journey prices, `BookingHistory`; a cancelled booking only allows editing notes and adds refunds, money line, "Covers:" flights and every covered leg, edit (swaps to `BookingForm`) and delete with a confirm naming the transaction count. Renders `BookingTransactionList` and disables its own edit/delete actions via `actionsDisabled` while a sibling booking's form is open.
+
+### BookingHistory
+**Used in:**
+  - `BookingBlock`
+
+Savings line plus a collapsed "Previous bookings (n)" list (each with its prices, paid/refunded/cancelled line and a Transactions toggle). Renders nothing for a booking that was never rebooked.
 
 ### BookingTransactionList
 **Used in:**
   - `BookingBlock`
+  - `BookingHistory`
   - `LodgingPaymentsTab`
 
 Lists/removes transactions (date, amount, payment method, and `New conf # …` only when a transaction recorded one) for a single booking; add/edit open `TransactionFormModal`. Reports its transaction count via `onCountChange` and whether the modal is open via `onEditingChange` (both read by `BookingBlock`).

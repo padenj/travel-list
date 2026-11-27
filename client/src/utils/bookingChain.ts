@@ -70,3 +70,21 @@ export function chainSavings(chain: Booking[]): ChainSavings | null {
   if (!saved && !more) parts.push('No change');
   return { rebooks: chain.length - 1, dropCash, dropPoints, feesCash, feesPoints, savedCash, savedPoints, label: parts.join(' · ') };
 }
+
+// "2027-01-05" -> "Jan 5, 2027"
+export function formatYmd(ymd: string): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  if (!y || !m || !d) return ymd;
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+// "Paid $480.00 · Refunded $460.00 · Cancelled Jan 5, 2027". Paid is before refunds.
+export function previousBookingLine(b: Booking): string {
+  const refundedCash = b.refundedCash ?? 0;
+  const refundedPoints = b.refundedPoints ?? 0;
+  const parts = [`Paid ${formatPrice(round2(b.actualTotalCash + refundedCash), b.actualTotalPoints + refundedPoints) || '$0.00'}`];
+  const refunded = formatPrice(refundedCash, refundedPoints);
+  if (refunded) parts.push(`Refunded ${refunded}`);
+  if (b.cancelledAt) parts.push(`Cancelled ${formatYmd(b.cancelledAt)}`);
+  return parts.join(' · ');
+}

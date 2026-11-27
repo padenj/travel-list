@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Booking } from '../types/trip';
-import { bookingTotal, chainFor, chainHeads, chainSavings, isReplaced } from '../utils/bookingChain';
+import { bookingTotal, chainFor, chainHeads, chainSavings, formatYmd, isReplaced, previousBookingLine } from '../utils/bookingChain';
 
 const b = (id: string, over: Partial<Booking> = {}): Booking => ({
   id, tripId: 't', confirmationNumber: id.toUpperCase(), advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null,
@@ -54,5 +54,14 @@ describe('bookingChain', () => {
 
   it('is null for a single booking', () => {
     expect(chainSavings([z])).toBeNull();
+  });
+});
+
+describe('previousBookingLine', () => {
+  it('shows gross paid, refunded and the cancellation date', () => {
+    expect(formatYmd('2027-01-05')).toBe('Jan 5, 2027');
+    expect(previousBookingLine(b('x', { status: 'cancelled', cancelledAt: '2027-01-05', actualTotalCash: 20, refundedCash: 460 })))
+      .toBe('Paid $480.00 · Refunded $460.00 · Cancelled Jan 5, 2027');
+    expect(previousBookingLine(b('y', { status: 'cancelled', cancelledAt: '2027-01-05' }))).toBe('Paid $0.00 · Cancelled Jan 5, 2027');
   });
 });

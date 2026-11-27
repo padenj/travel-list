@@ -1,4 +1,4 @@
-import { Booking, JourneyPrice, JourneyPricePayload } from '../types/trip';
+import { Booking, JourneyPrice, JourneyPricePayload, TripElement } from '../types/trip';
 import { formatPrice } from './flightRows';
 
 export interface PriceDraft { cash: string; points: string }
@@ -151,4 +151,14 @@ export function journeyPriceLabel(j: JourneyPrice): string {
 // Off ignores (and doesn't send) overrides but keeps them, so toggling back on restores them.
 export function setPerTraveler(value: JourneyGridValue, on: boolean): JourneyGridValue {
   return { ...value, perTraveler: on };
+}
+
+// "MCI → SAN 12,000 pts + $5.60/person" for each priced journey.
+export function journeyPriceLines(booking: Booking, elements: TripElement[]): string[] {
+  return (booking.journeyPrices ?? []).flatMap(j => {
+    const label = journeyPriceLabel(j);
+    if (!label) return [];
+    const name = elements.find(e => e.id === j.elementId)?.name ?? 'Flight';
+    return [`${name} ${label}/person`];
+  });
 }

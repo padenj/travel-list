@@ -4,6 +4,10 @@ import { Booking, TripElement, TripParticipant } from '../types/trip';
 import { BookingBlock } from './BookingBlock';
 import { BookingForm } from './BookingForm';
 import { unbookedTravelers } from '../utils/bookingCoverage';
+import { chainHeads } from '../utils/bookingChain';
+import { bookingStatus } from '../utils/elementStatus';
+
+const STATUS_ORDER = { booked: 0, planned: 1, cancelled: 2 } as const;
 
 interface BookingCardProps {
   tripId: string;
@@ -40,6 +44,8 @@ export function BookingCard({
   }, []);
 
   const mine = bookings.filter(b => b.elementIds.includes(elementId));
+  // Replaced bookings appear under their replacement's "Previous bookings".
+  const shown = chainHeads(mine).sort((a, b) => STATUS_ORDER[bookingStatus(a)] - STATUS_ORDER[bookingStatus(b)]);
   const unbooked = unbookedTravelers(bookings, elementId, participants);
 
   return (
@@ -75,7 +81,7 @@ export function BookingCard({
         <Text size="sm" c="dimmed" mt="xs">No bookings yet for this flight</Text>
       )}
 
-      {mine.map(booking => (
+      {shown.map(booking => (
         <BookingBlock
           key={booking.id}
           tripId={tripId}

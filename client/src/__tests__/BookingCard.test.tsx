@@ -15,6 +15,7 @@ vi.mock('../api/tripApi', () => ({
     addBookingTransaction: vi.fn(),
     deleteBookingTransaction: vi.fn(),
     updateBookingTransaction: vi.fn(),
+    cancelBooking: vi.fn(), uncancelBooking: vi.fn(), rebookBooking: vi.fn(), markBooked: vi.fn(),
   },
 }));
 
@@ -377,4 +378,81 @@ describe('BookingCard', () => {
     await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith('trip-1', expect.objectContaining({ status: 'planned' })));
     expect(api.createBooking.mock.calls[0][1]).not.toHaveProperty('firstTransaction');
   }, 15000);
+
+  it('shows per-person prices, and Rebook / Cancel booking on a booked booking', async () => {
+    const user = userEvent.setup();
+    renderCard({ bookings: [makeBooking({ journeyPrices: [{ elementId: 'el-1', priceCash: 5.6, pricePoints: 12000, travelerPrices: [] }] })] });
+    expect(screen.getByText('DEN → MCO 12,000 pts + $5.60/person')).toBeTruthy();
+    expect(screen.queryByText('Planned')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Cancel booking' }));
+    expect(await screen.findByRole('dialog', { name: 'Cancel booking ABC123' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Rebook' }));
+    expect(await screen.findByRole('dialog', { name: 'Rebook ABC123' })).toBeTruthy();
+  }, 15000);
+
+  it('offers Mark as booked on a planned booking and hides Remaining', async () => {
+    const user = userEvent.setup();
+    renderCard({ bookings: [makeBooking({ status: 'planned', confirmationNumber: null, dueAtBookingCash: 100 })] });
+    expect(screen.getByText('Planned')).toBeTruthy();
+    expect(screen.queryByText(/Remaining/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Rebook' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Mark as booked' }));
+    expect(await screen.findByRole('dialog', { name: 'Mark as booked' })).toBeTruthy();
+  }, 15000);
+
+  it('a cancelled booking: status line, undo, late refunds and notes-only edit', async () => {
+    const user = userEvent.setup();
+    api.uncancelBooking.mockResolvedValue({});
+    const { onBookingsChanged } = renderCard({ bookings: [makeBooking({ status: 'cancelled', cancelledAt: '2027-01-05' })] });
+    expect(screen.getByText('Cancelled')).toBeTruthy();
+    expect(screen.getByText('Paid $0.00 · Cancelled Jan 5, 2027')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: '+ Refund' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancel booking' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Edit booking' }));
+    expect(screen.queryByLabelText('Confirmation number')).toBeNull();
+    await user.type(screen.getByLabelText('Booking notes'), 'Fee $20');
+    await user.click(screen.getByRole('button', { name: 'Save notes' }));
+    await waitFor(() => expect(api.updateBooking).toHaveBeenCalledWith('trip-1', 'b1', { notes: 'Fee $20' }));
+
+    await user.click(screen.getByRole('button', { name: 'Undo cancel' }));
+    await waitFor(() => expect(api.uncancelBooking).toHaveBeenCalledWith('trip-1', 'b1'));
+    expect(onBookingsChanged).toHaveBeenCalled();
+  }, 15000);
+
+  it('shows why undo cancel failed', async () => {
+    const user = userEvent.setup();
+    api.uncancelBooking.mockRejectedValue(new Error('This booking was rebooked'));
+    renderCard({ bookings: [makeBooking({ status: 'cancelled', cancelledAt: '2027-01-05' })] });
+    await user.click(screen.getByRole('button', { name: 'Undo cancel' }));
+    expect(await screen.findByText('This booking was rebooked')).toBeTruthy();
+  });
+
+  it('shows only the current booking of a rebook chain, with savings and previous bookings', async () => {
+    const user = userEvent.setup();
+    const old = makeBooking({
+      id: 'b-old', confirmationNumber: 'OLD111', status: 'cancelled', cancelledAt: '2027-01-05', elementIds: ['el-1'],
+      dueAtBookingCash: 480, actualTotalCash: 20, refundedCash: 460,
+    });
+    const current = makeBooking({
+      id: 'b-new', confirmationNumber: 'NEW222', replacesBookingId: 'b-old', elementIds: ['el-1'],
+      dueAtBookingCash: 420, actualTotalCash: 420,
+    });
+    renderCard({ bookings: [old, current] });
+    expect(screen.getByText('NEW222')).toBeTruthy();
+    expect(screen.queryByText('OLD111')).toBeNull();
+    expect(screen.getByText('Rebooked 1× · Saved $40.00 (fees $20.00)')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Previous bookings (1)' }));
+    expect(screen.getByText('OLD111')).toBeTruthy();
+    expect(screen.getByText('Paid $480.00 · Refunded $460.00 · Cancelled Jan 5, 2027')).toBeTruthy();
+  }, 15000);
+
+  it('lists active bookings before cancelled ones', () => {
+    const cancelled = makeBooking({ id: 'b-c', confirmationNumber: 'CCC', status: 'cancelled', cancelledAt: '2027-01-05' });
+    const booked = makeBooking({ id: 'b-b', confirmationNumber: 'BBB', travelerIds: ['p2'] });
+    renderCard({ bookings: [cancelled, booked] });
+    const names = screen.getAllByText(/^(BBB|CCC)$/).map(n => n.textContent);
+    expect(names).toEqual(['BBB', 'CCC']);
+  });
 });
