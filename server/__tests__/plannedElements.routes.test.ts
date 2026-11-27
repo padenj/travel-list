@@ -54,6 +54,30 @@ describe('planned elements routes', () => {
       expect(res.body.error).toBe('Cancel the booking before marking this as not booking');
     });
 
+    it('clears the dismissal when a cancelled stay is restored', async () => {
+      const stay = await t.stay({ confirmationNumber: 'H1' });
+      const booking = await t.stayBooking(stay.body.id);
+      await t.post(`/bookings/${booking.id}/cancel`, { cancelledAt: '2027-01-05' });
+      expect((await t.post(`/elements/${stay.body.id}/dismiss`)).status).toBe(200);
+      expect((await t.post(`/bookings/${booking.id}/uncancel`)).status).toBe(200);
+      expect((await t.get(`/elements/${stay.body.id}`)).body.dismissedAt).toBeNull();
+    });
+
+    it('clears the dismissal when a booked booking is created for a dismissed flight', async () => {
+      const [flight, dad] = [await t.flight(), await t.traveler()];
+      await t.post(`/elements/${flight}/dismiss`);
+      const created = await t.post('/bookings', { elementIds: [flight], travelerIds: [dad], status: 'booked' });
+      expect(created.status).toBe(201);
+      expect((await t.get(`/elements/${flight}`)).body.dismissedAt).toBeNull();
+    });
+
+    it('keeps the dismissal when a planned booking is created', async () => {
+      const [flight, dad] = [await t.flight(), await t.traveler()];
+      await t.post(`/elements/${flight}/dismiss`);
+      await t.post('/bookings', { elementIds: [flight], travelerIds: [dad], status: 'planned' });
+      expect((await t.get(`/elements/${flight}`)).body.dismissedAt).toMatch(/^\d{4}-/);
+    });
+
     it('404 for unknown elements', async () => {
       expect((await t.post('/elements/nope/dismiss')).status).toBe(404);
       expect((await t.post('/elements/nope/restore')).status).toBe(404);
@@ -67,7 +91,7 @@ describe('planned elements routes', () => {
         elementType: 'hotel', name: 'Casa', notes: 'Near beach',
         typeSpecificData: { checkInDate: '2027-01-01', checkOutDate: '2027-01-04', address: '1 Main', amenities: ['pool'] },
         booking: {
-          confirmationNumber: 'H1', siteItineraryNumber: 'IT9', bookingSite: 'Expedia', dueAtBookingCash: 300, dueLaterCash: 40,
+          confirmationNumber: 'H1', siteItineraryNumber: 'IT9', notes: 'Original confirmation X', bookingSite: 'Expedia', dueAtBookingCash: 300, dueLaterCash: 40,
           refundability: 'free', cancelBy: '2026-12-30', coupons: [{ code: 'SAVE', savingsCash: 10 }],
         },
         firstTransaction: { transactionDate: '2026-12-01' },
@@ -85,7 +109,7 @@ describe('planned elements routes', () => {
       const copy = await t.stayBooking(res.body.id);
       expect(copy).toMatchObject({
         status: 'planned', bookingSite: 'Expedia', dueAtBookingCash: 300, dueLaterCash: 40, refundability: 'free', cancelBy: '2026-12-30',
-        confirmationNumber: null, siteItineraryNumber: null, coupons: [], actualTotalCash: 0,
+        confirmationNumber: null, siteItineraryNumber: null, notes: null, coupons: [], actualTotalCash: 0,
       });
     });
 

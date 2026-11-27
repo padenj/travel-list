@@ -14,9 +14,9 @@ export interface StayInput {
   firstTransaction?: FirstTransaction | null;
 }
 
-// Booking fields a duplicated stay keeps. Confirmation/itinerary numbers, coupons and payments are not copied.
+// Booking fields a duplicated stay keeps. Confirmation/itinerary numbers, booking notes, coupons and payments are not copied.
 const DUPLICATED_BOOKING_FIELDS = [
-  'advertisedPriceCash', 'advertisedPricePoints', 'loyaltyProgram', 'notes', 'bookingSite', 'advertisedIncludesTaxes', 'payAt',
+  'advertisedPriceCash', 'advertisedPricePoints', 'loyaltyProgram', 'bookingSite', 'advertisedIncludesTaxes', 'payAt',
   'advertisedRateCash', 'advertisedRatePoints', 'dueAtBookingCash', 'dueAtBookingPoints', 'dueLaterCash', 'dueLaterNotes',
   'refundability', 'cancelBy', 'cancellationPolicy',
 ] as const;

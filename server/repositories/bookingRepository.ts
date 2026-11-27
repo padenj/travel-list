@@ -211,6 +211,7 @@ export class BookingRepository {
       }
       await this.writeCoupons(db, id, input.coupons);
       if (input.journeyPrices !== undefined) await this.writeJourneyPrices(db, id, input.journeyPrices);
+      if ((input.status ?? 'booked') === 'booked') await this.clearDismissals(db, id);
     });
     return this.getBookingById(id) as Promise<Booking>;
   }
@@ -271,9 +272,17 @@ export class BookingRepository {
       [dues.dueAtBookingCash, dues.dueAtBookingPoints, bookingId]);
   }
 
+  // A booked element is never dismissed, so becoming booked un-dismisses the booking's elements.
+  private async clearDismissals(db: any, bookingId: string): Promise<void> {
+    await db.run(
+      `UPDATE trip_elements SET dismissed_at = NULL, updated_at = datetime('now')
+       WHERE dismissed_at IS NOT NULL AND id IN (SELECT element_id FROM booking_links WHERE booking_id = ?)`, [bookingId]);
+  }
+
   async setStatus(id: string, status: BookingStatus, cancelledAt: string | null = null): Promise<void> {
     const db = await this.db;
     await db.run(`UPDATE bookings SET status = ?, cancelled_at = ?, updated_at = datetime('now') WHERE id = ?`, [status, cancelledAt, id]);
+    if (status === 'booked') await this.clearDismissals(db, id);
   }
 
   // The booking that rebooked `id`, if any.

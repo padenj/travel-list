@@ -100,7 +100,6 @@ export class BookingLifecycleService {
           transactionDate: first.transactionDate, paymentMethodId: first.paymentMethodId,
         });
       }
-      for (const elementId of booking.elementIds) await this.elements.setDismissedAt(elementId, null);
     });
     return this.load(id);
   }
