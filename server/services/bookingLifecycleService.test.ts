@@ -149,9 +149,14 @@ describe('BookingLifecycleService', () => {
 
     it('rolls everything back when creating the new booking fails', async () => {
       const b = await paidFlight();
-      await expect(service.rebook(b.id, { cancelledAt: '2027-01-05', refund: null }, {},
-        { transactionDate: '2027-01-05', paymentMethodId: null, amountCash: 0, amountPoints: 0 })).rejects.toThrow();
-      expect((await bookings.getBookingById(b.id))!.status).toBe('booked');
+      await expect(service.rebook(
+        b.id,
+        { cancelledAt: '2027-01-05', refund: { amountCash: 100, amountPoints: 0, transactionDate: '2027-01-05', paymentMethodId: null, notes: null } },
+        {},
+        { transactionDate: '2027-01-05', paymentMethodId: null, amountCash: 0, amountPoints: 0 },
+      )).rejects.toThrow();
+      expect(await bookings.getBookingById(b.id)).toMatchObject({ status: 'booked', actualTotalCash: 480 });
+      expect((await txns.getTransactionsForBooking(b.id)).some(t => t.kind === 'refund')).toBe(false);
       expect((await bookings.getBookingsForTrip(tripId))).toHaveLength(1);
     });
 
