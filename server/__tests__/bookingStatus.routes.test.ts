@@ -64,6 +64,16 @@ describe('booking routes: status and journey prices', () => {
       expect(onStay.status).toBe(400);
       expect(onStay.body.error).toBe('Prices per person are only for flights');
     });
+
+    it('rejects journey prices for a flight that is not on the booking', async () => {
+      const [flight, dad] = [await t.flight(), await t.traveler()];
+      const other = await t.flight('G', '2027-01-02');
+      const res = await t.post('/bookings', {
+        elementIds: [flight], travelerIds: [dad], journeyPrices: [{ elementId: other, priceCash: 1 }],
+      });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('Price is for a flight that is not on this booking');
+    });
   });
 
   describe('PATCH /bookings/:id', () => {
@@ -99,6 +109,41 @@ describe('booking routes: status and journey prices', () => {
       const flight2 = await t.flight('G', '2027-01-02');
       expect((await t.post(`/bookings/${created.body.id}/elements`, { elementId: flight2 })).status).toBe(400);
       expect((await t.del(`/bookings/${created.body.id}/elements/${flight}`)).status).toBe(400);
+    });
+
+    it('recomputes dues when travelers and journey prices change together', async () => {
+      const [flight, dad, mom] = [await t.flight(), await t.traveler('Dad'), await t.traveler('Mom')];
+      const created = await t.post('/bookings', { elementIds: [flight], travelerIds: [dad], journeyPrices: [{ elementId: flight, priceCash: 100 }] });
+      expect(created.body.dueAtBookingCash).toBe(100);
+      const res = await t.patch(`/bookings/${created.body.id}`, {
+        travelerIds: [dad, mom],
+        journeyPrices: [{ elementId: flight, priceCash: 100, travelerPrices: [{ participantId: mom, priceCash: 60 }] }],
+      });
+      expect(res.status).toBe(200);
+      expect(res.body.travelerIds.sort()).toEqual([dad, mom].sort());
+      expect(res.body.dueAtBookingCash).toBe(160);
+    });
+
+    it('leaves legacy dues alone when only travelers change', async () => {
+      const [flight, dad, mom] = [await t.flight(), await t.traveler('Dad'), await t.traveler('Mom')];
+      const created = await t.post('/bookings', { elementIds: [flight], travelerIds: [dad], dueAtBookingCash: 250, dueAtBookingPoints: 1000 });
+      expect(created.body.journeyPrices).toEqual([]);
+      const res = await t.patch(`/bookings/${created.body.id}`, { travelerIds: [dad, mom] });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ dueAtBookingCash: 250, dueAtBookingPoints: 1000 });
+      expect(res.body.travelerIds).toHaveLength(2);
+    });
+
+    it('still accepts transactions on a cancelled booking', async () => {
+      const [flight, dad] = [await t.flight(), await t.traveler()];
+      const created = await t.post('/bookings', { elementIds: [flight], travelerIds: [dad], dueAtBookingCash: 100 });
+      await t.post(`/bookings/${created.body.id}/transactions`, { amountCash: 100, transactionDate: '2027-01-01' });
+      await cancelDirectly(created.body.id);
+      const res = await t.post(`/bookings/${created.body.id}/transactions`, { kind: 'refund', amountCash: 40, transactionDate: '2027-01-06' });
+      expect(res.status).toBe(201);
+      expect(res.body.kind).toBe('refund');
+      expect(res.body.amountCash).toBe(40);
+      expect((await t.get(`/bookings/${created.body.id}`)).body).toMatchObject({ refundedCash: 40, actualTotalCash: 60 });
     });
   });
 });
