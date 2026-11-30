@@ -94,6 +94,7 @@ export function validateBookingFields(data: any): string | null {
     return "Pay at must be 'booking' or 'checkin'";
   }
   if (d.refundability != null && !(REFUNDABILITY as readonly string[]).includes(d.refundability)) return 'Unknown refundability';
+  if (d.rateNotes != null && typeof d.rateNotes !== 'string') return 'Rate options must be text';
   if (d.cancelBy != null && d.cancelBy !== '' && (typeof d.cancelBy !== 'string' || !DATETIME_RE.test(d.cancelBy))) {
     return 'Cancel-by must be YYYY-MM-DD or YYYY-MM-DDTHH:mm';
   }

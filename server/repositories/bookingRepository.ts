@@ -39,6 +39,7 @@ const BOOKING_SELECT = (p = '') => `
   ${p}due_at_booking_cash as dueAtBookingCash, ${p}due_at_booking_points as dueAtBookingPoints,
   ${p}due_later_cash as dueLaterCash, ${p}due_later_notes as dueLaterNotes,
   ${p}refundability as refundability, ${p}cancel_by as cancelBy, ${p}cancellation_policy as cancellationPolicy,
+  ${p}rate_notes as rateNotes,
   ${p}pay_at as payAt, ${p}status as status, ${p}replaces_booking_id as replacesBookingId, ${p}cancelled_at as cancelledAt,
   ${p}created_at as createdAt, ${p}updated_at as updatedAt`;
 
@@ -59,10 +60,18 @@ const SCALAR_FIELDS: Array<[keyof UpdateBookingInput, string]> = [
   ['refundability', 'refundability'],
   ['cancelBy', 'cancel_by'],
   ['cancellationPolicy', 'cancellation_policy'],
+  ['rateNotes', 'rate_notes'],
 ];
 const TEXT_FIELDS = new Set(['confirmationNumber', 'loyaltyProgram', 'notes', 'bookingSite', 'siteItineraryNumber',
   'dueLaterNotes', 'refundability', 'cancelBy', 'cancellationPolicy']);
-const fieldValue = (key: string, v: unknown) => (v === undefined ? null : TEXT_FIELDS.has(key) ? blankToNull(v as string | null) : v);
+// Stored trimmed; blank → null.
+const TRIMMED_FIELDS = new Set(['rateNotes']);
+const trimToNull = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
+const fieldValue = (key: string, v: unknown) => (
+  v === undefined ? null
+    : TRIMMED_FIELDS.has(key) ? trimToNull(v)
+      : TEXT_FIELDS.has(key) ? blankToNull(v as string | null) : v
+);
 
 export interface Booking {
   id: string;
@@ -84,6 +93,7 @@ export interface Booking {
   refundability: Refundability | null;
   cancelBy: string | null;
   cancellationPolicy: string | null;
+  rateNotes: string | null;
   payAt: PayAt;
   status: BookingStatus;
   replacesBookingId: string | null;
@@ -118,6 +128,7 @@ export interface CreateBookingInput {
   refundability?: Refundability | null;
   cancelBy?: string | null;
   cancellationPolicy?: string | null;
+  rateNotes?: string | null;
   payAt?: PayAt;
   coupons?: CouponInput[];
   status?: 'planned' | 'booked';
@@ -152,6 +163,7 @@ export interface UpdateBookingInput {
   refundability?: Refundability | null;
   cancelBy?: string | null;
   cancellationPolicy?: string | null;
+  rateNotes?: string | null;
   payAt?: PayAt;
   coupons?: CouponInput[];
   journeyPrices?: JourneyPriceInput[];
@@ -522,6 +534,7 @@ export class BookingRepository {
       ...row,
       advertisedIncludesTaxes: Boolean(row.advertisedIncludesTaxes),
       payAt: row.payAt === 'checkin' ? 'checkin' : 'booking',
+      rateNotes: row.rateNotes ?? null,
       status: row.status ?? 'booked',
       replacesBookingId: row.replacesBookingId ?? null,
       cancelledAt: row.cancelledAt ?? null,
@@ -543,7 +556,7 @@ export const BOOKING_INPUT_KEYS = [
   'confirmationNumber', 'advertisedPriceCash', 'advertisedPricePoints', 'loyaltyProgram', 'notes',
   'bookingSite', 'siteItineraryNumber', 'advertisedIncludesTaxes', 'payAt',
   'advertisedRateCash', 'advertisedRatePoints', 'dueAtBookingCash', 'dueAtBookingPoints',
-  'dueLaterCash', 'dueLaterNotes', 'refundability', 'cancelBy', 'cancellationPolicy', 'coupons',
+  'dueLaterCash', 'dueLaterNotes', 'refundability', 'cancelBy', 'cancellationPolicy', 'rateNotes', 'coupons',
 ] as const;
 
 // Copies only the booking fields present in `body` (so PATCH stays partial).

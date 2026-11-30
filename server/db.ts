@@ -373,6 +373,7 @@ const SCHEMAS = {
       refundability TEXT,
       cancel_by TEXT,
       cancellation_policy TEXT,
+      rate_notes TEXT,
       pay_at TEXT NOT NULL DEFAULT 'booking' CHECK (pay_at IN ('booking','checkin')),
       status TEXT NOT NULL DEFAULT 'booked' CHECK (status IN ('planned','booked','cancelled')),
       replaces_booking_id TEXT REFERENCES bookings(id) ON DELETE SET NULL,

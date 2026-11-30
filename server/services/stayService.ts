@@ -18,7 +18,7 @@ export interface StayInput {
 const DUPLICATED_BOOKING_FIELDS = [
   'advertisedPriceCash', 'advertisedPricePoints', 'loyaltyProgram', 'bookingSite', 'advertisedIncludesTaxes', 'payAt',
   'advertisedRateCash', 'advertisedRatePoints', 'dueAtBookingCash', 'dueAtBookingPoints', 'dueLaterCash', 'dueLaterNotes',
-  'refundability', 'cancelBy', 'cancellationPolicy',
+  'refundability', 'cancelBy', 'cancellationPolicy', 'rateNotes',
 ] as const;
 
 function duplicatedBookingFields(booking: Booking | null): Partial<CreateBookingInput> {
