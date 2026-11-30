@@ -1,0 +1,53 @@
+import { describe, it, expect } from 'vitest';
+import { bookingDraftFrom, bookingPayload, emptyBookingDraft, validateBookingDraft } from '../utils/bookingDraft';
+import { Booking } from '../types/trip';
+
+const booking = (over: Partial<Booking> = {}): Booking => ({
+  id: 'b1', tripId: 't1', confirmationNumber: null, advertisedPriceCash: null, advertisedPricePoints: null,
+  loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '', elementIds: ['c1'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0, ...over,
+});
+
+describe('bookingDraft', () => {
+  it('round-trips a booking', () => {
+    const draft = bookingDraftFrom(booking({
+      bookingSite: 'Expedia', siteItineraryNumber: '72', confirmationNumber: 'R-1', loyaltyProgram: 'Gold',
+      advertisedPriceCash: 380, advertisedRateCash: 95, rateNotes: 'Unlimited miles',
+      dueAtBookingCash: 0, dueLaterCash: 380, dueLaterNotes: 'Taxes',
+      refundability: 'free', cancelBy: '2027-02-27T10:00', cancellationPolicy: 'Free until pickup',
+      coupons: [{ id: 'c1', code: 'AAA', savingsCash: 20, savingsPoints: null, notes: null }],
+    }));
+    expect(draft).toMatchObject({ bookingSite: 'Expedia', rateCash: '95', priceCash: '380', cancelDate: '2027-02-27', cancelTime: '10:00' });
+    expect(bookingPayload(draft)).toEqual({
+      bookingSite: 'Expedia', siteItineraryNumber: '72', confirmationNumber: 'R-1', loyaltyProgram: 'Gold',
+      advertisedRateCash: 95, advertisedRatePoints: null, advertisedPriceCash: 380, advertisedPricePoints: null, rateNotes: 'Unlimited miles',
+      dueAtBookingCash: 0, dueAtBookingPoints: null, dueLaterCash: 380, dueLaterNotes: 'Taxes',
+      refundability: 'free', cancelBy: '2027-02-27T10:00', cancellationPolicy: 'Free until pickup',
+      coupons: [{ code: 'AAA', savingsCash: 20, savingsPoints: null, notes: null }],
+    });
+  });
+
+  it('starts empty without a booking', () => {
+    expect(bookingDraftFrom(null)).toEqual(emptyBookingDraft());
+  });
+
+  it('validates amounts, dues, the cancel time and coupons', () => {
+    const d = emptyBookingDraft();
+    expect(validateBookingDraft(d)).toBeNull();
+    expect(validateBookingDraft({ ...d, priceCash: '-1' })).toBe('Amounts must be 0 or more');
+    expect(validateBookingDraft({ ...d, ratePoints: '1.5' })).toBe('Points must be a whole number, 0 or more');
+    const badDue = { ...d, price: { ...d.price, atBookingCash: '-5' } };
+    expect(validateBookingDraft(badDue)).toBe('Amounts must be 0 or more');
+    expect(validateBookingDraft(badDue, 'planned')).toBeNull();
+    expect(validateBookingDraft({ ...d, cancelTime: '10:00' })).toBe('Add a cancel-by date for the time');
+    expect(validateBookingDraft({ ...d, coupons: [{ code: ' ', savingsCash: '', savingsPoints: '', notes: '' }] })).toBe('Coupon code is required');
+  });
+
+  it('drops the booking, cancellation and dues fields when planned', () => {
+    const draft = bookingDraftFrom(booking({ bookingSite: 'Expedia', confirmationNumber: 'R-1', advertisedPriceCash: 380, dueLaterCash: 380, refundability: 'free' }));
+    const planned = bookingPayload(draft, 'planned');
+    expect(planned).toMatchObject({ status: 'planned', bookingSite: null, confirmationNumber: null, refundability: null, advertisedPriceCash: 380 });
+    expect(planned).not.toHaveProperty('dueLaterCash');
+    expect(bookingPayload(draft)).not.toHaveProperty('status');
+    expect(bookingPayload(draft, 'booked')).toMatchObject({ status: 'booked', dueLaterCash: 380 });
+  });
+});
