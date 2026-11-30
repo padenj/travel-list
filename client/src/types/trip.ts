@@ -179,8 +179,6 @@ export interface FlightAutofillDetails {
   sourceUrl: string;
 }
 
-export type PayAt = 'booking' | 'checkin';
-
 export interface BookingMoneyFields {
   bookingSite?: string | null;
   siteItineraryNumber?: string | null;
@@ -194,7 +192,6 @@ export interface BookingMoneyFields {
   refundability?: Refundability | null;
   cancelBy?: string | null;
   cancellationPolicy?: string | null;
-  payAt?: PayAt;
 }
 
 export type BookingStatus = 'planned' | 'booked' | 'cancelled';

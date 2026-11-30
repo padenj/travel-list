@@ -68,8 +68,8 @@ describe('AddLodgingDialog', () => {
     await userEvent.type(screen.getByLabelText('Hotel confirmation #'), 'H-88213');
     await userEvent.type(screen.getByLabelText('Advertised nightly (cash)'), '403');
     await userEvent.type(screen.getByLabelText('Advertised total (cash)'), '1612');
-    await userEvent.type(screen.getByLabelText('Total price (cash)'), '1612.40');
-    await userEvent.type(screen.getByLabelText('Due at check-in'), '182.40');
+    await userEvent.type(screen.getByLabelText('Due at booking (cash)'), '1430');
+    await userEvent.type(screen.getByLabelText('Due at check-in (cash)'), '182.40');
     await userEvent.type(screen.getByLabelText('Check-in note'), 'Resort fee');
     await userEvent.click(screen.getByRole('checkbox', { name: 'Pool' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save stay' }));
@@ -78,9 +78,10 @@ describe('AddLodgingDialog', () => {
     expect(payload.typeSpecificData).toMatchObject({ checkInTime: '15:00', checkOutTime: '11:00', amenities: ['pool'] });
     expect(payload.booking).toMatchObject({
       bookingSite: 'Expedia', siteItineraryNumber: '7231004', confirmationNumber: 'H-88213',
-      advertisedRateCash: 403, advertisedPriceCash: 1612, dueAtBookingCash: 1430, dueLaterCash: 182.4, dueLaterNotes: 'Resort fee', payAt: 'booking',
+      advertisedRateCash: 403, advertisedPriceCash: 1612, dueAtBookingCash: 1430, dueLaterCash: 182.4, dueLaterNotes: 'Resort fee',
     });
     expect(payload.booking).not.toHaveProperty('status');
+    expect(payload.booking).not.toHaveProperty('payAt');
   }, 30000);
 
   it('creates a planned stay without booking-only fields or a payment', async () => {
@@ -94,7 +95,7 @@ describe('AddLodgingDialog', () => {
     expect(screen.getByText('Estimated price')).toBeTruthy();
     await userEvent.type(screen.getByLabelText('Hotel name'), 'Maybe Inn');
     fireEvent.change(screen.getByLabelText('Check-in date'), { target: { value: '2027-03-01' } });
-    fireEvent.change(screen.getByLabelText('Total price (cash)'), { target: { value: '500' } });
+    fireEvent.change(screen.getByLabelText('Due at booking (cash)'), { target: { value: '500' } });
     expect(screen.queryByLabelText('Also record payment')).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: 'Save stay' }));
@@ -163,7 +164,7 @@ describe('AddLodgingDialog', () => {
     await userEvent.type(screen.getByLabelText('Hotel name'), 'Casa');
     fireEvent.change(screen.getByLabelText('Check-in date'), { target: { value: '2027-03-01' } });
     expect(screen.queryByLabelText('Also record payment')).toBeNull();
-    fireEvent.change(screen.getByLabelText('Total price (cash)'), { target: { value: '500' } });
+    fireEvent.change(screen.getByLabelText('Due at booking (cash)'), { target: { value: '500' } });
     expect((screen.getByLabelText('Also record payment') as HTMLInputElement).checked).toBe(true);
     fireEvent.change(screen.getByLabelText('Payment date'), { target: { value: '2027-01-05' } });
     await userEvent.click(screen.getByRole('button', { name: 'Save stay' }));
@@ -177,7 +178,7 @@ describe('AddLodgingDialog', () => {
     renderWithMantine(<AddLodgingDialog tripId="t1" opened destinations={[]} onClose={() => {}} onCreated={() => {}} />);
     await userEvent.type(screen.getByLabelText('Hotel name'), 'Casa');
     fireEvent.change(screen.getByLabelText('Check-in date'), { target: { value: '2027-03-01' } });
-    fireEvent.change(screen.getByLabelText('Total price (cash)'), { target: { value: '500' } });
+    fireEvent.change(screen.getByLabelText('Due at booking (cash)'), { target: { value: '500' } });
     fireEvent.click(screen.getByLabelText('Also record payment'));
     await userEvent.click(screen.getByRole('button', { name: 'Save stay' }));
     await waitFor(() => expect(tripApi.createElement).toHaveBeenCalled());

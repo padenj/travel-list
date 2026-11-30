@@ -8,59 +8,56 @@ import { dueTotals } from '../utils/dues';
 const entry = (extra: Partial<PriceEntryValue>): PriceEntryValue => ({ ...emptyPriceEntry(), ...extra });
 
 describe('toDues', () => {
-  it('pay at booking: the other amount is due at check-in', () => {
-    expect(toDues(entry({ totalCash: '1612.40', otherCash: '182.40', notes: ' Resort fee ' }))).toEqual({
-      dueAtBookingCash: 1430, dueAtBookingPoints: null, dueLaterCash: 182.4, dueLaterNotes: 'Resort fee', payAt: 'booking',
+  it('copies due at booking and at check-in as typed; nothing is subtracted', () => {
+    expect(toDues(entry({ atBookingCash: '746.58', atCheckInCash: '100', checkInNotes: ' Resort fee $10/nt ' }))).toEqual({
+      dueAtBookingCash: 746.58, dueAtBookingPoints: null, dueLaterCash: 100, dueLaterNotes: 'Resort fee $10/nt',
     });
   });
 
-  it('pay at check-in: the other amount is a deposit due at booking', () => {
-    expect(toDues(entry({ totalCash: '500', otherCash: '100', payAt: 'checkin' }))).toMatchObject({
-      dueAtBookingCash: 100, dueLaterCash: 400, payAt: 'checkin',
-    });
-    expect(toDues(entry({ totalCash: '500', payAt: 'checkin' }))).toMatchObject({ dueAtBookingCash: null, dueLaterCash: 500 });
-  });
-
-  it('points are always due at booking; blank cash stays null', () => {
-    expect(toDues(entry({ totalPoints: '9000', payAt: 'checkin' }))).toEqual({
-      dueAtBookingCash: null, dueAtBookingPoints: 9000, dueLaterCash: null, dueLaterNotes: null, payAt: 'checkin',
+  it('pay at property: only check-in is set', () => {
+    expect(toDues(entry({ atCheckInCash: '820.49', checkInNotes: 'PHP 52,275.00' }))).toEqual({
+      dueAtBookingCash: null, dueAtBookingPoints: null, dueLaterCash: 820.49, dueLaterNotes: 'PHP 52,275.00',
     });
   });
 
-  it('rounds to cents and drops a zero other amount', () => {
-    expect(toDues(entry({ totalCash: '100.10', otherCash: '0.30' }))).toMatchObject({ dueAtBookingCash: 99.8, dueLaterCash: 0.3 });
-    expect(toDues(entry({ totalCash: '50', otherCash: '0' }))).toMatchObject({ dueAtBookingCash: 50, dueLaterCash: null });
+  it('points with cash taxes at booking', () => {
+    expect(toDues(entry({ atBookingPoints: '40000', atBookingCash: '79.96' }))).toMatchObject({ dueAtBookingCash: 79.96, dueAtBookingPoints: 40000 });
+  });
+
+  it('rounds cash to cents and keeps an explicit 0', () => {
+    expect(toDues(entry({ atBookingCash: '10.126', atCheckInCash: '0' }))).toMatchObject({ dueAtBookingCash: 10.13, dueLaterCash: 0 });
+  });
+
+  it('has no pay-at field', () => {
+    expect(toDues(emptyPriceEntry())).not.toHaveProperty('payAt');
   });
 });
 
 describe('fromDues', () => {
-  it('rebuilds the entry (legacy rows default to pay at booking)', () => {
+  it('copies the stored dues into the fields', () => {
     expect(fromDues({ dueAtBookingCash: 1430, dueLaterCash: 182.4, dueLaterNotes: 'Resort fee' })).toEqual({
-      totalCash: '1612.4', totalPoints: '', payAt: 'booking', otherCash: '182.4', notes: 'Resort fee',
+      atBookingCash: '1430', atBookingPoints: '', atCheckInCash: '182.4', checkInNotes: 'Resort fee',
     });
-    expect(fromDues({ dueAtBookingCash: 100, dueLaterCash: 400, payAt: 'checkin' })).toMatchObject({ totalCash: '500', otherCash: '100' });
     expect(fromDues({})).toEqual(emptyPriceEntry());
   });
 
   it('round-trips', () => {
-    const v = entry({ totalCash: '1250', totalPoints: '9000', otherCash: '39.6', notes: 'Resort fee' });
+    const v = entry({ atBookingCash: '1250', atBookingPoints: '9000', atCheckInCash: '39.6', checkInNotes: 'Resort fee' });
     expect(fromDues(toDues(v))).toEqual(v);
   });
 });
 
 describe('validatePriceEntry', () => {
-  it('accepts blank and valid values', () => {
+  it('accepts blank and valid values, in any proportion', () => {
     expect(validatePriceEntry(emptyPriceEntry())).toBeNull();
-    expect(validatePriceEntry(entry({ totalCash: '10', otherCash: '10' }))).toBeNull();
+    expect(validatePriceEntry(entry({ atBookingCash: '10', atCheckInCash: '820.49' }))).toBeNull();
+    expect(validatePriceEntry(entry({ atCheckInCash: '5' }))).toBeNull();
   });
   it('rejects bad values', () => {
-    expect(validatePriceEntry(entry({ totalCash: '-1' }))).toBe('Amounts must be 0 or more');
-    expect(validatePriceEntry(entry({ otherCash: 'abc' }))).toBe('Amounts must be 0 or more');
-    expect(validatePriceEntry(entry({ totalPoints: '1.5' }))).toBe('Points must be a whole number, 0 or more');
-    expect(validatePriceEntry(entry({ otherCash: '5' }))).toBe('Enter the total price (cash) first');
-    expect(validatePriceEntry(entry({ totalCash: '5', otherCash: '6' }))).toBe("Due at check-in can't be more than the total price");
-    expect(validatePriceEntry(entry({ totalCash: '5', otherCash: '6', payAt: 'checkin' })))
-      .toBe("Due at booking (deposit) can't be more than the total price");
+    expect(validatePriceEntry(entry({ atBookingCash: '-1' }))).toBe('Amounts must be 0 or more');
+    expect(validatePriceEntry(entry({ atCheckInCash: 'abc' }))).toBe('Amounts must be 0 or more');
+    expect(validatePriceEntry(entry({ atBookingPoints: '1.5' }))).toBe('Points must be a whole number, 0 or more');
+    expect(validatePriceEntry(entry({ atBookingPoints: '-2' }))).toBe('Points must be a whole number, 0 or more');
   });
 });
 
@@ -78,10 +75,10 @@ describe('summaries', () => {
   });
 
   it('hasDueAtBooking / dueAtBookingLabel', () => {
-    expect(hasDueAtBooking(entry({ totalCash: '500', payAt: 'checkin' }))).toBe(false);
-    expect(hasDueAtBooking(entry({ totalPoints: '9000', payAt: 'checkin' }))).toBe(true);
-    expect(hasDueAtBooking(entry({ totalCash: '5', otherCash: '6' }))).toBe(false);
-    expect(dueAtBookingLabel(entry({ totalCash: '1289.60', totalPoints: '9000', otherCash: '39.60' }))).toBe('9,000 pts + $1,250.00');
+    expect(hasDueAtBooking(entry({ atCheckInCash: '500' }))).toBe(false);
+    expect(hasDueAtBooking(entry({ atBookingPoints: '9000' }))).toBe(true);
+    expect(hasDueAtBooking(entry({ atBookingCash: '-5' }))).toBe(false);
+    expect(dueAtBookingLabel(entry({ atBookingCash: '1250', atBookingPoints: '9000', atCheckInCash: '39.60' }))).toBe('9,000 pts + $1,250.00');
   });
 });
 
@@ -93,10 +90,10 @@ describe('first payment', () => {
   it('builds the payload only when enabled and something is due at booking', () => {
     const first = { ...emptyFirstPayment(new Date(2027, 0, 5)), paymentMethodId: 'pm1' };
     expect(first).toMatchObject({ enabled: true, transactionDate: '2027-01-05' });
-    const due = entry({ totalCash: '100' });
+    const due = entry({ atBookingCash: '100' });
     expect(firstTransactionPayload(first, due)).toEqual({ transactionDate: '2027-01-05', paymentMethodId: 'pm1' });
     expect(firstTransactionPayload({ ...first, enabled: false }, due)).toBeUndefined();
-    expect(firstTransactionPayload(first, entry({ totalCash: '100', payAt: 'checkin' }))).toBeUndefined();
+    expect(firstTransactionPayload(first, entry({ atCheckInCash: '100' }))).toBeUndefined();
   });
 });
 

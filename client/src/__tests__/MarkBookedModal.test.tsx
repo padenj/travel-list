@@ -54,8 +54,8 @@ describe('MarkBookedModal', () => {
 
   it('books a planned stay with the booking fields shown and no payment when unticked', async () => {
     (tripApi.markBooked as any).mockResolvedValue({ id: 'b2', status: 'booked' });
-    renderModal({ ...base, id: 'b2', confirmationNumber: null, elementIds: ['h1'], travelerIds: [], dueAtBookingCash: 500, payAt: 'booking' }, [stay]);
-    expect((await screen.findByLabelText('Total price (cash)') as HTMLInputElement).value).toBe('500');
+    renderModal({ ...base, id: 'b2', confirmationNumber: null, elementIds: ['h1'], travelerIds: [], dueAtBookingCash: 500 }, [stay]);
+    expect((await screen.findByLabelText('Due at booking (cash)') as HTMLInputElement).value).toBe('500');
     expect(screen.getByLabelText('Cancel by date')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Hotel confirmation #'), { target: { value: 'H-9' } });
     fireEvent.click(screen.getByLabelText('Also record payment'));

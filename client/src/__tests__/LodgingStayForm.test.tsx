@@ -25,6 +25,6 @@ describe('LodgingStayForm', () => {
     expect(screen.queryByRole('textbox', { name: 'Booking site' })).toBeNull();
     expect(screen.queryByLabelText('Cancel by date')).toBeNull();
     expect(screen.getByText('Estimated price')).toBeTruthy();
-    expect(screen.getByLabelText('Total price (cash)')).toBeTruthy();
+    expect(screen.getByLabelText('Due at booking (cash)')).toBeTruthy();
   });
 });

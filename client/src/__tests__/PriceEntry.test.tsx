@@ -16,40 +16,42 @@ const type = (label: string, value: string) => fireEvent.change(screen.getByLabe
 describe('PriceEntry', () => {
   afterEach(() => cleanup());
 
-  it('splits the total between booking and check-in', () => {
+  it('enters due at booking and at check-in as the site shows them', () => {
     renderWithMantine(<Harness />);
     expect(screen.getByText("What you'll pay")).toBeTruthy();
-    type('Total price (cash)', '1612.40');
-    type('Due at check-in', '182.40');
-    type('Check-in note', 'Resort fee');
-    expect(screen.getByText('At booking $1,430.00 · At check-in $182.40 (Resort fee)')).toBeTruthy();
+    type('Due at booking (cash)', '746.58');
+    type('Due at check-in (cash)', '100');
+    type('Check-in note', 'Resort fee $10/nt');
+    expect(screen.getByText('Total $846.58 · At booking $746.58 · At check-in $100.00 (Resort fee $10/nt)')).toBeTruthy();
   });
 
-  it('pay at check-in turns the other amount into a deposit', () => {
+  it('pay at property: nothing at booking', () => {
     const onValue = vi.fn();
     renderWithMantine(<Harness onValue={onValue} />);
-    type('Total price (cash)', '1612.40');
-    fireEvent.click(screen.getByRole('radio', { name: 'Check-in' }));
-    expect(onValue).toHaveBeenLastCalledWith(expect.objectContaining({ payAt: 'checkin' }));
-    expect((screen.getByLabelText('Total price (cash)') as HTMLInputElement).value).toBe('1612.40');
-    type('Due at booking (deposit)', '100');
-    expect(screen.queryByLabelText('Due at check-in')).toBeNull();
-    expect(screen.getByText('At booking $100.00 · At check-in $1,512.40')).toBeTruthy();
+    type('Due at check-in (cash)', '820.49');
+    type('Check-in note', 'PHP 52,275.00');
+    expect(onValue).toHaveBeenLastCalledWith({ atBookingCash: '', atBookingPoints: '', atCheckInCash: '820.49', checkInNotes: 'PHP 52,275.00' });
+    expect(screen.getByText('Total $820.49 · At check-in $820.49 (PHP 52,275.00)')).toBeTruthy();
   });
 
   it('shows points with cash taxes', () => {
     renderWithMantine(<Harness />);
-    type('Total price (points)', '9000');
-    type('Total price (cash)', '1289.60');
-    type('Due at check-in', '39.60');
-    expect(screen.getByText('At booking 9,000 pts + $1,250.00 · At check-in $39.60')).toBeTruthy();
+    type('Due at booking (points)', '9000');
+    type('Due at booking (cash)', '1250');
+    type('Due at check-in (cash)', '39.60');
+    expect(screen.getByText('Total 9,000 pts + $1,289.60 · At booking 9,000 pts + $1,250.00 · At check-in $39.60')).toBeTruthy();
+  });
+
+  it('has no Pay at toggle', () => {
+    renderWithMantine(<Harness />);
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByText('Pay at')).toBeNull();
   });
 
   it('shows a problem instead of the preview', () => {
     renderWithMantine(<Harness />);
-    type('Total price (cash)', '10');
-    type('Due at check-in', '20');
-    expect(screen.getByText("Due at check-in can't be more than the total price")).toBeTruthy();
+    type('Due at booking (points)', '1.5');
+    expect(screen.getByText('Points must be a whole number, 0 or more')).toBeTruthy();
   });
 
   it('can be titled differently', () => {

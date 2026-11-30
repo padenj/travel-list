@@ -34,7 +34,7 @@ const stay = {
 } as TripElement;
 const stayBooking: Booking = {
   ...base, id: 'b2', confirmationNumber: 'H-1', loyaltyProgram: null, elementIds: ['h1'], travelerIds: [],
-  bookingSite: 'Expedia', siteItineraryNumber: 'IT-1', dueAtBookingCash: 500, payAt: 'booking', actualTotalCash: 500, actualTotalPoints: 0,
+  bookingSite: 'Expedia', siteItineraryNumber: 'IT-1', dueAtBookingCash: 500, actualTotalCash: 500, actualTotalPoints: 0,
 };
 
 function renderModal(booking: Booking, elements: TripElement[]) {
@@ -77,9 +77,9 @@ describe('RebookModal', () => {
     renderModal(stayBooking, [stay]);
     expect((await screen.findByLabelText('Hotel confirmation #') as HTMLInputElement).value).toBe('');
     expect((screen.getByLabelText('Site itinerary #') as HTMLInputElement).value).toBe('');
-    expect((screen.getByLabelText('Total price (cash)') as HTMLInputElement).value).toBe('500');
+    expect((screen.getByLabelText('Due at booking (cash)') as HTMLInputElement).value).toBe('500');
     fireEvent.change(screen.getByLabelText('Hotel confirmation #'), { target: { value: 'H-2' } });
-    fireEvent.change(screen.getByLabelText('Total price (cash)'), { target: { value: '450' } });
+    fireEvent.change(screen.getByLabelText('Due at booking (cash)'), { target: { value: '450' } });
     fireEvent.click(screen.getByRole('button', { name: 'Rebook' }));
     await waitFor(() => expect(tripApi.rebookBooking).toHaveBeenCalledWith('trip-1', 'b2', {
       cancel: expect.objectContaining({ cancelledAt: today }),

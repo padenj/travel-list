@@ -119,14 +119,15 @@ describe('LodgingDetailsTab', () => {
     vi.mocked(tripApi.updateElement).mockResolvedValue({} as any);
     renderTab();
     await userEvent.click(screen.getByRole('button', { name: 'Edit stay' }));
-    const due = screen.getByLabelText('Due at check-in');
+    const due = screen.getByLabelText('Due at check-in (cash)');
     await userEvent.clear(due);
     await userEvent.type(due, '200');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(tripApi.updateElement).toHaveBeenCalled());
     const payload = vi.mocked(tripApi.updateElement).mock.calls[0][2] as any;
     expect(payload).not.toHaveProperty('elementType');
-    expect(payload.booking).toMatchObject({ dueAtBookingCash: 1412.4, dueLaterCash: 200, payAt: 'booking', siteItineraryNumber: '7231004' });
+    expect(payload.booking).toMatchObject({ dueAtBookingCash: 1430, dueLaterCash: 200, siteItineraryNumber: '7231004' });
+    expect(payload.booking).not.toHaveProperty('payAt');
   });
 
   it('booked stay: Rebook, Cancel stay and Duplicate; no planned actions', async () => {

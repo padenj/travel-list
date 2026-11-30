@@ -1,15 +1,14 @@
-import { BookingMoneyFields, FirstTransactionPayload, PayAt } from '../types/trip';
+import { BookingMoneyFields, FirstTransactionPayload } from '../types/trip';
 import { dueTotals } from './dues';
 import { formatPrice } from './flightRows';
 import { formatMoney } from './money';
 
-// What the user types: a total, when most of it is paid, and the amount paid at the other time.
+// "What you'll pay", typed the way the site or hotel states it. The total is due at booking + due at check-in.
 export interface PriceEntryValue {
-  totalCash: string;
-  totalPoints: string;
-  payAt: PayAt;
-  otherCash: string;
-  notes: string;
+  atBookingCash: string;
+  atBookingPoints: string;
+  atCheckInCash: string;
+  checkInNotes: string;
 }
 
 export interface Dues {
@@ -17,16 +16,10 @@ export interface Dues {
   dueAtBookingPoints: number | null;
   dueLaterCash: number | null;
   dueLaterNotes: string | null;
-  payAt: PayAt;
 }
 
-export const OTHER_AMOUNT_LABEL: Record<PayAt, string> = {
-  booking: 'Due at check-in',
-  checkin: 'Due at booking (deposit)',
-};
-
 export function emptyPriceEntry(): PriceEntryValue {
-  return { totalCash: '', totalPoints: '', payAt: 'booking', otherCash: '', notes: '' };
+  return { atBookingCash: '', atBookingPoints: '', atCheckInCash: '', checkInNotes: '' };
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -39,58 +32,41 @@ function parse(v: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+const cash = (v: string) => {
+  const n = parse(v);
+  return n == null ? null : round2(n);
+};
+
+// Blank → null; no amount is derived from another.
 export function toDues(v: PriceEntryValue): Dues {
-  const total = parse(v.totalCash);
-  const other = round2(parse(v.otherCash) ?? 0);
-  let atBooking: number | null = null;
-  let later: number | null = null;
-  if (total != null) {
-    const main = round2(total - other);
-    if (v.payAt === 'booking') {
-      atBooking = main;
-      later = other || null;
-    } else {
-      atBooking = other || null;
-      later = main;
-    }
-  }
   return {
-    dueAtBookingCash: atBooking,
-    dueAtBookingPoints: parse(v.totalPoints),
-    dueLaterCash: later,
-    dueLaterNotes: v.notes.trim() || null,
-    payAt: v.payAt,
+    dueAtBookingCash: cash(v.atBookingCash),
+    dueAtBookingPoints: parse(v.atBookingPoints),
+    dueLaterCash: cash(v.atCheckInCash),
+    dueLaterNotes: v.checkInNotes.trim() || null,
   };
 }
 
 export function fromDues(b: BookingMoneyFields): PriceEntryValue {
-  const payAt = b.payAt ?? 'booking';
-  const totals = dueTotals(b);
-  const hasCash = b.dueAtBookingCash != null || b.dueLaterCash != null;
   return {
-    totalCash: hasCash && totals ? String(totals.cash) : '',
-    totalPoints: str(b.dueAtBookingPoints),
-    payAt,
-    otherCash: str(payAt === 'booking' ? b.dueLaterCash : b.dueAtBookingCash),
-    notes: b.dueLaterNotes ?? '',
+    atBookingCash: str(b.dueAtBookingCash),
+    atBookingPoints: str(b.dueAtBookingPoints),
+    atCheckInCash: str(b.dueLaterCash),
+    checkInNotes: b.dueLaterNotes ?? '',
   };
 }
 
 export function validatePriceEntry(v: PriceEntryValue): string | null {
-  for (const s of [v.totalCash, v.otherCash]) {
+  for (const s of [v.atBookingCash, v.atCheckInCash]) {
     if (s.trim()) {
       const n = Number(s);
       if (!Number.isFinite(n) || n < 0) return 'Amounts must be 0 or more';
     }
   }
-  if (v.totalPoints.trim()) {
-    const n = Number(v.totalPoints);
+  if (v.atBookingPoints.trim()) {
+    const n = Number(v.atBookingPoints);
     if (!Number.isInteger(n) || n < 0) return 'Points must be a whole number, 0 or more';
   }
-  const total = parse(v.totalCash);
-  const other = parse(v.otherCash);
-  if (other && total == null) return 'Enter the total price (cash) first';
-  if (other != null && total != null && other > total) return `${OTHER_AMOUNT_LABEL[v.payAt]} can't be more than the total price`;
   return null;
 }
 

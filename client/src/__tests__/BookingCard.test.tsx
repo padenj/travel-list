@@ -267,7 +267,7 @@ describe('BookingCard', () => {
     const user = userEvent.setup();
     renderCard();
     await user.click(screen.getByRole('button', { name: '+ Booking' }));
-    expect(screen.queryByLabelText('Total price (cash)')).toBeNull();
+    expect(screen.queryByLabelText('Due at booking (cash)')).toBeNull();
     expect(screen.queryByLabelText(/Advertised price per person/)).toBeNull();
     await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs points'), '12000');
     await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs cash'), '5.60');
