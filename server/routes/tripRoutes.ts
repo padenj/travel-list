@@ -5,7 +5,7 @@ import { TripElementConfirmationRepository } from '../repositories/tripElementCo
 import { TripParticipantRepository } from '../repositories/tripParticipantRepository';
 import { Booking, BookingRepository, BookingConflictError, pickBookingInput } from '../repositories/bookingRepository';
 import { LodgingRoomRepository, RoomConflictError } from '../repositories/lodgingRoomRepository';
-import { StayService } from '../services/stayService';
+import { SingleBookingElementService, SingleBookingType, isSingleBookingType } from '../services/singleBookingElementService';
 import { BookingLifecycleService, BookingStateError } from '../services/bookingLifecycleService';
 import { CancelInput, parseCancelInput } from '../utils/cancelInput';
 import { BookingService } from '../services/bookingService';
@@ -48,7 +48,7 @@ const bookingTransactionRepository = new BookingTransactionRepository();
 const paymentMethodRepository = new PaymentMethodRepository();
 const flightTravelerSeatRepository = new FlightTravelerSeatRepository();
 const lodgingRoomRepository = new LodgingRoomRepository();
-const stayService = new StayService();
+const singleBookingService = new SingleBookingElementService();
 const bookingService = new BookingService();
 const bookingLifecycleService = new BookingLifecycleService();
 
@@ -271,7 +271,7 @@ tripRouter.post('/:tripId/elements', authMiddleware, tripAccessMiddleware, async
         const methodError = await paymentMethodError(req.trip!.family_id, first.value.paymentMethodId);
         if (methodError) return res.status(400).json({ error: methodError });
       }
-      const stay = await stayService.createStay(req.trip!.id, {
+      const stay = await singleBookingService.create(req.trip!.id, 'hotel', {
         name, notes, typeSpecificData, booking: { ...pickBookingInput(req.body.booking ?? {}), status }, firstTransaction: first.value,
       });
       return res.status(201).json(stay);
@@ -339,7 +339,7 @@ tripRouter.put('/:tripId/elements/:elementId', authMiddleware, tripAccessMiddlew
         if (bookingError) return res.status(400).json({ error: bookingError });
       }
       const { booking: _ignored, firstTransaction: _notOnUpdate, ...elementUpdates } = req.body ?? {};
-      const updated = await stayService.updateStay(req.trip!.id, element.id, {
+      const updated = await singleBookingService.update(req.trip!.id, element.id, {
         ...elementUpdates, ...(booking !== undefined ? { booking: pickBookingInput(booking) } : {}),
       });
       return res.json(updated);
@@ -486,7 +486,7 @@ tripRouter.post('/:tripId/elements/:elementId/duplicate', authMiddleware, tripAc
     const element = await findTripElement(req.trip!.id, req.params.elementId);
     if (!element) return res.status(404).json({ error: 'Element not found' });
     if (element.elementType !== 'hotel') return res.status(400).json({ error: 'Only stays can be duplicated' });
-    res.status(201).json(await stayService.duplicateStay(req.trip!.id, element.id));
+    res.status(201).json(await singleBookingService.duplicate(req.trip!.id, element.id));
   } catch (error) {
     sendRoomError(res, error, 'Failed to duplicate stay');
   }

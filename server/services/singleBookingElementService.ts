@@ -6,7 +6,14 @@ import { LodgingRoomRepository } from '../repositories/lodgingRoomRepository';
 import { BookingService } from './bookingService';
 import { FirstTransaction } from '../utils/firstTransaction';
 
-export interface StayInput {
+// Element types that always own exactly one booking: stays and car rentals.
+export type SingleBookingType = 'hotel' | 'car_rental';
+
+export function isSingleBookingType(type: unknown): type is SingleBookingType {
+  return type === 'hotel' || type === 'car_rental';
+}
+
+export interface SingleBookingInput {
   name?: string;
   notes?: string | null;
   typeSpecificData?: Record<string, unknown>;
@@ -14,12 +21,15 @@ export interface StayInput {
   firstTransaction?: FirstTransaction | null;
 }
 
-// Booking fields a duplicated stay keeps. Confirmation/itinerary numbers, booking notes, coupons and payments are not copied.
+// Booking fields a duplicated element keeps. Confirmation/itinerary numbers, booking notes, coupons and payments are not copied.
 const DUPLICATED_BOOKING_FIELDS = [
   'advertisedPriceCash', 'advertisedPricePoints', 'loyaltyProgram', 'bookingSite', 'advertisedIncludesTaxes', 'payAt',
   'advertisedRateCash', 'advertisedRatePoints', 'dueAtBookingCash', 'dueAtBookingPoints', 'dueLaterCash', 'dueLaterNotes',
   'refundability', 'cancelBy', 'cancellationPolicy', 'rateNotes',
 ] as const;
+
+// Car fields a duplicated car rental does not keep: the car actually received belongs to the original rental.
+const NOT_DUPLICATED_CAR_FIELDS = new Set(['actualMakeModel', 'actualColor', 'actualPlate', 'destinationName']);
 
 function duplicatedBookingFields(booking: Booking | null): Partial<CreateBookingInput> {
   const out: Record<string, unknown> = {};
@@ -27,18 +37,34 @@ function duplicatedBookingFields(booking: Booking | null): Partial<CreateBooking
   return out as Partial<CreateBookingInput>;
 }
 
-// A stay (hotel element) always owns exactly one booking; both are written in one transaction.
-export class StayService {
+function duplicatedDetails(source: TripElement): Record<string, unknown> {
+  if (source.elementType === 'car_rental') {
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(source.carRentalDetails ?? {})) {
+      if (!NOT_DUPLICATED_CAR_FIELDS.has(key)) out[key] = value;
+    }
+    return out;
+  }
+  const h = (source as any).hotelDetails ?? {};
+  return {
+    address: h.address, phone: h.phone, website: h.website,
+    checkInDate: h.checkInDate, checkInTime: h.checkInTime, checkOutDate: h.checkOutDate, checkOutTime: h.checkOutTime,
+    destinationId: h.destinationId, amenities: h.amenities, otherAmenities: h.otherAmenities,
+  };
+}
+
+// A stay or car rental and its single booking are always written in one transaction.
+export class SingleBookingElementService {
   private elements = new TripElementRepository();
   private bookings = new BookingRepository();
   private bookingService = new BookingService();
   private rooms = new LodgingRoomRepository();
 
-  async createStay(tripId: string, input: StayInput): Promise<TripElement> {
+  async create(tripId: string, elementType: SingleBookingType, input: SingleBookingInput): Promise<TripElement> {
     const db = await getDb();
     const id = await withTransaction(db, async () => {
       const element = await this.elements.createElement(tripId, {
-        elementType: 'hotel', name: input.name, notes: input.notes ?? undefined, typeSpecificData: input.typeSpecificData,
+        elementType, name: input.name, notes: input.notes ?? undefined, typeSpecificData: input.typeSpecificData,
       } as any);
       await this.bookingService.createBooking(
         tripId, { ...(input.booking ?? {}), elementIds: [element.id], travelerIds: [] } as any, input.firstTransaction ?? null,
@@ -48,7 +74,7 @@ export class StayService {
     return (await this.elements.getElementById(id))!;
   }
 
-  async updateStay(tripId: string, elementId: string, input: StayInput): Promise<TripElement> {
+  async update(tripId: string, elementId: string, input: SingleBookingInput): Promise<TripElement> {
     const db = await getDb();
     await withTransaction(db, async () => {
       const { booking, firstTransaction: _ignored, ...elementUpdates } = input;
@@ -64,21 +90,16 @@ export class StayService {
     return (await this.elements.getElementById(elementId))!;
   }
 
-  // Copies a stay as a new planned alternative with the same name, hotel details, rooms and prices.
-  async duplicateStay(tripId: string, elementId: string): Promise<TripElement> {
+  // Copies a stay or car rental as a new planned alternative with the same name, details, rooms and prices.
+  async duplicate(tripId: string, elementId: string): Promise<TripElement> {
     const source = await this.elements.getElementById(elementId);
-    if (!source || source.elementType !== 'hotel') throw new Error('Stay not found');
-    const h = (source as any).hotelDetails ?? {};
+    if (!source || !isSingleBookingType(source.elementType)) throw new Error('Element not found');
     const booking = source.bookingId ? await this.bookings.getBookingById(source.bookingId) : null;
     const db = await getDb();
     const id = await withTransaction(db, async () => {
       const element = await this.elements.createElement(tripId, {
-        elementType: 'hotel', name: source.name, notes: source.notes ?? undefined,
-        typeSpecificData: {
-          address: h.address, phone: h.phone, website: h.website,
-          checkInDate: h.checkInDate, checkInTime: h.checkInTime, checkOutDate: h.checkOutDate, checkOutTime: h.checkOutTime,
-          destinationId: h.destinationId, amenities: h.amenities, otherAmenities: h.otherAmenities,
-        },
+        elementType: source.elementType, name: source.name, notes: source.notes ?? undefined,
+        typeSpecificData: duplicatedDetails(source),
       });
       for (const room of source.rooms ?? []) {
         await this.rooms.createRoom(element.id, {
