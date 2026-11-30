@@ -107,10 +107,11 @@ export function formatDeadline(cancelBy: string): string {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-export function nightlyPrice(booking: Booking | null | undefined, nights: number | null | undefined): number | null {
+// The quote's per-night (stays) or per-day (cars) rate: the advertised rate, else total ÷ units.
+export function unitPrice(booking: Booking | null | undefined, units: number | null | undefined): number | null {
   if (!booking) return null;
   if (booking.advertisedRateCash != null) return booking.advertisedRateCash;
-  if (booking.advertisedPriceCash != null && nights && nights > 0) return round2(booking.advertisedPriceCash / nights);
+  if (booking.advertisedPriceCash != null && units && units > 0) return round2(booking.advertisedPriceCash / units);
   return null;
 }
 
@@ -181,8 +182,8 @@ export interface PaymentSummary {
   label: string;
 }
 
-// Remaining = (due at booking + due at check-in) − paid transactions, never below zero.
-export function paymentSummary(booking: Booking | null | undefined): PaymentSummary | null {
+// Remaining = (due at booking + due at check-in/pickup) − paid transactions, never below zero.
+export function paymentSummary(booking: Booking | null | undefined, later = 'check-in'): PaymentSummary | null {
   if (!booking) return null;
   if (booking.dueAtBookingCash == null && booking.dueAtBookingPoints == null && booking.dueLaterCash == null) return null;
   const dueLater = booking.dueLaterCash ?? 0;
@@ -198,7 +199,7 @@ export function paymentSummary(booking: Booking | null | undefined): PaymentSumm
   if (remainingCash === 0 && remainingPoints === 0) {
     label = 'Paid in full';
   } else if (atCheckIn) {
-    label = `Remaining ${formatMoney(remainingCash)} at check-in`;
+    label = `Remaining ${formatMoney(remainingCash)} at ${later}`;
   } else {
     const atBookingCash = Math.max(0, round2(remainingCash - dueLater));
     const atBooking = formatPrice(atBookingCash, remainingPoints);

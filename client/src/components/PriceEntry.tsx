@@ -1,18 +1,22 @@
 import { useId } from 'react';
 import { Group, Stack, Text, TextInput } from '@mantine/core';
 import { PriceEntryValue, duesLine, toDues, validatePriceEntry } from '../utils/priceEntry';
+import { BookingLabels, STAY_LABELS, capitalize } from '../utils/bookingLabels';
 
 interface PriceEntryProps {
   value: PriceEntryValue;
   onChange: (value: PriceEntryValue) => void;
+  /** Stay wording by default; cars pass CAR_LABELS ("Due at pickup"). */
+  labels?: BookingLabels;
 }
 
-// "What you'll pay", as the site or hotel states it: due at booking and due at check-in. The total is their sum.
-export function PriceEntry({ value, onChange }: PriceEntryProps) {
+// "What you'll pay", as the site, hotel or rental company states it: due at booking and due at check-in/pickup.
+// The total is their sum.
+export function PriceEntry({ value, onChange, labels = STAY_LABELS }: PriceEntryProps) {
   const uid = useId();
   const set = <K extends keyof PriceEntryValue>(key: K, next: PriceEntryValue[K]) => onChange({ ...value, [key]: next });
   const problem = validatePriceEntry(value);
-  const preview = problem ? '' : duesLine(toDues(value), { withTotal: true });
+  const preview = problem ? '' : duesLine(toDues(value), { withTotal: true, later: labels.later });
 
   return (
     <Stack gap="xs">
@@ -24,9 +28,9 @@ export function PriceEntry({ value, onChange }: PriceEntryProps) {
           value={value.atBookingPoints} onChange={e => set('atBookingPoints', e.currentTarget.value)} />
       </Group>
       <Group grow gap="xs" align="flex-start">
-        <TextInput id={`${uid}-checkin-cash`} label="Due at check-in (cash)" type="number" step="0.01"
+        <TextInput id={`${uid}-checkin-cash`} label={`Due at ${labels.later} (cash)`} type="number" step="0.01"
           value={value.atCheckInCash} onChange={e => set('atCheckInCash', e.currentTarget.value)} />
-        <TextInput id={`${uid}-checkin-notes`} label="Check-in note" placeholder="e.g. Resort fee $10/nt or PHP 52,275.00"
+        <TextInput id={`${uid}-checkin-notes`} label={`${capitalize(labels.later)} note`} placeholder={labels.laterNotePlaceholder}
           value={value.checkInNotes} onChange={e => set('checkInNotes', e.currentTarget.value)} />
       </Group>
       {problem

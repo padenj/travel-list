@@ -5,7 +5,7 @@ import { dueTotals, paidTotals } from './dues';
 import { ElementStatus, bookingStatus, elementStatus } from './elementStatus';
 import { nightsBetween } from './tripDates';
 import {
-  DeadlineState, cancelDeadlineState, cancelLabel, formatQuoteMoney, formatQuotePrice, nightlyPrice, paymentSummary,
+  DeadlineState, cancelDeadlineState, cancelLabel, formatQuoteMoney, formatQuotePrice, unitPrice, paymentSummary,
 } from './lodging';
 
 export interface LodgingRow {
@@ -48,7 +48,7 @@ export function stayPriceLabel(b: Booking | null, nights: number | null): string
     return label;
   }
   const quote = formatQuotePrice(b.advertisedPriceCash, b.advertisedPricePoints);
-  const nightly = nightlyPrice(b, nights);
+  const nightly = unitPrice(b, nights);
   if (quote) return `Quote ${quote}${nightly ? ` (${formatQuoteMoney(nightly)}/nt)` : ''}`;
   if (nightly) return `Quote ${formatQuoteMoney(nightly)}/nt`;
   if (b.actualTotalCash || b.actualTotalPoints) return `Paid ${formatPrice(b.actualTotalCash, b.actualTotalPoints)}`;
