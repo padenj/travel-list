@@ -113,11 +113,11 @@ describe('planned elements routes', () => {
       });
     });
 
-    it('400 for non-stays', async () => {
+    it('400 for flights', async () => {
       const flight = await t.flight();
       const res = await t.post(`/elements/${flight}/duplicate`);
       expect(res.status).toBe(400);
-      expect(res.body.error).toBe('Only stays can be duplicated');
+      expect(res.body.error).toBe('Only stays and car rentals can be duplicated');
     });
   });
 });
