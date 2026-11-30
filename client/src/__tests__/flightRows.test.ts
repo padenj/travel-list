@@ -148,7 +148,9 @@ describe('flightTotals', () => {
     const shared = booking('b1', ['el-1', 'el-2'], { dueAtBookingCash: 11.2, dueAtBookingPoints: 14000 });
     const other = booking('b2', ['el-2'], { dueAtBookingCash: 100, dueLaterCash: 20 });
     const unrelated = booking('b3', ['hotel-1'], { dueAtBookingCash: 999 });
-    expect(flightTotals([a, b], [shared, other, unrelated])).toEqual({ cash: 131.2, points: 14000, label: '14,000 pts + $131.20' });
+    expect(flightTotals([a, b], [shared, other, unrelated])).toEqual({
+      cash: 131.2, points: 14000, label: '14,000 pts + $131.20', paidCash: 0, paidPoints: 0, paidLabel: '',
+    });
   });
 
   it('leaves out planned and cancelled bookings', () => {
@@ -161,5 +163,16 @@ describe('flightTotals', () => {
   it('returns an empty label when nothing is priced', () => {
     expect(flightTotals([a], []).label).toBe('');
     expect(flightTotals([a], [booking('b1', ['el-1'], { advertisedPriceCash: 100, travelerIds: ['p1'] })]).label).toBe('');
+  });
+
+  it('sums what was paid over every linked booking, any status, each once', () => {
+    const shared = booking('b1', ['el-1', 'el-2'], { dueAtBookingCash: 11.2, dueAtBookingPoints: 14000, actualTotalCash: 11.2, actualTotalPoints: 14000 });
+    const cancelled = booking('b2', ['el-2'], { status: 'cancelled', dueAtBookingCash: 480, actualTotalCash: 20 });
+    const planned = booking('b3', ['el-1'], { status: 'planned', dueAtBookingCash: 500 });
+    const hotel = booking('b4', ['hotel-1'], { actualTotalCash: 999 });
+    expect(flightTotals([a, b], [shared, cancelled, planned, hotel])).toMatchObject({
+      cash: 11.2, points: 14000, paidCash: 31.2, paidPoints: 14000, paidLabel: '14,000 pts + $31.20',
+    });
+    expect(flightTotals([a], []).paidLabel).toBe('');
   });
 });

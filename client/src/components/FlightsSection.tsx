@@ -8,13 +8,16 @@ import classes from './FlightsSection.module.css';
 interface FlightsSectionProps {
   rows: FlightRow[];
   totalLabel: string;
+  /** Paid across the section's bookings; '' hides it. */
+  paidLabel?: string;
   onOpen: (elementId: string) => void;
 }
 
-export function FlightsSection({ rows, totalLabel, onOpen }: FlightsSectionProps) {
+export function FlightsSection({ rows, totalLabel, paidLabel = '', onOpen }: FlightsSectionProps) {
   const [showArchived, setShowArchived] = useState(false);
   const active = rows.filter(row => !isArchived(row.status));
   const archived = rows.filter(row => isArchived(row.status));
+  const summary = [totalLabel && `Total ${totalLabel}`, paidLabel && `Paid ${paidLabel}`].filter(Boolean).join(' · ');
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>, id: string) => {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -63,11 +66,7 @@ export function FlightsSection({ rows, totalLabel, onOpen }: FlightsSectionProps
         <Text fw={700} className={classes.bandTitle}>
           <IconPlane size={16} aria-hidden /> Flights ({active.length})
         </Text>
-        {totalLabel && (
-          <Text size="sm" c="dimmed">
-            Total {totalLabel}
-          </Text>
-        )}
+        {summary && <Text size="sm" c="dimmed">{summary}</Text>}
       </div>
 
       <div className={`${classes.grid} ${classes.columns}`} aria-hidden>

@@ -56,6 +56,15 @@ describe('FlightsSection', () => {
     expect(screen.queryByText(/^total/i)).toBeNull();
   });
 
+  it('shows what was paid next to the total, or alone', () => {
+    renderWithMantine(<FlightsSection rows={rows} totalLabel="$1,846.58" paidLabel="$1,246.58" onOpen={() => {}} />);
+    expect(screen.getByText('Total $1,846.58 · Paid $1,246.58')).toBeTruthy();
+    cleanup();
+    renderWithMantine(<FlightsSection rows={rows} totalLabel="" paidLabel="$20.00" onOpen={() => {}} />);
+    expect(screen.getByText('Paid $20.00')).toBeTruthy();
+    expect(screen.queryByText(/^Total/)).toBeNull();
+  });
+
   it('opens a flight on click and on Enter/Space', () => {
     const onOpen = vi.fn();
     renderWithMantine(<FlightsSection rows={rows} totalLabel="" onOpen={onOpen} />);

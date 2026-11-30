@@ -1,6 +1,6 @@
 import { Booking, TripElement } from '../types/trip';
 import { formatLayover } from './flightLegs';
-import { dueTotals } from './dues';
+import { dueTotals, paidTotals } from './dues';
 import { formatMoney } from './money';
 import { ElementStatus, bookingStatus, elementStatus } from './elementStatus';
 
@@ -28,6 +28,15 @@ export interface FlightTotals {
   cash: number;
   points: number;
   label: string;
+  paidCash: number;
+  paidPoints: number;
+  /** '' when nothing was paid. */
+  paidLabel: string;
+}
+
+// Negative net amounts (refunds above payments) show as nothing paid.
+export function formatPaid(paidCash: number, paidPoints: number): string {
+  return formatPrice(Math.max(0, paidCash), Math.max(0, paidPoints));
 }
 
 const DATETIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/;
@@ -114,7 +123,8 @@ export function buildFlightRows(elements: TripElement[], bookings: Booking[]): F
     .sort((a, b) => a.sortKey.localeCompare(b.sortKey));
 }
 
-// Booked bookings only, each counted once, from their dues (set from the per-person prices).
+// Total: booked bookings only, each counted once, from their dues (set from the per-person prices).
+// Paid: every linked booking, any status.
 export function flightTotals(elements: TripElement[], bookings: Booking[]): FlightTotals {
   const flightIds = new Set(elements.filter(e => e.elementType === 'flight').map(e => e.id));
   let cash = 0;
@@ -128,5 +138,6 @@ export function flightTotals(elements: TripElement[], bookings: Booking[]): Flig
     points += totals.points;
   }
   cash = Math.round(cash * 100) / 100;
-  return { cash, points, label: formatPrice(cash, points) };
+  const paid = paidTotals(bookings, flightIds);
+  return { cash, points, label: formatPrice(cash, points), ...paid, paidLabel: formatPaid(paid.paidCash, paid.paidPoints) };
 }

@@ -8,13 +8,16 @@ import classes from './LodgingSection.module.css';
 interface LodgingSectionProps {
   rows: LodgingRow[];
   totalLabel: string;
+  /** Paid across the section's bookings; '' hides it. */
+  paidLabel?: string;
   onOpen: (elementId: string) => void;
 }
 
-export function LodgingSection({ rows, totalLabel, onOpen }: LodgingSectionProps) {
+export function LodgingSection({ rows, totalLabel, paidLabel = '', onOpen }: LodgingSectionProps) {
   const [showArchived, setShowArchived] = useState(false);
   const active = rows.filter(row => !isArchived(row.status));
   const archived = rows.filter(row => isArchived(row.status));
+  const summary = [totalLabel && `Total ${totalLabel}`, paidLabel && `Paid ${paidLabel}`].filter(Boolean).join(' · ');
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>, id: string) => {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -69,7 +72,7 @@ export function LodgingSection({ rows, totalLabel, onOpen }: LodgingSectionProps
         <Text fw={700} className={classes.bandTitle}>
           <IconBed size={16} aria-hidden /> Lodging ({active.length})
         </Text>
-        {totalLabel && <Text size="sm" c="dimmed">Total {totalLabel}</Text>}
+        {summary && <Text size="sm" c="dimmed">{summary}</Text>}
       </div>
 
       <div className={`${classes.grid} ${classes.columns}`} aria-hidden>

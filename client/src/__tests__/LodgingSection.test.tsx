@@ -41,6 +41,15 @@ describe('LodgingSection', () => {
     expect(onOpen.mock.calls).toEqual([['h1'], ['h2']]);
   });
 
+  it('shows what was paid next to the total, or alone', () => {
+    renderWithMantine(<LodgingSection rows={rows} totalLabel="$1,846.58" paidLabel="$1,246.58" onOpen={() => {}} />);
+    expect(within(screen.getByRole('region', { name: 'Lodging' })).getByText('Total $1,846.58 · Paid $1,246.58')).toBeTruthy();
+    cleanup();
+    renderWithMantine(<LodgingSection rows={rows} totalLabel="" paidLabel="$20.00" onOpen={() => {}} />);
+    expect(screen.getByText('Paid $20.00')).toBeTruthy();
+    expect(screen.queryByText(/^Total/)).toBeNull();
+  });
+
   it('shows the remaining amount on the sub-line', () => {
     renderWithMantine(<LodgingSection rows={rows} totalLabel="" onOpen={() => {}} />);
     const row = screen.getByRole('button', { name: 'Open Hyatt Ziva' });

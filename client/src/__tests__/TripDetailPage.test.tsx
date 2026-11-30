@@ -206,6 +206,27 @@ describe('TripDetailPage', () => {
     expect(await screen.findByText('2 other elements hidden until their sections are built')).toBeTruthy();
   });
 
+  it('shows what was paid in the Flights and Lodging headers and on the stay row', async () => {
+    const hotel = { id: 'h-1', tripId: 'trip-1', elementType: 'hotel', name: 'Resort', sortPosition: 2, createdAt: '', updatedAt: '', bookingId: 'b-2',
+      hotelDetails: { address: null, phone: null, website: null, checkInDate: '2026-09-01', checkInTime: null, checkOutDate: '2026-09-03', checkOutTime: null, destinationId: null } };
+    const money = { tripId: 'trip-1', confirmationNumber: null, advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null, notes: null,
+      createdAt: '', updatedAt: '', travelerIds: [], actualTotalPoints: 0 };
+    api.listElements.mockResolvedValue([flightEl(), hotel]);
+    api.listBookings.mockResolvedValue([
+      { ...money, id: 'b-1', elementIds: ['el-1'], dueAtBookingCash: 420, actualTotalCash: 420 },
+      { ...money, id: 'b-2', elementIds: ['h-1'], dueAtBookingCash: 746.58, dueLaterCash: 100, actualTotalCash: 500 },
+    ]);
+    renderPage();
+    const flights = await screen.findByRole('region', { name: 'Flights' });
+    expect(within(flights).getByText('Total $420.00 · Paid $420.00')).toBeTruthy();
+    expect(within(flights).queryByText(/^Paid/)).toBeNull();
+    const lodging = screen.getByRole('region', { name: 'Lodging' });
+    expect(within(lodging).getByText('Total $846.58 · Paid $500.00')).toBeTruthy();
+    const row = within(lodging).getByRole('button', { name: 'Open Resort' });
+    expect(within(row).getByText('$846.58 total · $746.58 at booking · $100.00 at check-in ($423.29/nt)')).toBeTruthy();
+    expect(within(row).getByText('Paid $500.00')).toBeTruthy();
+  });
+
   it('opens a stay with Details, Rooms and Payments tabs', async () => {
     const user = userEvent.setup();
     const hotel = { id: 'h-1', tripId: 'trip-1', elementType: 'hotel', name: 'Resort', sortPosition: 2, createdAt: '', updatedAt: '', bookingId: 'b-1',

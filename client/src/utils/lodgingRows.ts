@@ -1,7 +1,7 @@
 import { Booking, TripDestination, TripElement } from '../types/trip';
-import { formatPrice } from './flightRows';
+import { FlightTotals, formatPaid, formatPrice } from './flightRows';
 import { formatMoney } from './money';
-import { dueTotals } from './dues';
+import { dueTotals, paidTotals } from './dues';
 import { ElementStatus, bookingStatus, elementStatus } from './elementStatus';
 import { nightsBetween } from './tripDates';
 import {
@@ -116,7 +116,7 @@ export function buildLodgingRows(elements: TripElement[], bookings: Booking[], d
 }
 
 // Per stay: the amounts due if any are set, else the advertised total, else what was paid.
-export function lodgingTotals(elements: TripElement[], bookings: Booking[]): { cash: number; points: number; label: string } {
+export function lodgingTotals(elements: TripElement[], bookings: Booking[]): FlightTotals {
   let cash = 0;
   let points = 0;
   for (const element of elements) {
@@ -136,5 +136,7 @@ export function lodgingTotals(elements: TripElement[], bookings: Booking[]): { c
     }
   }
   cash = Math.round(cash * 100) / 100;
-  return { cash, points, label: formatPrice(cash, points) };
+  const hotelIds = new Set(elements.filter(e => e.elementType === 'hotel').map(e => e.id));
+  const paid = paidTotals(bookings, hotelIds);
+  return { cash, points, label: formatPrice(cash, points), ...paid, paidLabel: formatPaid(paid.paidCash, paid.paidPoints) };
 }

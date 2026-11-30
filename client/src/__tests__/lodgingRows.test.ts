@@ -146,7 +146,9 @@ describe('lodgingTotals', () => {
       booking('h2', { advertisedPriceCash: 300, advertisedPricePoints: 1000 }),
       booking('h3', { actualTotalCash: 50 }),
     ];
-    expect(lodgingTotals(els, bs)).toEqual({ cash: 470, points: 1000, label: '1,000 pts + $470.00' });
+    expect(lodgingTotals(els, bs)).toEqual({
+      cash: 470, points: 1000, label: '1,000 pts + $470.00', paidCash: 50, paidPoints: 0, paidLabel: '$50.00',
+    });
   });
 
   it('counts booked stays only', () => {
@@ -156,6 +158,20 @@ describe('lodgingTotals', () => {
       booking('h2', { dueAtBookingCash: 200, status: 'planned' }),
       booking('h3', { dueAtBookingCash: 300, status: 'cancelled', actualTotalCash: 20 }),
     ];
-    expect(lodgingTotals(els, bs)).toEqual({ cash: 100, points: 0, label: '$100.00' });
+    expect(lodgingTotals(els, bs)).toEqual({
+      cash: 100, points: 0, label: '$100.00', paidCash: 20, paidPoints: 0, paidLabel: '$20.00',
+    });
+  });
+
+  it('sums what was paid over every stay booking, cancelled ones included, each once', () => {
+    const flight: TripElement = { id: 'f1', tripId: 't1', elementType: 'flight', name: 'Out', sortPosition: 0, createdAt: '', updatedAt: '' };
+    const els = [stay('h1'), stay('h2'), flight];
+    const bs = [
+      booking('h1', { id: 'b-old', status: 'cancelled', dueAtBookingCash: 800, actualTotalCash: 30 }),
+      booking('h1', { replacesBookingId: 'b-old', dueAtBookingCash: 746.58, dueLaterCash: 100, actualTotalCash: 500 }),
+      booking('h2', { status: 'planned', advertisedPriceCash: 747 }),
+      booking('f1', { actualTotalCash: 999 }),
+    ];
+    expect(lodgingTotals(els, bs)).toMatchObject({ cash: 846.58, paidCash: 530, paidPoints: 0, paidLabel: '$530.00' });
   });
 });

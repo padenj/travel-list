@@ -269,8 +269,12 @@ export function TripDetailPage() {
         </Group>
       ) : (
         <>
-          {rows.length > 0 && <FlightsSection rows={rows} totalLabel={totals.label} onOpen={id => openElement(id)} />}
-          {lodgingRows.length > 0 && <LodgingSection rows={lodgingRows} totalLabel={lodgingTotal.label} onOpen={id => openElement(id)} />}
+          {rows.length > 0 && (
+            <FlightsSection rows={rows} totalLabel={totals.label} paidLabel={totals.paidLabel} onOpen={id => openElement(id)} />
+          )}
+          {lodgingRows.length > 0 && (
+            <LodgingSection rows={lodgingRows} totalLabel={lodgingTotal.label} paidLabel={lodgingTotal.paidLabel} onOpen={id => openElement(id)} />
+          )}
         </>
       )}
 
