@@ -114,6 +114,19 @@ export function nightlyPrice(booking: Booking | null | undefined, nights: number
   return null;
 }
 
+// Quotes are shown the way sites advertise them: whole dollars without cents.
+export function formatQuoteMoney(amount: number): string {
+  return Number.isInteger(amount) ? `$${amount.toLocaleString('en-US')}` : formatMoney(amount);
+}
+
+// formatPrice for quote amounts: "40,000 pts + $79.96", "$747"; '' when neither is set.
+export function formatQuotePrice(cash?: number | null, points?: number | null): string {
+  const parts: string[] = [];
+  if (points) parts.push(`${points.toLocaleString('en-US')} pts`);
+  if (cash) parts.push(formatQuoteMoney(cash));
+  return parts.join(' + ');
+}
+
 export type DeadlineState = 'none' | 'ok' | 'soon' | 'passed';
 
 // A date-only deadline lasts until the end of that day. "soon" = within 7 days, today included.

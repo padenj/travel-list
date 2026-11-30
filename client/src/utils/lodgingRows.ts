@@ -1,9 +1,12 @@
 import { Booking, TripDestination, TripElement } from '../types/trip';
 import { formatPrice } from './flightRows';
 import { formatMoney } from './money';
+import { dueTotals } from './dues';
 import { ElementStatus, bookingStatus, elementStatus } from './elementStatus';
 import { nightsBetween } from './tripDates';
-import { DeadlineState, cancelDeadlineState, cancelLabel, nightlyPrice, paymentSummary } from './lodging';
+import {
+  DeadlineState, cancelDeadlineState, cancelLabel, formatQuoteMoney, formatQuotePrice, nightlyPrice, paymentSummary,
+} from './lodging';
 
 export interface LodgingRow {
   id: string;
@@ -17,6 +20,8 @@ export interface LodgingRow {
   status: ElementStatus;
   destination: { name: string; color: string | null } | null;
   deadline: { label: string; state: Exclude<DeadlineState, 'none'> } | null;
+  /** "Paid $500.00" when the booking has net payments (any status); null when none or when the price label already says it. */
+  paid: string | null;
   remaining: string | null;
 }
 
@@ -24,6 +29,30 @@ function shortDate(ymd: string | null | undefined): string {
   if (!ymd) return '';
   const [y, m, d] = ymd.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+// The row's price: the dues when any is above 0, else the quote, else what was paid.
+// A planned stay only has a quote, so its dues (copied from a duplicated stay) are ignored.
+export function stayPriceLabel(b: Booking | null, nights: number | null): string {
+  if (!b) return '—';
+  const totals = bookingStatus(b) === 'planned' ? null : dueTotals(b);
+  if (totals && (totals.cash > 0 || totals.points > 0)) {
+    let label = `${formatPrice(totals.cash, totals.points)} total`;
+    const atBooking = formatPrice(b.dueAtBookingCash, b.dueAtBookingPoints);
+    const atCheckIn = b.dueLaterCash ? formatMoney(b.dueLaterCash) : '';
+    if (atBooking && atCheckIn) label += ` · ${atBooking} at booking · ${atCheckIn} at check-in`;
+    else if (atCheckIn) label += ' · at check-in';
+    if (totals.points === 0 && nights && nights > 0) label += ` (${formatMoney(round2(totals.cash / nights))}/nt)`;
+    return label;
+  }
+  const quote = formatQuotePrice(b.advertisedPriceCash, b.advertisedPricePoints);
+  const nightly = nightlyPrice(b, nights);
+  if (quote) return `Quote ${quote}${nightly ? ` (${formatQuoteMoney(nightly)}/nt)` : ''}`;
+  if (nightly) return `Quote ${formatQuoteMoney(nightly)}/nt`;
+  if (b.actualTotalCash || b.actualTotalPoints) return `Paid ${formatPrice(b.actualTotalCash, b.actualTotalPoints)}`;
+  return '—';
 }
 
 // The stay's booking: by bookingId (the server's active booking), else the non-cancelled one linking only this stay,
@@ -50,14 +79,10 @@ export function buildLodgingRows(elements: TripElement[], bookings: Booking[], d
         ? `${shortDate(h.checkInDate)} → ${shortDate(h.checkOutDate)}${nights ? ` · ${nights} nt${nights === 1 ? '' : 's'}` : ''}`
         : '';
 
-      let priceLabel = '—';
-      if (b && (b.advertisedPriceCash || b.advertisedPricePoints)) {
-        priceLabel = formatPrice(b.advertisedPriceCash, b.advertisedPricePoints);
-        const nightly = nightlyPrice(b, nights);
-        if (nightly) priceLabel += ` (${formatMoney(nightly)}/nt)`;
-      } else if (b && (b.actualTotalCash || b.actualTotalPoints)) {
-        priceLabel = `Paid ${formatPrice(b.actualTotalCash, b.actualTotalPoints)}`;
-      }
+      const priceLabel = stayPriceLabel(b, nights);
+      const paidCash = Math.max(0, b?.actualTotalCash ?? 0);
+      const paidPoints = Math.max(0, b?.actualTotalPoints ?? 0);
+      const paidText = paidCash > 0 || paidPoints > 0 ? `Paid ${formatPrice(paidCash, paidPoints)}` : null;
 
       const confirmation = b ? [b.siteItineraryNumber, b.confirmationNumber].filter(Boolean).join(' / ') || '—' : '—';
       const state = booked ? cancelDeadlineState(b.cancelBy ?? null, now) : 'none';
@@ -76,6 +101,7 @@ export function buildLodgingRows(elements: TripElement[], bookings: Booking[], d
         status,
         destination: dest ? { name: dest.name, color: dest.color } : null,
         deadline: state !== 'none' ? { label: cancelLabel(b), state } : null,
+        paid: paidText && paidText !== priceLabel ? paidText : null,
         remaining: summary && (summary.remainingCash > 0 || summary.remainingPoints > 0) ? summary.label : null,
       };
     })

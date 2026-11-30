@@ -8,9 +8,9 @@ import { LodgingRow } from '../utils/lodgingRows';
 const rows: LodgingRow[] = [
   { id: 'h1', name: 'Hyatt Ziva', checkInDate: '2027-03-01', dateLabel: 'Mar 1 → Mar 5 · 4 nts', nights: 4,
     priceLabel: '$1,612.00 ($403.00/nt)', confirmation: '7231004 / H-88213', roomCount: 2, status: 'booked',
-    destination: { name: 'Cabo', color: '#ff8800' }, deadline: { label: 'Free cancel until Feb 27', state: 'soon' }, remaining: 'Remaining $182.40 at check-in' },
+    destination: { name: 'Cabo', color: '#ff8800' }, deadline: { label: 'Free cancel until Feb 27', state: 'soon' }, paid: 'Paid $1,430.00', remaining: 'Remaining $182.40 at check-in' },
   { id: 'h2', name: 'Airport Inn', checkInDate: '2027-03-05', dateLabel: 'Mar 5 → Mar 6 · 1 nt', nights: 1,
-    priceLabel: '—', confirmation: '—', roomCount: 0, status: 'booked', destination: null, deadline: { label: 'Cancel by Feb 1', state: 'passed' }, remaining: null },
+    priceLabel: '—', confirmation: '—', roomCount: 0, status: 'booked', destination: null, deadline: { label: 'Cancel by Feb 1', state: 'passed' }, paid: null, remaining: null },
 ];
 
 describe('LodgingSection', () => {
@@ -53,6 +53,21 @@ describe('LodgingSection', () => {
     const only: LodgingRow[] = [{ ...rows[1], deadline: null, remaining: 'Remaining $50.00 at check-in' }];
     renderWithMantine(<LodgingSection rows={only} totalLabel="" onOpen={() => {}} />);
     expect(screen.getByText('Remaining $50.00 at check-in')).toBeTruthy();
+  });
+
+  it('shows what was paid before the remaining amount', () => {
+    renderWithMantine(<LodgingSection rows={rows} totalLabel="" onOpen={() => {}} />);
+    const row = screen.getByRole('button', { name: 'Open Hyatt Ziva' });
+    const paid = within(row).getByText('Paid $1,430.00');
+    const remaining = within(row).getByText('Remaining $182.40 at check-in');
+    expect(paid.compareDocumentPosition(remaining) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(screen.getByRole('button', { name: 'Open Airport Inn' })).queryByText(/^Paid/)).toBeNull();
+  });
+
+  it('shows the sub-line when only a paid amount is present', () => {
+    const only: LodgingRow[] = [{ ...rows[1], deadline: null, paid: 'Paid $20.00' }];
+    renderWithMantine(<LodgingSection rows={only} totalLabel="" onOpen={() => {}} />);
+    expect(screen.getByText('Paid $20.00')).toBeTruthy();
   });
 
   it('badges planned stays and moves cancelled stays under Archived', () => {

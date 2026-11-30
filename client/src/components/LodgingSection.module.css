@@ -91,6 +91,10 @@
   text-decoration: line-through;
 }
 
+.paid {
+  font-weight: 600;
+}
+
 .remaining {
   font-weight: 700;
 }
