@@ -191,7 +191,8 @@ Stay fields shared by add and edit: hotel, check-in/out hours (`HourPicker`), bo
 
 ### CarRentalForm
 **Used in:**
-  - (none yet; `AddCarRentalDialog` and `CarDetailsTab` will use it)
+  - `AddCarRentalDialog`
+  - (`CarDetailsTab` will use it)
 
 Car rental fields shared by add and edit: company, car class chips (including "Agent's choice"), example model, drivers (checkboxes with a primary driver radio and "+ New traveler"), destination, pickup and return date/time and location (on airport / shuttle / not airport, airport code, address, phone, "Return to the same location"), then the booking, price and cancellation sections from `BookingFields` with the car wording (`CAR_LABELS`), the actual car (`showActualCar`) and notes. With `planned` the booking and cancellation sections and "What you'll pay" are hidden. Drafts are validated with `validateCarDraft` in `utils/carDraft.ts`.
 
@@ -211,6 +212,7 @@ Searchable family payment-method picker with an inline "+ New payment method…"
 ### FirstPaymentFields
 **Used in:**
   - `AddLodgingDialog` (booked stays)
+  - `AddCarRentalDialog` (booked cars)
   - `BookingForm` (create, booked only)
   - `NewBookingFields` (rebook and mark as booked)
 
@@ -227,6 +229,12 @@ Settings page to add, rename, archive/unarchive and delete (when unused) payment
   - `pages/TripDetailPage.tsx`
 
 Creates a stay with its booking: a Planned | Booked toggle (Planned hides booking-only fields and the first payment), optionally its first payment, and asks before discarding typed values. The page then opens it on the Rooms tab.
+
+### AddCarRentalDialog
+**Used in:**
+  - (none yet; the trip page will use it)
+
+Creates a car rental with its booking: a Planned | Booked toggle (Planned hides booking-only fields and the first payment), optionally its first payment, and asks before discarding typed values. Uses `CarRentalForm`.
 
 ### LodgingDetailsTab
 **Used in:**
