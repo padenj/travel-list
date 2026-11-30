@@ -192,7 +192,7 @@ Stay fields shared by add and edit: hotel, check-in/out hours (`HourPicker`), bo
 ### CarRentalForm
 **Used in:**
   - `AddCarRentalDialog`
-  - (`CarDetailsTab` will use it)
+  - `CarDetailsTab`
 
 Car rental fields shared by add and edit: company, car class chips (including "Agent's choice"), example model, drivers (checkboxes with a primary driver radio and "+ New traveler"), destination, pickup and return date/time and location (on airport / shuttle / not airport, airport code, address, phone, "Return to the same location"), then the booking, price and cancellation sections from `BookingFields` with the car wording (`CAR_LABELS`), the actual car (`showActualCar`) and notes. With `planned` the booking and cancellation sections and "What you'll pay" are hidden. Drafts are validated with `validateCarDraft` in `utils/carDraft.ts`.
 
@@ -242,9 +242,16 @@ Creates a car rental with its booking: a Planned | Booked toggle (Planned hides 
 
 Stay read view (maps, phone, website, booking references, quote line "Quote $747 total · $111/nt · <rate options>", payment schedule titled "What you'll pay" (hidden for planned stays), cancellation, amenities, coupons) with edit and delete; reports dirty state. Shows the stay's status and its actions through `ElementActions`: Mark as booked / Not booking this (planned), Rebook / Cancel stay (booked), Undo cancel (cancelled), Restore (dismissed), and Duplicate. Edit is hidden for archived stays.
 
+### CarDetailsTab
+**Used in:**
+  - (none yet; the trip page will use it in the car dialog)
+
+Car rental read view (dates and days, class and example model, drivers, destination, pickup and return with maps and phone links, "Same location", actual car, booking references, quote line "Quote $380 total · $95/day · <rate options>", payment schedule "What you'll pay" (hidden for planned cars), cancellation, coupons, notes) with edit (`CarRentalForm`, `showActualCar`) and delete; reports editing and dirty state. Shows the car's status and its actions through `ElementActions`: Mark as booked / Not booking this (planned), Rebook / Cancel rental (booked), Undo cancel (cancelled), Restore (dismissed), and Duplicate. Edit is hidden for archived cars.
+
 ### ElementActions
 **Used in:**
   - `LodgingDetailsTab`
+  - `CarDetailsTab`
 
 Status badge, lifecycle buttons (Mark as booked / Not booking this, Rebook / cancel, Undo cancel, Restore, Duplicate), the inline delete confirmation and the cancel, rebook and mark-booked dialogs of a single-booking element. Takes `noun` ("stay", "car rental") and `cancelLabel` for the wording; the parent shows errors and owns the delete confirmation. Reports an open dialog through `onDialogChange`.
 
