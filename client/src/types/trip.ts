@@ -182,7 +182,6 @@ export interface FlightAutofillDetails {
 export interface BookingMoneyFields {
   bookingSite?: string | null;
   siteItineraryNumber?: string | null;
-  advertisedIncludesTaxes?: boolean;
   advertisedRateCash?: number | null;
   advertisedRatePoints?: number | null;
   dueAtBookingCash?: number | null;

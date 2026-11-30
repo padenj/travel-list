@@ -15,7 +15,7 @@ const element: TripElement = {
 const booking: Booking = {
   id: 'b1', tripId: 't1', confirmationNumber: 'H-1', advertisedPriceCash: 1612, advertisedPricePoints: null,
   loyaltyProgram: 'Hyatt', notes: null, createdAt: '', updatedAt: '', elementIds: ['h1'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0,
-  bookingSite: 'Expedia', siteItineraryNumber: '7231', advertisedIncludesTaxes: true, rateNotes: 'Pay now',
+  bookingSite: 'Expedia', siteItineraryNumber: '7231', rateNotes: 'Pay now',
   advertisedRateCash: 403, advertisedRatePoints: null, dueAtBookingCash: 1430, dueAtBookingPoints: null,
   dueLaterCash: 182.4, dueLaterNotes: 'Resort fee', refundability: 'free', cancelBy: '2027-02-27T18:00',
   cancellationPolicy: 'Free until 2 days', coupons: [{ id: 'c1', code: 'X', savingsCash: 10, savingsPoints: null, notes: null }],

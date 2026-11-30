@@ -28,7 +28,7 @@ const element: TripElement = {
 const booking: Booking = {
   id: 'b1', tripId: 't1', confirmationNumber: 'H-80000', advertisedPriceCash: 1612, advertisedPricePoints: null,
   loyaltyProgram: 'World of Hyatt', notes: null, createdAt: '', updatedAt: '', elementIds: ['h1'], travelerIds: [], actualTotalCash: 1430, actualTotalPoints: 0,
-  bookingSite: 'Expedia', siteItineraryNumber: '7231004', advertisedIncludesTaxes: true, advertisedRateCash: 403,
+  bookingSite: 'Expedia', siteItineraryNumber: '7231004', rateNotes: 'Pay now', advertisedRateCash: 403,
   dueAtBookingCash: 1430, dueLaterCash: 182.4, dueLaterNotes: 'Resort fee', refundability: 'nonrefundable',
   cancellationPolicy: 'No refunds', coupons: [{ id: 'c1', code: 'EXP10', savingsCash: 10, savingsPoints: null, notes: null }],
 };
@@ -89,13 +89,21 @@ describe('LodgingDetailsTab', () => {
     renderTab();
     expect(screen.getByText('Expedia 7231004 · Hotel H-80000')).toBeTruthy();
     expect(screen.getByText('Loyalty: World of Hyatt')).toBeTruthy();
-    expect(screen.getByText('Adv $403.00/nt · $1,612.00 total incl. taxes')).toBeTruthy();
+    expect(screen.getByText('Quote $1,612 total · $403/nt · Pay now')).toBeTruthy();
     expect(screen.getByText('Total $1,612.40 · At booking $1,430.00 · At check-in $182.40 (Resort fee)')).toBeTruthy();
     expect(screen.getByText("What you'll pay")).toBeTruthy();
     expect(screen.getByText('Non-refundable')).toBeTruthy();
     expect(screen.getByText('No refunds')).toBeTruthy();
     expect(screen.getByText('Pool · Swim-up bar')).toBeTruthy();
     expect(screen.getByText('Coupons: EXP10 −$10.00')).toBeTruthy();
+  });
+
+  it('shows only the quote parts that are set', () => {
+    renderTab({ booking: { ...booking, advertisedPriceCash: 747, advertisedRateCash: null, rateNotes: null } });
+    expect(screen.getByText('Quote $747 total')).toBeTruthy();
+    cleanup();
+    renderTab({ booking: { ...booking, advertisedPriceCash: null, advertisedRateCash: null, rateNotes: '  ' } });
+    expect(screen.queryByText(/^Quote/)).toBeNull();
   });
 
   it('renders without a booking', () => {

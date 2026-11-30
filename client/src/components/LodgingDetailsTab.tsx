@@ -8,8 +8,7 @@ import { CancelBookingModal } from './CancelBookingModal';
 import { MarkBookedModal } from './MarkBookedModal';
 import { RebookModal } from './RebookModal';
 import { StayDraft, isStayDraftDirty, stayDraftFromElement, stayPayload, validateStayDraft } from '../utils/stayDraft';
-import { amenitiesLabel, cancelDeadlineState, cancelLabel, couponsLabel, formatTime } from '../utils/lodging';
-import { formatPrice } from '../utils/flightRows';
+import { amenitiesLabel, cancelDeadlineState, cancelLabel, couponsLabel, formatQuotePrice, formatTime } from '../utils/lodging';
 import { duesLine } from '../utils/priceEntry';
 import { formatNights, nightsBetween } from '../utils/tripDates';
 import { ELEMENT_STATUS_COLOR, ELEMENT_STATUS_LABEL, elementStatus, isArchived } from '../utils/elementStatus';
@@ -57,14 +56,12 @@ function bookingLine(b: Booking): string {
   ].filter(Boolean).join(' · ');
 }
 
+// "Quote $747 total · $111/nt · <rate options>"; '' when no quote part is set.
 function priceLine(b: Booking): string {
-  const nightly = formatPrice(b.advertisedRateCash, b.advertisedRatePoints);
-  const total = formatPrice(b.advertisedPriceCash, b.advertisedPricePoints);
-  const parts = [
-    nightly ? `${nightly}/nt` : '',
-    total ? `${total} total${b.advertisedIncludesTaxes ? ' incl. taxes' : ''}` : '',
-  ].filter(Boolean);
-  return parts.length ? `Adv ${parts.join(' · ')}` : '';
+  const total = formatQuotePrice(b.advertisedPriceCash, b.advertisedPricePoints);
+  const nightly = formatQuotePrice(b.advertisedRateCash, b.advertisedRatePoints);
+  const parts = [total ? `${total} total` : '', nightly ? `${nightly}/nt` : '', b.rateNotes?.trim() ?? ''].filter(Boolean);
+  return parts.length ? `Quote ${parts.join(' · ')}` : '';
 }
 
 export function LodgingDetailsTab({
