@@ -64,6 +64,39 @@ describe('CarRentalForm', { timeout: 30000 }, () => {
     expect(tripApi.createParticipant).toHaveBeenCalledTimes(1);
   });
 
+  it('ignores a second Enter while a traveler is being added, and keeps edits made meanwhile', async () => {
+    let resolve: (p: TripParticipant) => void = () => {};
+    vi.mocked(tripApi.createParticipant).mockReturnValue(new Promise<TripParticipant>(r => { resolve = r; }));
+    renderWithMantine(<Harness />);
+    await userEvent.type(screen.getByLabelText('+ New traveler'), 'Grandma');
+    await userEvent.keyboard('{Enter}{Enter}');
+    expect(tripApi.createParticipant).toHaveBeenCalledTimes(1);
+
+    await userEvent.type(screen.getByLabelText('Notes'), 'Child seat');
+    resolve(person('p3', 'Grandma'));
+    expect((await screen.findByRole('checkbox', { name: 'Grandma' }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByRole('checkbox', { name: 'Mom' })).toBeTruthy();
+    expect(latest.notes).toBe('Child seat');
+    expect(latest.drivers).toEqual([{ participantId: 'p3', isPrimary: true }]);
+    expect(tripApi.createParticipant).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows an error when adding a traveler fails and stays usable', async () => {
+    vi.mocked(tripApi.createParticipant).mockRejectedValueOnce(new Error('Server down'));
+    renderWithMantine(<Harness />);
+    await userEvent.type(screen.getByLabelText('+ New traveler'), 'Grandma');
+    await userEvent.click(screen.getByRole('button', { name: 'Add driver' }));
+    expect(await screen.findByText('Server down')).toBeTruthy();
+    expect((screen.getByLabelText('+ New traveler') as HTMLInputElement).value).toBe('Grandma');
+    expect(latest.drivers).toEqual([]);
+
+    vi.mocked(tripApi.createParticipant).mockResolvedValueOnce(person('p3', 'Grandma'));
+    await userEvent.keyboard('{Enter}');
+    expect((await screen.findByRole('checkbox', { name: 'Grandma' }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByText('Server down')).toBeNull();
+    expect(tripApi.createParticipant).toHaveBeenCalledTimes(2);
+  });
+
   it('shows the airport code for airport locations only', async () => {
     renderWithMantine(<Harness />);
     expect(screen.queryByLabelText('Pickup airport')).toBeNull();

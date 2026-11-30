@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
   Autocomplete, Button, Checkbox, Chip, Group, Radio, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput, Textarea,
 } from '@mantine/core';
@@ -32,23 +32,31 @@ export function CarRentalForm({
   const [newDriver, setNewDriver] = useState('');
   const [addingDriver, setAddingDriver] = useState(false);
   const [driverError, setDriverError] = useState<string | null>(null);
+  const addingRef = useRef(false);
+  // Latest props, so addDriver doesn't write back a snapshot taken before its request started.
+  const draftRef = useRef(draft);
+  const participantsRef = useRef(participants);
+  draftRef.current = draft;
+  participantsRef.current = participants;
   const set = <K extends keyof CarDraft>(key: K, value: CarDraft[K]) => onChange({ ...draft, [key]: value });
 
   // Adds a trip traveler (or reuses one with the same name) and checks them as a driver.
   const addDriver = async () => {
     const name = newDriver.trim();
-    if (!name) return;
+    if (!name || addingRef.current) return;
     const existing = participants.find(p => p.displayName.trim().toLowerCase() === name.toLowerCase());
+    addingRef.current = true;
     try {
       setAddingDriver(true);
       setDriverError(null);
       const person = existing ?? await tripApi.createParticipant(tripId, { displayName: name });
-      if (!existing) onParticipantsChanged([...participants, person]);
-      onChange({ ...draft, drivers: toggleDriver(draft.drivers, person.id, true) });
+      if (!existing) onParticipantsChanged([...participantsRef.current, person]);
+      onChange({ ...draftRef.current, drivers: toggleDriver(draftRef.current.drivers, person.id, true) });
       setNewDriver('');
     } catch (err) {
       setDriverError(err instanceof Error ? err.message : 'Failed to add traveler');
     } finally {
+      addingRef.current = false;
       setAddingDriver(false);
     }
   };
