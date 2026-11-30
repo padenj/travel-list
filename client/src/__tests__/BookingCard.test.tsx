@@ -15,6 +15,7 @@ vi.mock('../api/tripApi', () => ({
     addBookingTransaction: vi.fn(),
     deleteBookingTransaction: vi.fn(),
     updateBookingTransaction: vi.fn(),
+    cancelBooking: vi.fn(), uncancelBooking: vi.fn(), rebookBooking: vi.fn(), markBooked: vi.fn(),
   },
 }));
 
@@ -58,13 +59,13 @@ function makeBooking(extra: Partial<Booking> = {}): Booking {
   return {
     id: 'b1', tripId: 'trip-1', confirmationNumber: 'ABC123', advertisedPriceCash: 412, advertisedPricePoints: null,
     loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '',
-    elementIds: ['el-1', 'el-2'], travelerIds: ['p1'], currentConfirmationNumber: 'ABC123', actualTotalCash: 0, actualTotalPoints: 0,
+    elementIds: ['el-1', 'el-2'], travelerIds: ['p1'], actualTotalCash: 0, actualTotalPoints: 0,
     ...extra,
   };
 }
 
 const b1 = makeBooking();
-const b2 = makeBooking({ id: 'b2', confirmationNumber: 'XYZ999', currentConfirmationNumber: 'XYZ999', elementIds: ['el-2'], travelerIds: ['p2'] });
+const b2 = makeBooking({ id: 'b2', confirmationNumber: 'XYZ999', elementIds: ['el-2'], travelerIds: ['p2'] });
 
 function renderCard(props: Partial<React.ComponentProps<typeof BookingCard>> = {}) {
   const handlers = {
@@ -135,8 +136,8 @@ describe('BookingCard', () => {
     await user.click(screen.getByRole('button', { name: 'Save booking' }));
 
     await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith('trip-1', {
-      confirmationNumber: 'NEW1', loyaltyProgram: null, advertisedPriceCash: null, advertisedPricePoints: null, notes: null,
-      dueAtBookingCash: null, dueAtBookingPoints: null, dueLaterCash: null, dueLaterNotes: null, payAt: 'booking',
+      confirmationNumber: 'NEW1', loyaltyProgram: null, notes: null, status: 'booked',
+      journeyPrices: [{ elementId: 'el-1', priceCash: null, pricePoints: null }],
       elementIds: ['el-1'], travelerIds: ['p2', 'p3'],
     }));
     expect(onBookingsChanged).toHaveBeenCalled();
@@ -169,7 +170,7 @@ describe('BookingCard', () => {
     await user.click(screen.getByRole('button', { name: 'Save booking' }));
 
     await waitFor(() => expect(api.updateBooking).toHaveBeenCalledWith('trip-1', 'b1', expect.objectContaining({
-      confirmationNumber: 'ABC123', advertisedPriceCash: 412, elementIds: ['el-1'], travelerIds: ['p1'],
+      confirmationNumber: 'ABC123', elementIds: ['el-1'], travelerIds: ['p1'],
     })));
     expect(onBookingsChanged).toHaveBeenCalled();
   });
@@ -187,8 +188,8 @@ describe('BookingCard', () => {
   it('deletes a booking after confirming, naming its transactions', async () => {
     const user = userEvent.setup();
     api.listBookingTransactions.mockResolvedValue([
-      { id: 't1', bookingId: 'b1', amountCash: 400, amountPoints: 0, transactionDate: '2026-01-01', confirmationNumber: null, notes: null, createdAt: '' },
-      { id: 't2', bookingId: 'b1', amountCash: 12, amountPoints: 0, transactionDate: '2026-01-02', confirmationNumber: null, notes: null, createdAt: '' },
+      { id: 't1', bookingId: 'b1', amountCash: 400, amountPoints: 0, transactionDate: '2026-01-01', notes: null, createdAt: '' },
+      { id: 't2', bookingId: 'b1', amountCash: 12, amountPoints: 0, transactionDate: '2026-01-02', notes: null, createdAt: '' },
     ]);
     const { onBookingsChanged } = renderCard();
     await screen.findByText('$400.00');
@@ -225,7 +226,7 @@ describe('BookingCard', () => {
   it('drops a flight that no longer exists from elementIds when editing and saving', async () => {
     const user = userEvent.setup();
     const stale = makeBooking({
-      id: 'b-stale', confirmationNumber: 'STALE1', currentConfirmationNumber: 'STALE1',
+      id: 'b-stale', confirmationNumber: 'STALE1',
       elementIds: ['el-1', 'el-deleted'], travelerIds: ['p3'],
     });
     renderCard({ bookings: [stale] });
@@ -240,8 +241,8 @@ describe('BookingCard', () => {
 
   it('allows only one booking form open at a time', async () => {
     const user = userEvent.setup();
-    const first = makeBooking({ id: 'b-first', confirmationNumber: 'AAA111', currentConfirmationNumber: 'AAA111', elementIds: ['el-1'], travelerIds: ['p2'] });
-    const second = makeBooking({ id: 'b-second', confirmationNumber: 'BBB222', currentConfirmationNumber: 'BBB222', elementIds: ['el-1'], travelerIds: ['p3'] });
+    const first = makeBooking({ id: 'b-first', confirmationNumber: 'AAA111', elementIds: ['el-1'], travelerIds: ['p2'] });
+    const second = makeBooking({ id: 'b-second', confirmationNumber: 'BBB222', elementIds: ['el-1'], travelerIds: ['p3'] });
     renderCard({ bookings: [first, second] });
 
     expect(screen.getByRole('button', { name: '+ Booking' })).toBeTruthy();
@@ -262,46 +263,209 @@ describe('BookingCard', () => {
     editButtonsAfter.forEach(btn => expect((btn as HTMLButtonElement).disabled).toBe(false));
   });
 
-  it('saves the total price and pay-at with the booking', async () => {
+  it('saves one per-person price per ticked flight', async () => {
     const user = userEvent.setup();
     renderCard();
     await user.click(screen.getByRole('button', { name: '+ Booking' }));
-    await user.type(screen.getByLabelText('Total price (cash)'), '824.40');
-    await user.type(screen.getByLabelText('Due at check-in'), '70');
-    await user.type(screen.getByLabelText('Check-in note'), 'Bags');
+    expect(screen.queryByLabelText('Due at booking (cash)')).toBeNull();
+    expect(screen.queryByLabelText(/Advertised price per person/)).toBeNull();
+    await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs points'), '12000');
+    await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs cash'), '5.60');
+    expect(screen.getByText('Total (2 travelers): 24,000 pts + $11.20')).toBeTruthy();
     await user.click(screen.getByLabelText('Also record payment'));
     await user.click(screen.getByRole('button', { name: 'Save booking' }));
     await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith('trip-1', expect.objectContaining({
-      dueAtBookingCash: 754.4, dueLaterCash: 70, dueLaterNotes: 'Bags', payAt: 'booking',
+      journeyPrices: [{ elementId: 'el-1', priceCash: 5.6, pricePoints: 12000 }],
     })));
     expect(api.createBooking.mock.calls[0][1]).not.toHaveProperty('firstTransaction');
-  }, 15000);
-
-  it('prefills the total when editing and shows what is still owed', async () => {
-    const user = userEvent.setup();
-    renderCard({ bookings: [makeBooking({ dueAtBookingCash: 754.4, dueLaterCash: 70 }), b2] });
-    expect(screen.getByText('Remaining $824.40 (incl. $754.40 due at booking)')).toBeTruthy();
-    await user.click(screen.getAllByRole('button', { name: /edit booking/i })[0]);
-    expect((screen.getByLabelText('Total price (cash)') as HTMLInputElement).value).toBe('824.4');
-    expect((screen.getByLabelText('Due at check-in') as HTMLInputElement).value).toBe('70');
   }, 15000);
 
   it('records the first payment with a new flight booking', async () => {
     const user = userEvent.setup();
     renderCard();
     await user.click(screen.getByRole('button', { name: '+ Booking' }));
-    await user.type(screen.getByLabelText('Total price (cash)'), '412.20');
+    await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs cash'), '206.10');
+    expect((screen.getByLabelText('Amount (cash)') as HTMLInputElement).value).toBe('412.2');
     await user.click(screen.getByRole('button', { name: 'Save booking' }));
     await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith('trip-1', expect.objectContaining({
-      dueAtBookingCash: 412.2,
       firstTransaction: expect.objectContaining({ paymentMethodId: null }),
     })));
   }, 15000);
 
-  it('does not offer to record a payment when editing', async () => {
+  it('records an edited first payment amount with a new flight booking', async () => {
     const user = userEvent.setup();
-    renderCard({ bookings: [makeBooking({ dueAtBookingCash: 100 }), b2] });
-    await user.click(screen.getAllByRole('button', { name: /edit booking/i })[0]);
-    expect(screen.queryByLabelText('Also record payment')).toBeNull();
+    renderCard();
+    await user.click(screen.getByRole('button', { name: '+ Booking' }));
+    await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs cash'), '206.10');
+    await user.clear(screen.getByLabelText('Amount (cash)'));
+    await user.type(screen.getByLabelText('Amount (cash)'), '400');
+    await user.click(screen.getByRole('button', { name: 'Save booking' }));
+    await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith('trip-1', expect.objectContaining({
+      firstTransaction: expect.objectContaining({ amountCash: 400, amountPoints: 0 }),
+    })));
   }, 15000);
+
+  it('creates a planned booking without a confirmation number or payment', async () => {
+    const user = userEvent.setup();
+    renderCard();
+    await user.click(screen.getByRole('button', { name: '+ Booking' }));
+    await user.click(screen.getByRole('radio', { name: 'Planned' }));
+    expect(screen.queryByLabelText('Confirmation number')).toBeNull();
+    await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs cash'), '150');
+    expect(screen.queryByLabelText('Also record payment')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Save booking' }));
+    await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith('trip-1', expect.objectContaining({
+      status: 'planned', confirmationNumber: null, journeyPrices: [{ elementId: 'el-1', priceCash: 150, pricePoints: null }],
+    })));
+    expect(api.createBooking.mock.calls[0][1]).not.toHaveProperty('firstTransaction');
+  }, 15000);
+
+  it('prefills per-person prices when editing and still shows what is owed', async () => {
+    const user = userEvent.setup();
+    const priced = makeBooking({
+      dueAtBookingCash: 754.4, dueLaterCash: 70,
+      journeyPrices: [{ elementId: 'el-1', priceCash: 5.6, pricePoints: 12000, travelerPrices: [] }],
+    });
+    renderCard({ bookings: [priced, b2] });
+    expect(screen.getByText('Remaining $824.40 (incl. $754.40 due at booking)')).toBeTruthy();
+    await user.click(screen.getAllByRole('button', { name: /edit booking/i })[0]);
+    expect((screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs points') as HTMLInputElement).value).toBe('12000');
+    expect(screen.queryByLabelText('Also record payment')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Save booking' }));
+    await waitFor(() => expect(api.updateBooking).toHaveBeenCalledWith('trip-1', 'b1', expect.objectContaining({
+      journeyPrices: [
+        { elementId: 'el-1', priceCash: 5.6, pricePoints: 12000 },
+        { elementId: 'el-2', priceCash: null, pricePoints: null },
+      ],
+    })));
+  }, 15000);
+
+  it('keeps an older booking\'s totals when no per-person prices are entered', async () => {
+    const user = userEvent.setup();
+    renderCard({ bookings: [makeBooking({ dueAtBookingCash: 754.4 }), b2] });
+    await user.click(screen.getAllByRole('button', { name: /edit booking/i })[0]);
+    await user.click(screen.getByRole('button', { name: 'Save booking' }));
+    await waitFor(() => expect(api.updateBooking).toHaveBeenCalled());
+    expect(api.updateBooking.mock.calls[0][2]).not.toHaveProperty('journeyPrices');
+  }, 15000);
+
+  it('shows a legacy booking\'s stored total and says per-person prices replace it', async () => {
+    const user = userEvent.setup();
+    renderCard({ bookings: [makeBooking({ dueAtBookingCash: 754.4, dueLaterCash: 70 }), b2] });
+    await user.click(screen.getAllByRole('button', { name: /edit booking/i })[0]);
+    expect(screen.getByText('Current total $824.40 (entered as a total). Entering per-person prices replaces it.')).toBeTruthy();
+  }, 15000);
+
+  it('does not show the legacy total line for a booking with per-person prices', async () => {
+    const user = userEvent.setup();
+    const priced = makeBooking({
+      dueAtBookingCash: 11.2,
+      journeyPrices: [{ elementId: 'el-1', priceCash: 5.6, pricePoints: null, travelerPrices: [] }],
+    });
+    renderCard({ bookings: [priced, b2] });
+    await user.click(screen.getAllByRole('button', { name: /edit booking/i })[0]);
+    expect(screen.queryByText(/entered as a total/)).toBeNull();
+  }, 15000);
+
+  it('keeps a price typed for a flight that is unticked and ticked again', async () => {
+    const user = userEvent.setup();
+    renderCard();
+    await user.click(screen.getByRole('button', { name: '+ Booking' }));
+    await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs cash'), '5');
+    await user.click(checkbox('MCO → DEN · Sep 5 · 1 leg'));
+    await user.click(checkbox('DEN → MCO · Aug 29 · 2 legs'));
+    await user.type(screen.getByLabelText('MCO → DEN · Sep 5 · 1 leg cash'), '7');
+    await user.click(checkbox('DEN → MCO · Aug 29 · 2 legs'));
+    expect((screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs cash') as HTMLInputElement).value).toBe('5');
+    expect((screen.getByLabelText('MCO → DEN · Sep 5 · 1 leg cash') as HTMLInputElement).value).toBe('7');
+  }, 15000);
+
+  it('sends no first payment after switching from Booked with "Also record payment" to Planned', async () => {
+    const user = userEvent.setup();
+    renderCard();
+    await user.click(screen.getByRole('button', { name: '+ Booking' }));
+    await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs cash'), '150');
+    await user.click(screen.getByLabelText('Also record payment'));
+    await user.click(screen.getByRole('radio', { name: 'Planned' }));
+    await user.click(screen.getByRole('button', { name: 'Save booking' }));
+    await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith('trip-1', expect.objectContaining({ status: 'planned' })));
+    expect(api.createBooking.mock.calls[0][1]).not.toHaveProperty('firstTransaction');
+  }, 15000);
+
+  it('shows per-person prices, and Rebook / Cancel booking on a booked booking', async () => {
+    const user = userEvent.setup();
+    renderCard({ bookings: [makeBooking({ journeyPrices: [{ elementId: 'el-1', priceCash: 5.6, pricePoints: 12000, travelerPrices: [] }] })] });
+    expect(screen.getByText('DEN → MCO 12,000 pts + $5.60/person')).toBeTruthy();
+    expect(screen.queryByText('Planned')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Cancel booking' }));
+    expect(await screen.findByRole('dialog', { name: 'Cancel booking ABC123' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Rebook' }));
+    expect(await screen.findByRole('dialog', { name: 'Rebook ABC123' })).toBeTruthy();
+  }, 15000);
+
+  it('offers Mark as booked on a planned booking and hides Remaining', async () => {
+    const user = userEvent.setup();
+    renderCard({ bookings: [makeBooking({ status: 'planned', confirmationNumber: null, dueAtBookingCash: 100 })] });
+    expect(screen.getByText('Planned')).toBeTruthy();
+    expect(screen.queryByText(/Remaining/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Rebook' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Mark as booked' }));
+    expect(await screen.findByRole('dialog', { name: 'Mark as booked' })).toBeTruthy();
+  }, 15000);
+
+  it('a cancelled booking: status line, undo, late refunds and notes-only edit', async () => {
+    const user = userEvent.setup();
+    api.uncancelBooking.mockResolvedValue({});
+    const { onBookingsChanged } = renderCard({ bookings: [makeBooking({ status: 'cancelled', cancelledAt: '2027-01-05' })] });
+    expect(screen.getByText('Cancelled')).toBeTruthy();
+    expect(screen.getByText('Paid $0.00 · Cancelled Jan 5, 2027')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: '+ Refund' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancel booking' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Edit booking' }));
+    expect(screen.queryByLabelText('Confirmation number')).toBeNull();
+    await user.type(screen.getByLabelText('Booking notes'), 'Fee $20');
+    await user.click(screen.getByRole('button', { name: 'Save notes' }));
+    await waitFor(() => expect(api.updateBooking).toHaveBeenCalledWith('trip-1', 'b1', { notes: 'Fee $20' }));
+
+    await user.click(screen.getByRole('button', { name: 'Undo cancel' }));
+    await waitFor(() => expect(api.uncancelBooking).toHaveBeenCalledWith('trip-1', 'b1'));
+    expect(onBookingsChanged).toHaveBeenCalled();
+  }, 15000);
+
+  it('shows why undo cancel failed', async () => {
+    const user = userEvent.setup();
+    api.uncancelBooking.mockRejectedValue(new Error('This booking was rebooked'));
+    renderCard({ bookings: [makeBooking({ status: 'cancelled', cancelledAt: '2027-01-05' })] });
+    await user.click(screen.getByRole('button', { name: 'Undo cancel' }));
+    expect(await screen.findByText('This booking was rebooked')).toBeTruthy();
+  });
+
+  it('shows only the current booking of a rebook chain, with savings and previous bookings', async () => {
+    const user = userEvent.setup();
+    const old = makeBooking({
+      id: 'b-old', confirmationNumber: 'OLD111', status: 'cancelled', cancelledAt: '2027-01-05', elementIds: ['el-1'],
+      dueAtBookingCash: 480, actualTotalCash: 20, refundedCash: 460,
+    });
+    const current = makeBooking({
+      id: 'b-new', confirmationNumber: 'NEW222', replacesBookingId: 'b-old', elementIds: ['el-1'],
+      dueAtBookingCash: 420, actualTotalCash: 420,
+    });
+    renderCard({ bookings: [old, current] });
+    expect(screen.getByText('NEW222')).toBeTruthy();
+    expect(screen.queryByText('OLD111')).toBeNull();
+    expect(screen.getByText('Rebooked 1× · Saved $40.00 (fees $20.00)')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Previous bookings (1)' }));
+    expect(screen.getByText('OLD111')).toBeTruthy();
+    expect(screen.getByText('Paid $480.00 · Refunded $460.00 · Cancelled Jan 5, 2027')).toBeTruthy();
+  }, 15000);
+
+  it('lists active bookings before cancelled ones', () => {
+    const cancelled = makeBooking({ id: 'b-c', confirmationNumber: 'CCC', status: 'cancelled', cancelledAt: '2027-01-05' });
+    const booked = makeBooking({ id: 'b-b', confirmationNumber: 'BBB', travelerIds: ['p2'] });
+    renderCard({ bookings: [cancelled, booked] });
+    const names = screen.getAllByText(/^(BBB|CCC)$/).map(n => n.textContent);
+    expect(names).toEqual(['BBB', 'CCC']);
+  });
 });

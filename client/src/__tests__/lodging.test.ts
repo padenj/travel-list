@@ -1,15 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import {
   PROPERTY_AMENITY_OPTIONS, ROOM_AMENITY_OPTIONS, HOUR_OPTIONS, CHECK_IN_QUICK, CHECK_OUT_QUICK, hourLabel,
-  nightlyPrice, paymentSummary, roomTitle, amenitiesLabel,
+  nightlyPrice, paymentSummary, roomTitle, amenitiesLabel, formatQuoteMoney, formatQuotePrice,
   bedsLabel, formatTime, cancelDeadlineState, cancelLabel, couponsLabel, ROOM_TYPE_OPTIONS, BOOKING_SITES,
 } from '../utils/lodging';
 import { Booking } from '../types/trip';
 
 const booking = (over: Partial<Booking> = {}): Booking => ({
   id: 'b1', tripId: 't1', confirmationNumber: null, advertisedPriceCash: null, advertisedPricePoints: null,
-  loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '', elementIds: ['h1'], travelerIds: [],
-  currentConfirmationNumber: null, actualTotalCash: 0, actualTotalPoints: 0, ...over,
+  loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '', elementIds: ['h1'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0, ...over,
 });
 
 describe('lodging labels', () => {
@@ -130,5 +129,19 @@ describe('roomTitle', () => {
   it('joins type and beds', () => {
     expect(roomTitle({ roomType: 'suite', beds: [{ type: 'king', count: 1 }, { type: 'sofa_bed', count: 1 }] })).toBe('Suite · 1 × King + 1 × Sofa bed');
     expect(roomTitle({ roomType: null, beds: [] })).toBe('Room');
+  });
+});
+
+describe('quote formatting', () => {
+  it('drops the cents of whole-dollar quotes', () => {
+    expect(formatQuoteMoney(747)).toBe('$747');
+    expect(formatQuoteMoney(1612)).toBe('$1,612');
+    expect(formatQuoteMoney(124.5)).toBe('$124.50');
+  });
+
+  it('formats points and cash like formatPrice', () => {
+    expect(formatQuotePrice(747, null)).toBe('$747');
+    expect(formatQuotePrice(79.96, 40000)).toBe('40,000 pts + $79.96');
+    expect(formatQuotePrice(null, null)).toBe('');
   });
 });

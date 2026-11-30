@@ -17,6 +17,10 @@ vi.mock('../api/tripApi', () => ({
     updateElement: vi.fn(),
     deleteElement: vi.fn(),
     syncLegs: vi.fn(),
+    dismissElement: vi.fn(),
+    restoreElement: vi.fn(),
+    duplicateElement: vi.fn(),
+    uncancelBooking: vi.fn(),
   },
 }));
 
@@ -155,8 +159,7 @@ describe('TripDetailPage', () => {
     api.listBookings.mockResolvedValue([
       {
         id: 'b-1', tripId: 'trip-1', confirmationNumber: 'ABC123', advertisedPriceCash: 500, advertisedPricePoints: null,
-        loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '', elementIds: ['el-1'], travelerIds: [],
-        currentConfirmationNumber: 'ABC123', actualTotalCash: 0, actualTotalPoints: 0,
+        loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '', elementIds: ['el-1'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0,
       },
     ]);
 
@@ -203,14 +206,34 @@ describe('TripDetailPage', () => {
     expect(await screen.findByText('2 other elements hidden until their sections are built')).toBeTruthy();
   });
 
+  it('shows what was paid in the Flights and Lodging headers and on the stay row', async () => {
+    const hotel = { id: 'h-1', tripId: 'trip-1', elementType: 'hotel', name: 'Resort', sortPosition: 2, createdAt: '', updatedAt: '', bookingId: 'b-2',
+      hotelDetails: { address: null, phone: null, website: null, checkInDate: '2026-09-01', checkInTime: null, checkOutDate: '2026-09-03', checkOutTime: null, destinationId: null } };
+    const money = { tripId: 'trip-1', confirmationNumber: null, advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null, notes: null,
+      createdAt: '', updatedAt: '', travelerIds: [], actualTotalPoints: 0 };
+    api.listElements.mockResolvedValue([flightEl(), hotel]);
+    api.listBookings.mockResolvedValue([
+      { ...money, id: 'b-1', elementIds: ['el-1'], dueAtBookingCash: 420, actualTotalCash: 420 },
+      { ...money, id: 'b-2', elementIds: ['h-1'], dueAtBookingCash: 746.58, dueLaterCash: 100, actualTotalCash: 500 },
+    ]);
+    renderPage();
+    const flights = await screen.findByRole('region', { name: 'Flights' });
+    expect(within(flights).getByText('Total $420.00 · Paid $420.00')).toBeTruthy();
+    expect(within(flights).queryByText(/^Paid/)).toBeNull();
+    const lodging = screen.getByRole('region', { name: 'Lodging' });
+    expect(within(lodging).getByText('Total $846.58 · Paid $500.00')).toBeTruthy();
+    const row = within(lodging).getByRole('button', { name: 'Open Resort' });
+    expect(within(row).getByText('$846.58 total · $746.58 at booking · $100.00 at check-in ($423.29/nt)')).toBeTruthy();
+    expect(within(row).getByText('Paid $500.00')).toBeTruthy();
+  });
+
   it('opens a stay with Details, Rooms and Payments tabs', async () => {
     const user = userEvent.setup();
     const hotel = { id: 'h-1', tripId: 'trip-1', elementType: 'hotel', name: 'Resort', sortPosition: 2, createdAt: '', updatedAt: '', bookingId: 'b-1',
       rooms: [{ id: 'r-1', elementId: 'h-1', position: 0, roomType: null, beds: [], description: null, amenities: [], otherAmenities: null, travelerIds: [] }],
       hotelDetails: { address: '1 Beach Rd', phone: null, website: null, checkInDate: '2026-09-01', checkInTime: null, checkOutDate: '2026-09-03', checkOutTime: null, destinationId: null } };
     api.listElements.mockResolvedValue([hotel]);
-    api.listBookings.mockResolvedValue([{ id: 'b-1', tripId: 'trip-1', elementIds: ['h-1'], travelerIds: [], confirmationNumber: 'H-1',
-      currentConfirmationNumber: 'H-1', advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null, notes: null,
+    api.listBookings.mockResolvedValue([{ id: 'b-1', tripId: 'trip-1', elementIds: ['h-1'], travelerIds: [], confirmationNumber: 'H-1', advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null, notes: null,
       createdAt: '', updatedAt: '', actualTotalCash: 0, actualTotalPoints: 0, bookingSite: 'Expedia', siteItineraryNumber: '7231004' }]);
     renderPage();
     await user.click(await screen.findByRole('button', { name: 'Open Resort' }));
@@ -332,7 +355,7 @@ describe('TripDetailPage', () => {
     const user = userEvent.setup();
     const booking = {
       id: 'b1', tripId: 'trip-1', confirmationNumber: 'ABC', advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null,
-      notes: null, createdAt: '', updatedAt: '', elementIds: ['el-7'], travelerIds: [], currentConfirmationNumber: 'ABC', actualTotalCash: 0, actualTotalPoints: 0,
+      notes: null, createdAt: '', updatedAt: '', elementIds: ['el-7'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0,
     };
     api.listElements.mockResolvedValue([twoLegFlight()]);
     api.listBookings.mockResolvedValue([booking]);
@@ -480,5 +503,40 @@ describe('TripDetailPage', () => {
     await user.click(dialog.querySelector('.mantine-Modal-close') as HTMLElement);
     await user.click(await screen.findByRole('button', { name: 'Discard' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Resort' })).toBeNull());
+  }, 15000);
+
+  it('dismisses a planned flight and offers Restore', async () => {
+    const user = userEvent.setup();
+    api.listElements.mockResolvedValue([flightEl()]);
+    api.dismissElement.mockResolvedValue({});
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Open Delta 45' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delta 45' });
+    expect(within(dialog).getByText('Planned')).toBeTruthy();
+    api.listElements.mockResolvedValue([flightEl({ dismissedAt: '2027-01-05' })]);
+    await user.click(within(dialog).getByRole('button', { name: 'Not booking this' }));
+    await waitFor(() => expect(api.dismissElement).toHaveBeenCalledWith('trip-1', 'el-1'));
+    expect(await within(dialog).findByRole('button', { name: 'Restore' })).toBeTruthy();
+    expect(within(dialog).getByText('Not booking')).toBeTruthy();
+  });
+
+  it('duplicates a stay and opens the copy', async () => {
+    const user = userEvent.setup();
+    const hotel = { id: 'h-1', tripId: 'trip-1', elementType: 'hotel', name: 'Resort', sortPosition: 2, createdAt: '', updatedAt: '', bookingId: 'b-1', rooms: [],
+      hotelDetails: { address: null, phone: null, website: null, checkInDate: '2026-09-01', checkInTime: null, checkOutDate: '2026-09-03', checkOutTime: null, destinationId: null } };
+    const hotelBooking = { id: 'b-1', tripId: 'trip-1', elementIds: ['h-1'], travelerIds: [], confirmationNumber: 'H-1', advertisedPriceCash: null,
+      advertisedPricePoints: null, loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '', actualTotalCash: 0, actualTotalPoints: 0 };
+    const copy = { ...hotel, id: 'h-2', bookingId: 'b-2' };
+    api.listElements.mockResolvedValue([hotel]);
+    api.listBookings.mockResolvedValue([hotelBooking]);
+    api.duplicateElement.mockResolvedValue(copy);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Open Resort' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Resort' });
+    api.listElements.mockResolvedValue([hotel, copy]);
+    api.listBookings.mockResolvedValue([hotelBooking, { ...hotelBooking, id: 'b-2', elementIds: ['h-2'], status: 'planned', confirmationNumber: null }]);
+    await user.click(within(dialog).getByRole('button', { name: 'Duplicate' }));
+    await waitFor(() => expect(api.duplicateElement).toHaveBeenCalledWith('trip-1', 'h-1'));
+    expect(await screen.findByText('payments tab b-2')).toBeTruthy();
   }, 15000);
 });

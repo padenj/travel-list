@@ -138,7 +138,7 @@ One card per trip with Set as active, Edit (one-destination trips), Destinations
 **Used in:**
   - `pages/TripDetailPage.tsx`
 
-Compact flights table (CSS grid) that reflows to cards on mobile; shows legs, layovers, per-person price and totals.
+Compact flights table (CSS grid) that reflows to cards on mobile; shows legs, layovers and per-person price. The header shows `Total …` (booked bookings) and `Paid …` (`paidLabel`: net paid over every linked booking, any status); flight rows show no Paid.
 
 ### ElementDialog
 **Used in:**
@@ -150,7 +150,7 @@ Generic modal with swipeable tabs (Details/Bookings/Seats for flights, Details/R
 **Used in:**
   - `pages/TripDetailPage.tsx` (passed into `ElementDialog`)
 
-Flight legs via `FlightLegList` (inline per-leg edit/add/delete), click-to-edit notes, and delete flight. Reports editing state so tab swipe is disabled while a form is open.
+Flight legs via `FlightLegList` (inline per-leg edit/add/delete), click-to-edit notes, and delete flight. Reports editing state so tab swipe is disabled while a form is open. Takes `status` from the page: a Planned / Cancelled / Not booking badge, with Not booking this (planned) and Restore (dismissed).
 
 ### FlightSeatsTab
 **Used in:**
@@ -180,21 +180,20 @@ Header "+ Add" menu with Flight and Lodging items.
 **Used in:**
   - `pages/TripDetailPage.tsx`
 
-Lodging rows and total on the trip page.
+Lodging rows on the trip page, with `Total …` and `Paid …` (`paidLabel`) in the header. The price column comes from `stayPriceLabel`: "$846.58 total · $746.58 at booking · $100.00 at check-in ($141.10/nt)" from the dues, else "Quote $747 ($111/nt)", else "Paid $X". The second line shows destination · cancel deadline · Paid · Remaining. Planned stays show a Planned badge and a dimmed price; cancelled and dismissed stays sit under a collapsed "Archived (n)" toggle.
 
 ### LodgingStayForm
 **Used in:**
   - `AddLodgingDialog`
   - `LodgingDetailsTab`
 
-Stay fields shared by add and edit: hotel, check-in/out hours (`HourPicker`), booking references, advertised nightly and total price, coupons, `PriceEntry` (what you'll pay), cancellation, property amenities and notes.
+Stay fields shared by add and edit: hotel, check-in/out hours (`HourPicker`), booking references, the quote (total, nightly, rate options, coupons), `PriceEntry` (what you'll pay), cancellation, property amenities and notes. With `planned` the booking and cancellation sections and "What you'll pay" are hidden, so only the quote is shown. The booking, price and cancellation sections come from `StayBookingFields`. Drafts are validated with `validateStayDraft(draft, status?)` in `utils/stayDraft.ts`.
 
 ### PriceEntry
 **Used in:**
-  - `LodgingStayForm`
-  - `BookingForm`
+  - `StayBookingFields` (`StayPriceSection`, booked stays only)
 
-"What you'll pay": total price (cash/points), Pay at Booking | Check-in, the other-time amount and a check-in note, with a preview line. Values convert to/from the stored dues with `utils/priceEntry.ts`.
+"What you'll pay": due at booking (cash/points), due at check-in (cash) and a check-in note, with a preview line ("Total … · At booking … · At check-in … (note)"). Nothing is derived from another field. Values convert to/from the stored dues with `utils/priceEntry.ts`.
 
 ### PaymentMethodSelect
 **Used in:**
@@ -205,10 +204,11 @@ Searchable family payment-method picker with an inline "+ New payment method…"
 
 ### FirstPaymentFields
 **Used in:**
-  - `AddLodgingDialog`
-  - `BookingForm` (create only)
+  - `AddLodgingDialog` (booked stays)
+  - `BookingForm` (create, booked only)
+  - `NewBookingFields` (rebook and mark as booked)
 
-"Also record payment" checkbox with payment date and method; shown while creating when something is due at booking. Sent as `firstTransaction`.
+"Also record payment" checkbox with amount (cash/points), payment date and method; shown for every booked create. The amounts follow the due at booking (`dues` prop) until the user types one, then keep the typed value. Typed amounts are checked inline. Sent as `firstTransaction` via `firstTransactionFor`, with amounts only when typed.
 
 ### SettingsPaymentMethods
 **Used in:**
@@ -220,13 +220,13 @@ Settings page to add, rename, archive/unarchive and delete (when unused) payment
 **Used in:**
   - `pages/TripDetailPage.tsx`
 
-Creates a stay with its booking (and optionally its first payment; asks before discarding typed values), then the page opens it on the Rooms tab.
+Creates a stay with its booking: a Planned | Booked toggle (Planned hides booking-only fields and the first payment), optionally its first payment, and asks before discarding typed values. The page then opens it on the Rooms tab.
 
 ### LodgingDetailsTab
 **Used in:**
   - `pages/TripDetailPage.tsx` (passed into `ElementDialog`)
 
-Stay read view (maps, phone, website, booking references, price, payment schedule, cancellation, amenities, coupons) with edit and delete; reports dirty state.
+Stay read view (maps, phone, website, booking references, quote line "Quote $747 total · $111/nt · <rate options>", payment schedule titled "What you'll pay" (hidden for planned stays), cancellation, amenities, coupons) with edit and delete; reports dirty state. Shows the stay's status and its actions: Mark as booked / Not booking this (planned), Rebook / Cancel stay (booked), Undo cancel (cancelled), Restore (dismissed), and Duplicate. Edit is hidden for archived stays.
 
 ### LodgingRoomsTab
 **Used in:**
@@ -251,7 +251,7 @@ Room form: type, beds, description, room amenities and travelers.
 **Used in:**
   - `pages/TripDetailPage.tsx` (passed into `ElementDialog`)
 
-Due / paid / remaining summary for the stay's booking plus `BookingTransactionList`.
+Due / paid / remaining summary for a booked stay (paid / refunded / cancelled line for a cancelled one), `BookingHistory`, and `BookingTransactionList` (refunds by default once cancelled).
 
 ### HourPicker
 **Used in:**
@@ -294,33 +294,41 @@ Lists/add/removes trip travelers (family members and outside guests).
 **Used in:**
   - `pages/TripDetailPage.tsx` (Bookings tab of the flight dialog)
 
-Thin container for one flight's bookings. Receives the trip-wide `bookings` list, shows a "Not booked: …" hint, a "+ Booking" button that opens `BookingForm`, and one `BookingBlock` per booking on this flight. Reports editing state (any form open) so tab swipe is disabled.
+Thin container for one flight's bookings. Receives the trip-wide `bookings` list, shows a "Not booked: …" hint, a "+ Booking" button that opens `BookingForm`, and one `BookingBlock` per current booking (bookings replaced by a rebook appear in that block's history), booked first, then planned, then cancelled. Reports editing state (any form open) so tab swipe is disabled.
 
 ### BookingForm
 **Used in:**
   - `BookingCard` (create)
   - `BookingBlock` (edit)
 
-Create/edit form: confirmation, loyalty program, advertised prices, total price (`PriceEntry`), optional first payment (create only), notes, flight checkboxes (whole flights, date-sorted), traveler checkboxes with conflict hints "(on ABC123)", and inline "+ New traveler". Server errors (e.g. 409 conflicts) show inline.
+Create/edit form: Planned | Booked (create only; Planned hides the confirmation number and first payment), confirmation, loyalty program, flight checkboxes (whole flights, date-sorted), traveler checkboxes with conflict hints "(on ABC123)" and inline "+ New traveler", per-person prices per flight (`JourneyPriceGrid`), optional first payment (create only) and notes. Server errors (e.g. 409 conflicts) show inline.
 
 ### BookingBlock
 **Used in:**
   - `BookingCard` (one per booking)
 
-Read-mode booking: confirmation (and original), traveler chips, money line, "Covers:" flights and every covered leg, edit (swaps to `BookingForm`) and delete with a confirm naming the transaction count. Renders `BookingTransactionList` and disables its own edit/delete actions via `actionsDisabled` while a sibling booking's form is open.
+Read-mode booking: confirmation, status badge (when not booked), traveler chips, per-person flight prices (`journeyPriceLines`), money line (or the paid / refunded / cancelled line), `BookingHistory`, "Covers:" flights and every covered leg. Actions: Rebook / Cancel booking (booked), Mark as booked (planned), Undo cancel (cancelled); edit (swaps to `BookingForm`, or a notes-only box when cancelled) and delete with a confirm naming the transaction count. Renders `BookingTransactionList` and disables its own actions via `actionsDisabled` while a sibling booking's form is open.
 
-### BookingTransactionList
+### BookingHistory
 **Used in:**
   - `BookingBlock`
   - `LodgingPaymentsTab`
 
-Lists/removes transactions (date, amount, payment method, and `New conf # …` only when a transaction recorded one) for a single booking; add/edit open `TransactionFormModal`. Reports its transaction count via `onCountChange` and whether the modal is open via `onEditingChange` (both read by `BookingBlock`).
+Savings line for a rebooked booking ("Rebooked 1× · Saved $40.00 (fees $20.00)") and a collapsed "Previous bookings (n)" list, each with its prices, paid / refunded / cancelled line and transactions.
+
+### BookingTransactionList
+**Used in:**
+  - `BookingBlock`
+  - `BookingHistory` (previous bookings)
+  - `LodgingPaymentsTab`
+
+Lists/removes transactions (date, amount, payment method; refunds get a Refund badge and show negative) for a single booking; "+ Transaction" or "+ Refund" (`addKind`) and edit open `TransactionFormModal`. Reports its transaction count via `onCountChange` and whether the modal is open via `onEditingChange`.
 
 ### TransactionFormModal
 **Used in:**
   - `BookingTransactionList`
 
-Stacked "Add transaction" / "Edit transaction" modal (full screen on mobile; edit shows a date · amount · method summary). Supports price-drop rebookings (negative amount + new confirmation number) and fee/tax notes. Reports itself open through `NestedModalContext` so `ElementDialog` doesn't also close on Escape.
+Stacked "Add transaction" / "Edit transaction" (or "Add refund" / "Edit refund") modal (full screen on mobile; edit shows a date · amount · method summary). Refund amounts are entered as positive numbers. Reports itself open through `NestedModalContext` so `ElementDialog` doesn't also close on Escape.
 
 ### FlightLegsEditor
 **Used in:**
@@ -403,6 +411,55 @@ Create or edit a destination: name, travelers (moving someone from another desti
   - `GlobalListEditDrawer`
 
 Inline alert shown when a person is already in another destination, with a "Move" action (and a warning when they are that destination's only member). Move is disabled offline.
+
+### JourneyPriceGrid
+**Used in:**
+  - `BookingForm`
+  - `NewBookingFields` (flights)
+
+Per-person price (points + cash) for each ticked flight, "Adjust per traveler" overrides (grids are kept in step with the ticked flights and travelers by `mergeGrid` in `utils/journeyPrices.ts`), a "Was …/person" hint when rebooking, and a live "Total (n travelers)" line.
+
+### StayBookingFields
+**Used in:**
+  - `LodgingStayForm`
+  - `NewBookingFields` (stays)
+
+Exports `FormSection`, `StayBookingSection` (site, itinerary, confirmation, loyalty), `StayPriceSection` (Quote: total and nightly cash/points, rate options, coupons; then `PriceEntry` unless `planned`) and `StayCancellationSection`.
+
+### CancelFields
+**Used in:**
+  - `CancelBookingModal`
+  - `RebookModal`
+
+Cancellation date, "No refund yet", refund cash/points, refund date, refund-to payment method, notes and the cancellation-fee line.
+
+### CancelBookingModal
+**Used in:**
+  - `BookingBlock`
+  - `LodgingDetailsTab`
+
+"Cancel booking X": `CancelFields` and a red "Cancel booking" button (`cancelBooking`).
+
+### NewBookingFields
+**Used in:**
+  - `RebookModal`
+  - `MarkBookedModal`
+
+New-booking inputs: confirmation number plus `JourneyPriceGrid` for flights, or the stay booking sections for stays, plus "Also record payment" (always shown; its amounts follow `newBookingDues`). Takes a `previousTotal` prop (the "Was …" hint when rebooking) and falls back to `legacyTotalLabel` for bookings with only a legacy total. Drafts are built and validated by `utils/newBookingDraft.ts` (`validateNewBooking(..., { requirePrice })`; a flight price is required when rebooking, optional when marking booked).
+
+### RebookModal
+**Used in:**
+  - `BookingBlock`
+  - `LodgingDetailsTab`
+
+"Rebook X": cancel the current booking (`CancelFields`) and enter the new one (`NewBookingFields`, prices pre-filled), sent as one `rebookBooking` request.
+
+### MarkBookedModal
+**Used in:**
+  - `BookingBlock`
+  - `LodgingDetailsTab`
+
+Turns a planned booking into a booked one, pre-filled from the estimate, with optional first payment (`markBooked`).
 
 ---
 **Note:** This file lists current supporting components only; deleted components were removed from the project and are not included here.

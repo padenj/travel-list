@@ -14,9 +14,8 @@ const element: TripElement = {
 
 const booking: Booking = {
   id: 'b1', tripId: 't1', confirmationNumber: 'H-1', advertisedPriceCash: 1612, advertisedPricePoints: null,
-  loyaltyProgram: 'Hyatt', notes: null, createdAt: '', updatedAt: '', elementIds: ['h1'], travelerIds: [],
-  currentConfirmationNumber: 'H-1', actualTotalCash: 0, actualTotalPoints: 0,
-  bookingSite: 'Expedia', siteItineraryNumber: '7231', advertisedIncludesTaxes: true,
+  loyaltyProgram: 'Hyatt', notes: null, createdAt: '', updatedAt: '', elementIds: ['h1'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0,
+  bookingSite: 'Expedia', siteItineraryNumber: '7231', rateNotes: 'Pay now',
   advertisedRateCash: 403, advertisedRatePoints: null, dueAtBookingCash: 1430, dueAtBookingPoints: null,
   dueLaterCash: 182.4, dueLaterNotes: 'Resort fee', refundability: 'free', cancelBy: '2027-02-27T18:00',
   cancellationPolicy: 'Free until 2 days', coupons: [{ id: 'c1', code: 'X', savingsCash: 10, savingsPoints: null, notes: null }],
@@ -28,8 +27,8 @@ describe('stay draft', () => {
     expect(draft).toMatchObject({
       name: 'Hyatt', checkInTime: '15:00', amenities: ['pool'], otherAmenities: 'Bar',
       bookingSite: 'Expedia', siteItineraryNumber: '7231', confirmationNumber: 'H-1', loyaltyProgram: 'Hyatt',
-      rateCash: '403', priceCash: '1612', includesTaxes: true,
-      price: { totalCash: '1612.4', totalPoints: '', payAt: 'booking', otherCash: '182.4', notes: 'Resort fee' },
+      rateCash: '403', priceCash: '1612', rateNotes: 'Pay now',
+      price: { atBookingCash: '1430', atBookingPoints: '', atCheckInCash: '182.4', checkInNotes: 'Resort fee' },
       refundability: 'free', cancelDate: '2027-02-27', cancelTime: '18:00',
       cancellationPolicy: 'Free until 2 days', coupons: [{ code: 'X', savingsCash: '10', savingsPoints: '', notes: '' }],
     });
@@ -43,17 +42,33 @@ describe('stay draft', () => {
       booking: {
         bookingSite: 'Expedia', siteItineraryNumber: '7231', confirmationNumber: 'H-1', loyaltyProgram: 'Hyatt',
         advertisedRateCash: 403, advertisedRatePoints: null, advertisedPriceCash: 1612, advertisedPricePoints: null,
-        advertisedIncludesTaxes: true, dueAtBookingCash: 1430, dueAtBookingPoints: null, dueLaterCash: 182.4,
-        dueLaterNotes: 'Resort fee', payAt: 'booking', refundability: 'free', cancelBy: '2027-02-27T18:00', cancellationPolicy: 'Free until 2 days',
+        rateNotes: 'Pay now', dueAtBookingCash: 1430, dueAtBookingPoints: null, dueLaterCash: 182.4,
+        dueLaterNotes: 'Resort fee', refundability: 'free', cancelBy: '2027-02-27T18:00', cancellationPolicy: 'Free until 2 days',
         coupons: [{ code: 'X', savingsCash: 10, savingsPoints: null, notes: null }],
       },
     });
   });
 
-  it('keeps pay at check-in from the booking', () => {
-    const draft = stayDraftFromElement(element, { ...booking, payAt: 'checkin', dueAtBookingCash: 100, dueLaterCash: 400 });
-    expect(draft.price).toMatchObject({ totalCash: '500', payAt: 'checkin', otherCash: '100' });
-    expect(stayPayload(draft).booking).toMatchObject({ dueAtBookingCash: 100, dueLaterCash: 400, payAt: 'checkin' });
+  it('keeps a deposit at booking and the rest at check-in as entered', () => {
+    const draft = stayDraftFromElement(element, { ...booking, dueAtBookingCash: 100, dueLaterCash: 400 });
+    expect(draft.price).toMatchObject({ atBookingCash: '100', atCheckInCash: '400' });
+    expect(stayPayload(draft).booking).toMatchObject({ dueAtBookingCash: 100, dueLaterCash: 400 });
+    expect(stayPayload(draft).booking).not.toHaveProperty('payAt');
+  });
+
+  it('a planned payload keeps the quote and leaves the dues out', () => {
+    const planned = stayPayload(stayDraftFromElement(element, booking), 'planned').booking;
+    expect(planned).toMatchObject({
+      status: 'planned', advertisedPriceCash: 1612, advertisedRateCash: 403, rateNotes: 'Pay now', confirmationNumber: null,
+    });
+    for (const key of ['dueAtBookingCash', 'dueAtBookingPoints', 'dueLaterCash', 'dueLaterNotes']) {
+      expect(planned).not.toHaveProperty(key);
+    }
+    expect(planned).not.toHaveProperty('advertisedIncludesTaxes');
+  });
+
+  it('sends blank rate options as null', () => {
+    expect(stayPayload({ ...emptyStayDraft(), rateNotes: '   ' }).booking.rateNotes).toBeNull();
   });
 
   it('builds a draft without a booking', () => {
@@ -65,12 +80,13 @@ describe('stay draft', () => {
     expect(validateStayDraft(ok)).toBeNull();
     expect(validateStayDraft({ ...ok, name: ' ' })).toBe('Hotel name is required');
     expect(validateStayDraft({ ...ok, checkOutDate: '2027-01-01' })).toBe('Check-out must be after check-in');
-    expect(validateStayDraft({ ...ok, price: { ...ok.price, otherCash: '-1' } })).toBe('Amounts must be 0 or more');
+    expect(validateStayDraft({ ...ok, price: { ...ok.price, atCheckInCash: '-1' } })).toBe('Amounts must be 0 or more');
     expect(validateStayDraft({ ...ok, rateCash: 'abc' })).toBe('Amounts must be 0 or more');
-    expect(validateStayDraft({ ...ok, price: { ...ok.price, totalPoints: '1.5' } })).toBe('Points must be a whole number, 0 or more');
-    expect(validateStayDraft({ ...ok, price: { ...ok.price, totalCash: '5', otherCash: '6' } }))
-      .toBe("Due at check-in can't be more than the total price");
+    expect(validateStayDraft({ ...ok, price: { ...ok.price, atBookingPoints: '1.5' } })).toBe('Points must be a whole number, 0 or more');
+    expect(validateStayDraft({ ...ok, price: { ...ok.price, atBookingCash: '5', atCheckInCash: '6' } })).toBeNull();
     expect(validateStayDraft({ ...ok, cancelTime: '18:00' })).toBe('Add a cancel-by date for the time');
+    expect(validateStayDraft({ ...ok, cancelTime: '18:00' }, 'planned')).toBeNull();
+    expect(validateStayDraft({ ...ok, price: { ...ok.price, atBookingCash: '-1' } }, 'planned')).toBeNull();
     expect(validateStayDraft({ ...ok, coupons: [{ code: '', savingsCash: '', savingsPoints: '', notes: '' }] })).toBe('Coupon code is required');
   });
 
@@ -101,5 +117,15 @@ describe('room draft', () => {
     expect(validateRoomDraft(emptyRoomDraft())).toBeNull();
     expect(validateRoomDraft({ ...emptyRoomDraft(), beds: [{ type: 'king', count: 0 }] })).toBe('Bed count must be 1 to 9');
     expect(validateRoomDraft({ ...emptyRoomDraft(), beds: [{ type: 'king', count: 1 }, { type: 'king', count: 1 }] })).toBe('Each bed type may appear once');
+  });
+
+  it('builds a planned payload without the booking-only fields', () => {
+    const draft = stayDraftFromElement(element, booking);
+    expect(stayPayload(draft, 'planned').booking).toMatchObject({
+      status: 'planned', bookingSite: null, siteItineraryNumber: null, confirmationNumber: null, loyaltyProgram: null,
+      refundability: null, cancelBy: null, cancellationPolicy: null, advertisedPriceCash: 1612,
+    });
+    expect(stayPayload(draft).booking).not.toHaveProperty('status');
+    expect(stayPayload(draft, 'booked').booking).toMatchObject({ status: 'booked', confirmationNumber: 'H-1' });
   });
 });

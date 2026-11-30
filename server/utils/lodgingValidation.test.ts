@@ -95,6 +95,12 @@ describe('validateBookingFields', () => {
   it('delegates coupon validation', () => {
     expect(validateBookingFields({ coupons: [{ code: '' }] })).toBe('Coupon code is required');
   });
+  it('accepts text or null rate options and rejects anything else', () => {
+    expect(validateBookingFields({ rateNotes: 'Breakfast buffet +$18/nt · Pay now' })).toBeNull();
+    expect(validateBookingFields({ rateNotes: null })).toBeNull();
+    expect(validateBookingFields({ rateNotes: 5 })).toBe('Rate options must be text');
+    expect(validateBookingFields({ rateNotes: ['Pay now'] })).toBe('Rate options must be text');
+  });
 });
 
 describe('validateCoupons', () => {

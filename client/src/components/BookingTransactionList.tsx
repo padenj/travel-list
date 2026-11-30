@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { ActionIcon, Alert, Button, Group, Table, Text } from '@mantine/core';
+import { ActionIcon, Alert, Badge, Button, Group, Table, Text } from '@mantine/core';
 import { IconPencil, IconTrash } from '@tabler/icons-react';
-import { BookingTransaction } from '../types/trip';
+import { BookingTransaction, TransactionKind } from '../types/trip';
 import { tripApi } from '../api/tripApi';
 import { formatMoney } from '../utils/money';
 import { TransactionFormModal } from './TransactionFormModal';
@@ -9,13 +9,15 @@ import { TransactionFormModal } from './TransactionFormModal';
 interface BookingTransactionListProps {
   tripId: string;
   bookingId: string;
+  /** What "+" adds: payments normally, refunds on a cancelled booking. */
+  addKind?: TransactionKind;
   refreshKey?: number;
   onChanged: () => void;
   onCountChange?: (count: number) => void;
   onEditingChange?: (editing: boolean) => void;
 }
 
-export function BookingTransactionList({ tripId, bookingId, refreshKey = 0, onChanged, onCountChange, onEditingChange }: BookingTransactionListProps) {
+export function BookingTransactionList({ tripId, bookingId, addKind = 'payment', refreshKey = 0, onChanged, onCountChange, onEditingChange }: BookingTransactionListProps) {
   const [transactions, setTransactions] = useState<BookingTransaction[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   // Kept after closing so the modal doesn't flip to "Add transaction" while it fades out.
@@ -82,7 +84,7 @@ export function BookingTransactionList({ tripId, bookingId, refreshKey = 0, onCh
     <div>
       <Group justify="space-between" mt="xs" mb={4}>
         <Text size="sm" fw={600}>Transactions</Text>
-        <Button size="compact-xs" variant="subtle" onClick={openAdd}>+ Transaction</Button>
+        <Button size="compact-xs" variant="subtle" onClick={openAdd}>{addKind === 'refund' ? '+ Refund' : '+ Transaction'}</Button>
       </Group>
 
       {error && <Alert color="red" mb="xs">{error}</Alert>}
@@ -95,16 +97,18 @@ export function BookingTransactionList({ tripId, bookingId, refreshKey = 0, onCh
             {transactions.map(t => (
               <Table.Tr key={t.id}>
                 <Table.Td>
-                  <span>{t.transactionDate}</span>
+                  <Group gap={4} wrap="nowrap">
+                    <span>{t.transactionDate}</span>
+                    {t.kind === 'refund' && <Badge size="xs" color="teal" variant="light">Refund</Badge>}
+                  </Group>
                   {t.notes && <Text size="xs" c="dimmed" style={{ whiteSpace: 'pre-wrap' }}>{t.notes}</Text>}
                 </Table.Td>
                 <Table.Td>
-                  {t.amountCash !== 0 && <span>{formatMoney(t.amountCash)}</span>}{' '}
-                  {t.amountPoints !== 0 && <span>{`${t.amountPoints} pts`}</span>}
+                  {t.amountCash !== 0 && <span>{formatMoney(t.kind === 'refund' ? -t.amountCash : t.amountCash)}</span>}{' '}
+                  {t.amountPoints !== 0 && <span>{`${t.kind === 'refund' ? -t.amountPoints : t.amountPoints} pts`}</span>}
                 </Table.Td>
                 <Table.Td c="dimmed">
                   {t.paymentMethodNickname && <div>{t.paymentMethodNickname}</div>}
-                  {t.confirmationNumber && <Text size="xs" c="dimmed">{`New conf # ${t.confirmationNumber}`}</Text>}
                 </Table.Td>
                 <Table.Td ta="right">
                   {confirmingId === t.id ? (
@@ -135,6 +139,7 @@ export function BookingTransactionList({ tripId, bookingId, refreshKey = 0, onCh
         tripId={tripId}
         bookingId={bookingId}
         transaction={editingTransaction}
+        kind={addKind}
         onClose={() => setModalOpen(false)}
         onSaved={handleSaved}
       />

@@ -91,8 +91,27 @@
   text-decoration: line-through;
 }
 
+.paid {
+  font-weight: 600;
+}
+
 .remaining {
   font-weight: 700;
+}
+
+.muted {
+  color: var(--mantine-color-dimmed);
+}
+
+.badgeList {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.archived {
+  padding: 2px 10px;
+  border-top: 1px solid var(--mantine-color-default-border);
 }
 
 @media (max-width: 48em) {

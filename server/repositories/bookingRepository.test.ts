@@ -69,7 +69,6 @@ describe('BookingRepository', () => {
       expect(booking.travelerIds.sort()).toEqual([participantAId, participantBId].sort());
       expect(booking.actualTotalCash).toBe(0);
       expect(booking.actualTotalPoints).toBe(0);
-      expect(booking.currentConfirmationNumber).toBe('ABC123');
     });
   });
 
@@ -260,7 +259,7 @@ describe('BookingRepository', () => {
   });
 
   describe('computed totals', () => {
-    it('sums transactions for actualTotalCash/actualTotalPoints and uses latest transaction confirmation number', async () => {
+    it('sums transactions for actualTotalCash/actualTotalPoints', async () => {
       const booking = await repo.createBooking(tripId, {
         confirmationNumber: 'ORIGINAL',
         elementIds: [elementId],
@@ -273,14 +272,14 @@ describe('BookingRepository', () => {
         [uuidv4(), booking.id, 158, '2026-01-01']
       );
       await db.run(
-        `INSERT INTO booking_transactions (id, booking_id, amount_cash, confirmation_number, transaction_date, created_at)
-         VALUES (?, ?, ?, ?, ?, datetime('now'))`,
-        [uuidv4(), booking.id, -20, 'REBOOKED', '2026-02-01']
+        `INSERT INTO booking_transactions (id, booking_id, amount_cash, transaction_date, created_at)
+         VALUES (?, ?, ?, ?, datetime('now'))`,
+        [uuidv4(), booking.id, -20, '2026-02-01']
       );
 
       const reloaded = await repo.getBookingById(booking.id);
       expect(reloaded!.actualTotalCash).toBe(138);
-      expect(reloaded!.currentConfirmationNumber).toBe('REBOOKED');
+      expect(reloaded!.confirmationNumber).toBe('ORIGINAL');
     });
   });
 

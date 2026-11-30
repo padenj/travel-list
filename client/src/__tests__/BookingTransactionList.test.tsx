@@ -32,7 +32,7 @@ describe('BookingTransactionList', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (tripApi.listBookingTransactions as any).mockResolvedValue([
-      { id: 't1', bookingId: 'b1', amountCash: 78.98, amountPoints: 0, transactionDate: '2026-01-15', confirmationNumber: null, notes: 'Fee breakdown', paymentMethodId: 'pm1', paymentMethodNickname: 'Visa - 1234', createdAt: '' },
+      { id: 't1', bookingId: 'b1', kind: 'payment', amountCash: 78.98, amountPoints: 0, transactionDate: '2026-01-15', notes: 'Fee breakdown', paymentMethodId: 'pm1', paymentMethodNickname: 'Visa - 1234', createdAt: '' },
     ]);
   });
 
@@ -44,16 +44,26 @@ describe('BookingTransactionList', () => {
     expect(screen.queryByText(/total paid/i)).toBeNull();
   });
 
-  it('shows points, negative amounts, and only a transaction’s own new confirmation number', async () => {
+  it('shows points, negative amounts and refunds with a badge', async () => {
     (tripApi.listBookingTransactions as any).mockResolvedValue([
-      { id: 't1', bookingId: 'b1', amountCash: 157.96, amountPoints: 0, transactionDate: '2026-10-24', confirmationNumber: null, notes: null, createdAt: '' },
-      { id: 't2', bookingId: 'b1', amountCash: -20, amountPoints: 5000, transactionDate: '2026-10-26', confirmationNumber: 'XYZ789', notes: null, createdAt: '' },
+      { id: 't1', bookingId: 'b1', kind: 'payment', amountCash: -20, amountPoints: 5000, transactionDate: '2026-10-24', notes: null, createdAt: '' },
+      { id: 't2', bookingId: 'b1', kind: 'refund', amountCash: 460, amountPoints: 1000, transactionDate: '2026-10-26', notes: null, createdAt: '' },
     ]);
     renderList();
     expect(await screen.findByText('-$20.00')).toBeTruthy();
     expect(screen.getByText('5000 pts')).toBeTruthy();
-    expect(screen.getByText('New conf # XYZ789')).toBeTruthy();
-    expect(screen.getAllByText(/New conf #/)).toHaveLength(1);
+    expect(screen.getByText('-$460.00')).toBeTruthy();
+    expect(screen.getByText('-1000 pts')).toBeTruthy();
+    expect(screen.getAllByText('Refund')).toHaveLength(1);
+    expect(screen.queryByText(/New conf #/)).toBeNull();
+  });
+
+  it('offers "+ Refund" when addKind is refund', async () => {
+    renderList({ addKind: 'refund' });
+    await screen.findByText('$78.98');
+    expect(screen.queryByRole('button', { name: /\+ transaction/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '+ Refund' }));
+    expect(await screen.findByRole('dialog', { name: 'Add refund' })).toBeTruthy();
   });
 
   it('shows an empty message when there are no transactions', async () => {
@@ -82,7 +92,7 @@ describe('BookingTransactionList', () => {
 
   it('adds a transaction through the dialog, then closes it and reloads', async () => {
     (tripApi.addBookingTransaction as any).mockResolvedValue({
-      id: 't2', bookingId: 'b1', amountCash: -10, amountPoints: 0, transactionDate: '2026-02-01', confirmationNumber: 'REBOOKED', notes: null, createdAt: '',
+      id: 't2', bookingId: 'b1', amountCash: -10, amountPoints: 0, transactionDate: '2026-02-01', notes: null, createdAt: '',
     });
     const onChanged = vi.fn();
     renderList({ onChanged });
@@ -90,12 +100,10 @@ describe('BookingTransactionList', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /\+ transaction/i }));
     fireEvent.change(screen.getByLabelText(/amount \(cash\)/i), { target: { value: '-10' } });
-    fireEvent.change(screen.getByLabelText(/new confirmation number/i), { target: { value: 'REBOOKED' } });
     fireEvent.click(screen.getByRole('button', { name: /add transaction/i }));
 
     await waitFor(() => expect(tripApi.addBookingTransaction).toHaveBeenCalledWith('trip-1', 'b1', expect.objectContaining({
       amountCash: -10,
-      confirmationNumber: 'REBOOKED',
     })));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     await waitFor(() => expect(tripApi.listBookingTransactions).toHaveBeenCalledTimes(2));
@@ -167,7 +175,7 @@ describe('BookingTransactionList', () => {
     fireEvent.change(screen.getByLabelText('Notes'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(tripApi.updateBookingTransaction).toHaveBeenCalledWith('trip-1', 'b1', 't1', {
-      amountCash: 80, amountPoints: 0, transactionDate: '2026-01-15', confirmationNumber: null, notes: null, paymentMethodId: 'pm1',
+      amountCash: 80, amountPoints: 0, transactionDate: '2026-01-15', notes: null, paymentMethodId: 'pm1',
     }));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByLabelText('Amount (cash)')).toBeNull());

@@ -15,7 +15,7 @@ const flight = (id: string, name: string, dates: string[]): TripElement => ({
 
 const booking = (id: string, elementIds: string[], travelerIds: string[], conf: string | null = null): Booking => ({
   id, tripId: 't', confirmationNumber: conf, advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null,
-  notes: null, createdAt: '', updatedAt: '', elementIds, travelerIds, currentConfirmationNumber: conf, actualTotalCash: 0, actualTotalPoints: 0,
+  notes: null, createdAt: '', updatedAt: '', elementIds, travelerIds, actualTotalCash: 0, actualTotalPoints: 0,
 });
 
 const people: TripParticipant[] = [
@@ -58,5 +58,12 @@ describe('bookingCoverage', () => {
     const b1 = booking('b1', ['f1'], ['p1']);
     expect(unbookedTravelers([b1], 'f1', people).map(p => p.displayName)).toEqual(['Bob']);
     expect(unbookedTravelers([b1], 'f2', people).map(p => p.displayName)).toEqual(['Alice', 'Bob']);
+  });
+
+  it('ignores cancelled bookings when checking who is already booked', () => {
+    const cancelled = { ...booking('b-c', ['f1'], ['p1'], 'OLD'), status: 'cancelled' as const };
+    const planned = { ...booking('b-p', ['f1'], ['p2']), status: 'planned' as const };
+    expect([...bookedTravelers([cancelled, planned], ['f1']).keys()]).toEqual(['p2']);
+    expect(unbookedTravelers([cancelled, planned], 'f1', people).map(p => p.id)).toEqual(['p1']);
   });
 });

@@ -5,9 +5,18 @@ import userEvent from '@testing-library/user-event';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
 import { LodgingDetailsTab } from '../components/LodgingDetailsTab';
 import { tripApi } from '../api/tripApi';
+import { paymentMethodApi } from '../api/paymentMethodApi';
 import { Booking, TripElement } from '../types/trip';
 
-vi.mock('../api/tripApi', () => ({ tripApi: { updateElement: vi.fn(), deleteElement: vi.fn() } }));
+vi.mock('../api/tripApi', () => ({
+  tripApi: {
+    updateElement: vi.fn(), deleteElement: vi.fn(), dismissElement: vi.fn(), restoreElement: vi.fn(), duplicateElement: vi.fn(),
+    uncancelBooking: vi.fn(), cancelBooking: vi.fn(), rebookBooking: vi.fn(), markBooked: vi.fn(),
+  },
+}));
+vi.mock('../api/paymentMethodApi', () => ({
+  paymentMethodApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
 
 const element: TripElement = {
   id: 'h1', tripId: 't1', elementType: 'hotel', name: 'Hyatt Ziva', sortPosition: 0, createdAt: '', updatedAt: '', notes: 'Ocean view',
@@ -18,9 +27,8 @@ const element: TripElement = {
 
 const booking: Booking = {
   id: 'b1', tripId: 't1', confirmationNumber: 'H-80000', advertisedPriceCash: 1612, advertisedPricePoints: null,
-  loyaltyProgram: 'World of Hyatt', notes: null, createdAt: '', updatedAt: '', elementIds: ['h1'], travelerIds: [],
-  currentConfirmationNumber: 'H-88213', actualTotalCash: 1430, actualTotalPoints: 0,
-  bookingSite: 'Expedia', siteItineraryNumber: '7231004', advertisedIncludesTaxes: true, advertisedRateCash: 403,
+  loyaltyProgram: 'World of Hyatt', notes: null, createdAt: '', updatedAt: '', elementIds: ['h1'], travelerIds: [], actualTotalCash: 1430, actualTotalPoints: 0,
+  bookingSite: 'Expedia', siteItineraryNumber: '7231004', rateNotes: 'Pay now', advertisedRateCash: 403,
   dueAtBookingCash: 1430, dueLaterCash: 182.4, dueLaterNotes: 'Resort fee', refundability: 'nonrefundable',
   cancellationPolicy: 'No refunds', coupons: [{ id: 'c1', code: 'EXP10', savingsCash: 10, savingsPoints: null, notes: null }],
 };
@@ -33,7 +41,10 @@ function renderTab(props: Partial<React.ComponentProps<typeof LodgingDetailsTab>
 }
 
 describe('LodgingDetailsTab', () => {
-  beforeEach(() => { vi.mocked(tripApi.updateElement).mockReset(); vi.mocked(tripApi.deleteElement).mockReset(); });
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(paymentMethodApi.list).mockResolvedValue([]);
+  });
   afterEach(() => cleanup());
 
   it('shows details with links', () => {
@@ -76,15 +87,23 @@ describe('LodgingDetailsTab', () => {
 
   it('shows booking, price, payment, cancellation, amenities and coupons', () => {
     renderTab();
-    expect(screen.getByText('Expedia 7231004 · Hotel H-88213 · orig H-80000')).toBeTruthy();
+    expect(screen.getByText('Expedia 7231004 · Hotel H-80000')).toBeTruthy();
     expect(screen.getByText('Loyalty: World of Hyatt')).toBeTruthy();
-    expect(screen.getByText('Adv $403.00/nt · $1,612.00 total incl. taxes')).toBeTruthy();
+    expect(screen.getByText('Quote $1,612 total · $403/nt · Pay now')).toBeTruthy();
     expect(screen.getByText('Total $1,612.40 · At booking $1,430.00 · At check-in $182.40 (Resort fee)')).toBeTruthy();
     expect(screen.getByText("What you'll pay")).toBeTruthy();
     expect(screen.getByText('Non-refundable')).toBeTruthy();
     expect(screen.getByText('No refunds')).toBeTruthy();
     expect(screen.getByText('Pool · Swim-up bar')).toBeTruthy();
     expect(screen.getByText('Coupons: EXP10 −$10.00')).toBeTruthy();
+  });
+
+  it('shows only the quote parts that are set', () => {
+    renderTab({ booking: { ...booking, advertisedPriceCash: 747, advertisedRateCash: null, rateNotes: null } });
+    expect(screen.getByText('Quote $747 total')).toBeTruthy();
+    cleanup();
+    renderTab({ booking: { ...booking, advertisedPriceCash: null, advertisedRateCash: null, rateNotes: '  ' } });
+    expect(screen.queryByText(/^Quote/)).toBeNull();
   });
 
   it('renders without a booking', () => {
@@ -108,13 +127,92 @@ describe('LodgingDetailsTab', () => {
     vi.mocked(tripApi.updateElement).mockResolvedValue({} as any);
     renderTab();
     await userEvent.click(screen.getByRole('button', { name: 'Edit stay' }));
-    const due = screen.getByLabelText('Due at check-in');
+    const due = screen.getByLabelText('Due at check-in (cash)');
     await userEvent.clear(due);
     await userEvent.type(due, '200');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(tripApi.updateElement).toHaveBeenCalled());
     const payload = vi.mocked(tripApi.updateElement).mock.calls[0][2] as any;
     expect(payload).not.toHaveProperty('elementType');
-    expect(payload.booking).toMatchObject({ dueAtBookingCash: 1412.4, dueLaterCash: 200, payAt: 'booking', siteItineraryNumber: '7231004' });
+    expect(payload.booking).toMatchObject({ dueAtBookingCash: 1430, dueLaterCash: 200, siteItineraryNumber: '7231004' });
+    expect(payload.booking).not.toHaveProperty('payAt');
+  });
+
+  it('booked stay: Rebook, Cancel stay and Duplicate; no planned actions', async () => {
+    renderTab();
+    expect(screen.queryByText('Planned')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Rebook' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Duplicate' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Not booking this' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel stay' }));
+    expect(await screen.findByRole('dialog', { name: 'Cancel booking H-80000' })).toBeTruthy();
+  });
+
+  it('planned stay: Mark as booked, Not booking this and the planned edit form', async () => {
+    vi.mocked(tripApi.dismissElement).mockResolvedValue({} as any);
+    const onChanged = vi.fn();
+    renderTab({ booking: { ...booking, status: 'planned', confirmationNumber: null }, onChanged });
+    expect(screen.getByText('Planned')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Mark as booked' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Rebook' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel stay' })).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit stay' }));
+    expect(screen.queryByLabelText('Hotel confirmation #')).toBeNull();
+    expect(screen.getByText('Quote')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Not booking this' }));
+    await waitFor(() => expect(tripApi.dismissElement).toHaveBeenCalledWith('t1', 'h1'));
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('planned stay: hides the stored dues, which the planned form cannot edit', () => {
+    renderTab({ booking: { ...booking, status: 'planned', confirmationNumber: null } });
+    expect(screen.queryByText('Estimated price')).toBeNull();
+    expect(screen.queryByText("What you'll pay")).toBeNull();
+    expect(screen.queryByText(/Resort fee/)).toBeNull();
+  });
+
+  it('booked stay: shows what you\'ll pay', () => {
+    renderTab();
+    expect(screen.getByText("What you'll pay")).toBeTruthy();
+    expect(screen.getByText(/Resort fee/)).toBeTruthy();
+  });
+
+  it('cancelled stay: status line, Undo cancel, no edit', async () => {
+    vi.mocked(tripApi.uncancelBooking).mockResolvedValue({} as any);
+    const onChanged = vi.fn();
+    renderTab({ booking: { ...booking, status: 'cancelled', cancelledAt: '2027-01-05', actualTotalCash: 20, refundedCash: 1410 }, onChanged });
+    expect(screen.getByText('Cancelled')).toBeTruthy();
+    expect(screen.getByText('Paid $1,430.00 · Refunded $1,410.00 · Cancelled Jan 5, 2027')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit stay' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Rebook' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo cancel' }));
+    await waitFor(() => expect(tripApi.uncancelBooking).toHaveBeenCalledWith('t1', 'b1'));
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('dismissed stay: Restore and Duplicate, no edit', async () => {
+    vi.mocked(tripApi.restoreElement).mockResolvedValue({} as any);
+    const copy = { ...element, id: 'h2' };
+    vi.mocked(tripApi.duplicateElement).mockResolvedValue(copy);
+    const onChanged = vi.fn();
+    const onDuplicated = vi.fn();
+    renderTab({ element: { ...element, dismissedAt: '2027-01-05' }, booking: { ...booking, status: 'planned' }, onChanged, onDuplicated });
+    expect(screen.getByText('Not booking')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit stay' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Duplicate' }));
+    await waitFor(() => expect(onDuplicated).toHaveBeenCalledWith(copy));
+    await userEvent.click(screen.getByRole('button', { name: 'Restore' }));
+    await waitFor(() => expect(tripApi.restoreElement).toHaveBeenCalledWith('t1', 'h1'));
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('shows why an action failed', async () => {
+    vi.mocked(tripApi.dismissElement).mockRejectedValue(new Error('A booked stay cannot be dismissed'));
+    renderTab({ booking: { ...booking, status: 'planned' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Not booking this' }));
+    expect(await screen.findByText('A booked stay cannot be dismissed')).toBeTruthy();
   });
 });

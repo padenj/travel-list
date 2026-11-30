@@ -55,17 +55,27 @@ export default defineConfig({
       'client/src/__tests__/lodgingRows.test.ts', // Lodging row model and totals
       'client/src/__tests__/AddMenu.test.tsx', // Add menu (Flight / Lodging)
       'client/src/__tests__/AddLodgingDialog.test.tsx', // Add lodging dialog
+      'client/src/__tests__/LodgingStayForm.test.tsx', // Stay form, booked vs planned
+      'client/src/__tests__/StayBookingFields.test.tsx', // Stay price section: quote + what you'll pay
       'client/src/__tests__/LodgingDetailsTab.test.tsx', // Stay details tab
       'client/src/__tests__/RoomForm.test.tsx', // Room form (beds, amenities, coupons)
       'client/src/__tests__/LodgingRoomsTab.test.tsx', // Rooms tab and room blocks
       'client/src/__tests__/LodgingPaymentsTab.test.tsx', // Payments tab summary
       'client/src/__tests__/LodgingSection.test.tsx', // Lodging section rows
       'client/src/__tests__/HourPicker.test.tsx', // Hour chips + other select
-      'client/src/__tests__/priceEntry.test.ts', // Total price + pay-at helpers
+      'client/src/__tests__/priceEntry.test.ts', // Due at booking / at check-in + first payment helpers
       'client/src/__tests__/PaymentMethodSelect.test.tsx', // Payment method picker with inline add
       'client/src/__tests__/SettingsPaymentMethods.test.tsx', // Settings page for payment methods
-      'client/src/__tests__/PriceEntry.test.tsx', // Total price + pay-at fields
+      'client/src/__tests__/PriceEntry.test.tsx', // "What you'll pay" fields
       'client/src/__tests__/FirstPaymentFields.test.tsx', // "Also record payment" on create
+      'client/src/__tests__/JourneyPriceGrid.test.tsx', // Per-person flight price entry
+      'client/src/__tests__/CancelBookingModal.test.tsx', // Cancel with refund
+      'client/src/__tests__/elementStatus.test.ts', // Planned/booked/cancelled/dismissed element status
+      'client/src/__tests__/bookingChain.test.ts', // Rebook chain and savings
+      'client/src/__tests__/journeyPrices.test.ts', // Per-person journey price grid model
+      'client/src/__tests__/cancelDraft.test.ts', // Cancel booking form model
+      'client/src/__tests__/RebookModal.test.tsx', // Cancel + new booking in one step
+      'client/src/__tests__/MarkBookedModal.test.tsx', // Planned -> booked
       'src/**/*.test.{ts,tsx}',           // Frontend unit tests
       'server/**/*.test.ts',              // Backend unit tests
       'tests/integration/**/*.test.ts',   // Integration tests

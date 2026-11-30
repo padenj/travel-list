@@ -1,17 +1,26 @@
 import { useId } from 'react';
 import { Checkbox, Group, Paper, Stack, Text, TextInput } from '@mantine/core';
-import { FirstPaymentDraft } from '../utils/priceEntry';
+import { DueAtBooking, FirstPaymentDraft, firstPaymentAmounts, validateFirstPayment } from '../utils/priceEntry';
 import { PaymentMethodSelect } from './PaymentMethodSelect';
 
 interface FirstPaymentFieldsProps {
   value: FirstPaymentDraft;
   onChange: (value: FirstPaymentDraft) => void;
-  amountLabel: string;
+  /** The new booking's due at booking; the amounts follow it until the user types one. */
+  dues: DueAtBooking;
 }
 
-// Shown while creating a booking when something is due at booking.
-export function FirstPaymentFields({ value, onChange, amountLabel }: FirstPaymentFieldsProps) {
+// "Also record payment", shown while creating any booked booking.
+export function FirstPaymentFields({ value, onChange, dues }: FirstPaymentFieldsProps) {
   const uid = useId();
+  const shown = firstPaymentAmounts(value, dues);
+  const problem = validateFirstPayment(value);
+  // Typing in either amount stops both from following the due at booking.
+  const setAmount = (key: 'amountCash' | 'amountPoints', typed: string) => {
+    const next: FirstPaymentDraft = { ...value, amountCash: shown.cash, amountPoints: shown.points, amountEdited: true };
+    next[key] = typed;
+    onChange(next);
+  };
   return (
     <Paper withBorder p="xs">
       <Stack gap="xs">
@@ -19,12 +28,18 @@ export function FirstPaymentFields({ value, onChange, amountLabel }: FirstPaymen
           onChange={e => onChange({ ...value, enabled: e.currentTarget.checked })} />
         {value.enabled && (
           <>
-            <Text size="xs" c="dimmed">{`Records a payment of ${amountLabel}`}</Text>
+            <Group grow gap="xs" align="flex-start">
+              <TextInput id={`${uid}-cash`} label="Amount (cash)" type="number" step="0.01" value={shown.cash}
+                onChange={e => setAmount('amountCash', e.currentTarget.value)} />
+              <TextInput id={`${uid}-points`} label="Amount (points)" type="number" step="1" value={shown.points}
+                onChange={e => setAmount('amountPoints', e.currentTarget.value)} />
+            </Group>
             <Group grow gap="xs" align="flex-start">
               <TextInput id={`${uid}-date`} label="Payment date" type="date" value={value.transactionDate}
                 onChange={e => onChange({ ...value, transactionDate: e.currentTarget.value })} />
               <PaymentMethodSelect value={value.paymentMethodId} onChange={id => onChange({ ...value, paymentMethodId: id })} />
             </Group>
+            {problem && <Text size="xs" c="red">{problem}</Text>}
           </>
         )}
       </Stack>

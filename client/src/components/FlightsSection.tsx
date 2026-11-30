@@ -1,16 +1,24 @@
-import { KeyboardEvent } from 'react';
-import { Badge, Text } from '@mantine/core';
+import { KeyboardEvent, useState } from 'react';
+import { Badge, Button, Text } from '@mantine/core';
 import { IconPlane } from '@tabler/icons-react';
 import { FlightRow } from '../utils/flightRows';
+import { ELEMENT_STATUS_COLOR, ELEMENT_STATUS_LABEL, isArchived } from '../utils/elementStatus';
 import classes from './FlightsSection.module.css';
 
 interface FlightsSectionProps {
   rows: FlightRow[];
   totalLabel: string;
+  /** Paid across the section's bookings; '' hides it. */
+  paidLabel?: string;
   onOpen: (elementId: string) => void;
 }
 
-export function FlightsSection({ rows, totalLabel, onOpen }: FlightsSectionProps) {
+export function FlightsSection({ rows, totalLabel, paidLabel = '', onOpen }: FlightsSectionProps) {
+  const [showArchived, setShowArchived] = useState(false);
+  const active = rows.filter(row => !isArchived(row.status));
+  const archived = rows.filter(row => isArchived(row.status));
+  const summary = [totalLabel && `Total ${totalLabel}`, paidLabel && `Paid ${paidLabel}`].filter(Boolean).join(' · ');
+
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>, id: string) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
@@ -18,17 +26,47 @@ export function FlightsSection({ rows, totalLabel, onOpen }: FlightsSectionProps
     }
   };
 
+  const renderRow = (row: FlightRow, index: number) => (
+    <div
+      key={row.id}
+      className={`${classes.grid} ${classes.row}`}
+      data-tone={index % 2 === 0 ? 'a' : 'b'}
+      role="button"
+      tabIndex={0}
+      aria-label={`Open ${row.name}`}
+      onClick={() => onOpen(row.id)}
+      onKeyDown={event => handleKeyDown(event, row.id)}
+    >
+      <span className={`${classes.name} ${classes.strong}`}>{row.name}</span>
+      <span className={classes.date}>{row.dateLabel}</span>
+      <span className={`${classes.price} ${row.status === 'booked' ? '' : classes.muted}`}>{row.priceLabel}</span>
+      <span className={classes.confirm}>{row.confirmation}</span>
+      <span className={`${classes.badges} ${classes.badgeList}`}>
+        {row.status !== 'booked' && (
+          <Badge size="sm" variant="light" tt="none" color={ELEMENT_STATUS_COLOR[row.status]}>{ELEMENT_STATUS_LABEL[row.status]}</Badge>
+        )}
+        {row.bookingCount > 0 && (
+          <Badge size="sm" variant="light" tt="none">
+            {row.bookingCount} {row.bookingCount === 1 ? 'booking' : 'bookings'}
+          </Badge>
+        )}
+      </span>
+
+      {row.legs.length === 0 && <span className={`${classes.note} ${classes.muted}`}>No legs yet</span>}
+
+      {row.legs.map(leg => (
+        <LegLines key={leg.id} leg={leg} />
+      ))}
+    </div>
+  );
+
   return (
     <section aria-label="Flights" className={classes.section}>
       <div className={classes.band}>
         <Text fw={700} className={classes.bandTitle}>
-          <IconPlane size={16} aria-hidden /> Flights ({rows.length})
+          <IconPlane size={16} aria-hidden /> Flights ({active.length})
         </Text>
-        {totalLabel && (
-          <Text size="sm" c="dimmed">
-            Total {totalLabel}
-          </Text>
-        )}
+        {summary && <Text size="sm" c="dimmed">{summary}</Text>}
       </div>
 
       <div className={`${classes.grid} ${classes.columns}`} aria-hidden>
@@ -39,39 +77,16 @@ export function FlightsSection({ rows, totalLabel, onOpen }: FlightsSectionProps
         <span className={classes.confirm}>Confirm #</span>
       </div>
 
-      {rows.map((row, index) => (
-        <div
-          key={row.id}
-          className={`${classes.grid} ${classes.row}`}
-          data-tone={index % 2 === 0 ? 'a' : 'b'}
-          role="button"
-          tabIndex={0}
-          aria-label={`Open ${row.name}`}
-          onClick={() => onOpen(row.id)}
-          onKeyDown={event => handleKeyDown(event, row.id)}
-        >
-          <span className={`${classes.name} ${classes.strong}`}>{row.name}</span>
-          <span className={classes.date}>{row.dateLabel}</span>
-          <span className={classes.price}>
-            {row.priceLabel}
-            {row.priceLabel && row.priceShared && <span className={classes.muted}> (shared)</span>}
-          </span>
-          <span className={classes.confirm}>{row.confirmation}</span>
-          <span className={classes.badges}>
-            {row.bookingCount > 0 && (
-              <Badge size="sm" variant="light" tt="none">
-                {row.bookingCount} {row.bookingCount === 1 ? 'booking' : 'bookings'}
-              </Badge>
-            )}
-          </span>
+      {active.map(renderRow)}
 
-          {row.legs.length === 0 && <span className={`${classes.note} ${classes.muted}`}>No legs yet</span>}
-
-          {row.legs.map(leg => (
-            <LegLines key={leg.id} leg={leg} />
-          ))}
+      {archived.length > 0 && (
+        <div className={classes.archived}>
+          <Button variant="subtle" size="compact-xs" aria-expanded={showArchived} onClick={() => setShowArchived(open => !open)}>
+            {`Archived (${archived.length})`}
+          </Button>
         </div>
-      ))}
+      )}
+      {showArchived && archived.map(renderRow)}
     </section>
   );
 }

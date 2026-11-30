@@ -3,6 +3,7 @@ import {
   TripParticipant, Booking, CreateBookingPayload, BookingTransaction, AddBookingTransactionPayload, FlightTravelerSeat,
   FlightLeg, FlightLegPayload, RoomPayload, LodgingRoom, StayBookingPayload, FirstTransactionPayload,
   TripDestination, DestinationWritePayload, SplitListPayload, SplitResult, CopyTripPayload, CopyTripResult,
+  CancelPayload, RebookPayload, MarkBookedPayload,
 } from '../types/trip';
 import { getAuthToken } from '../api';
 
@@ -38,6 +39,15 @@ async function handleResponse(response: Response) {
     throw new Error(message);
   }
   return response.json();
+}
+
+async function postJson<T>(url: string, body?: unknown): Promise<T> {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body ?? {}),
+  });
+  return handleResponse(response);
 }
 
 export const tripApi = {
@@ -128,6 +138,14 @@ export const tripApi = {
       throw new Error(`Failed to delete element: ${response.status}`);
     }
   },
+
+  // "Not booking this" / undo; duplicate copies a stay as a new planned alternative.
+  dismissElement: (tripId: string, elementId: string): Promise<TripElement> =>
+    postJson(`${API_BASE}/${tripId}/elements/${elementId}/dismiss`),
+  restoreElement: (tripId: string, elementId: string): Promise<TripElement> =>
+    postJson(`${API_BASE}/${tripId}/elements/${elementId}/restore`),
+  duplicateElement: (tripId: string, elementId: string): Promise<TripElement> =>
+    postJson(`${API_BASE}/${tripId}/elements/${elementId}/duplicate`),
 
   lookupFlightAutofill: async (tripId: string, payload: FlightAutofillLookupInput): Promise<FlightAutofillDetails> => {
     const response = await fetch(`${API_BASE}/${tripId}/flight-autofill`, {
@@ -240,6 +258,16 @@ export const tripApi = {
       throw new Error(body?.error || `Failed to delete booking: ${response.status}`);
     }
   },
+
+  cancelBooking: (tripId: string, bookingId: string, payload: CancelPayload): Promise<Booking> =>
+    postJson(`${API_BASE}/${tripId}/bookings/${bookingId}/cancel`, payload),
+  uncancelBooking: (tripId: string, bookingId: string): Promise<Booking> =>
+    postJson(`${API_BASE}/${tripId}/bookings/${bookingId}/uncancel`),
+  // Returns the new booking.
+  rebookBooking: (tripId: string, bookingId: string, payload: RebookPayload): Promise<Booking> =>
+    postJson(`${API_BASE}/${tripId}/bookings/${bookingId}/rebook`, payload),
+  markBooked: (tripId: string, bookingId: string, payload: MarkBookedPayload): Promise<Booking> =>
+    postJson(`${API_BASE}/${tripId}/bookings/${bookingId}/book`, payload),
 
   createRoom: async (tripId: string, elementId: string, payload: RoomPayload): Promise<LodgingRoom> => {
     const response = await fetch(`${API_BASE}/${tripId}/elements/${elementId}/rooms`, {

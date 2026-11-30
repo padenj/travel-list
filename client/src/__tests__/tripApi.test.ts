@@ -106,3 +106,40 @@ describe('room api', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('tripApi booking lifecycle', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const lastCall = () => (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+
+  it('posts cancel, rebook and book payloads', async () => {
+    stubFetch(200, { id: 'b1' });
+    await tripApi.cancelBooking('t1', 'b1', { cancelledAt: '2027-01-05', refund: { amountCash: 460 } });
+    expect(lastCall()[0]).toBe('/api/trips/t1/bookings/b1/cancel');
+    expect(lastCall()[1]).toMatchObject({ method: 'POST', body: JSON.stringify({ cancelledAt: '2027-01-05', refund: { amountCash: 460 } }) });
+
+    stubFetch(201, { id: 'b2' });
+    await tripApi.rebookBooking('t1', 'b1', { cancel: { cancelledAt: '2027-01-05' }, booking: { confirmationNumber: 'N' } });
+    expect(lastCall()[0]).toBe('/api/trips/t1/bookings/b1/rebook');
+
+    stubFetch(200, { id: 'b1' });
+    await tripApi.markBooked('t1', 'b1', { confirmationNumber: 'N' });
+    expect(lastCall()[0]).toBe('/api/trips/t1/bookings/b1/book');
+  });
+
+  it('throws ApiConflictError when undo cancel conflicts', async () => {
+    stubFetch(409, { error: 'This stay already has a booking' });
+    await expect(tripApi.uncancelBooking('t1', 'b1')).rejects.toBeInstanceOf(ApiConflictError);
+  });
+
+  it('posts element dismiss, restore and duplicate', async () => {
+    for (const [fn, path] of [
+      [tripApi.dismissElement, 'dismiss'], [tripApi.restoreElement, 'restore'], [tripApi.duplicateElement, 'duplicate'],
+    ] as const) {
+      stubFetch(200, { id: 'e2' });
+      await fn('t1', 'e1');
+      expect(lastCall()[0]).toBe(`/api/trips/t1/elements/e1/${path}`);
+      expect(lastCall()[1]).toMatchObject({ method: 'POST' });
+    }
+  });
+});

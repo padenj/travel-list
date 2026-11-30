@@ -1,7 +1,8 @@
 import { Booking, TripElement } from '../types/trip';
 import { formatLayover } from './flightLegs';
-import { dueTotals } from './dues';
+import { dueTotals, paidTotals } from './dues';
 import { formatMoney } from './money';
+import { ElementStatus, bookingStatus, elementStatus } from './elementStatus';
 
 export interface FlightRowLeg {
   id: string;
@@ -16,7 +17,7 @@ export interface FlightRow {
   name: string;
   dateLabel: string;
   priceLabel: string;
-  priceShared: boolean;
+  status: ElementStatus;
   confirmation: string;
   bookingCount: number;
   legs: FlightRowLeg[];
@@ -27,6 +28,15 @@ export interface FlightTotals {
   cash: number;
   points: number;
   label: string;
+  paidCash: number;
+  paidPoints: number;
+  /** '' when nothing was paid. */
+  paidLabel: string;
+}
+
+// Negative net amounts (refunds above payments) show as nothing paid.
+export function formatPaid(paidCash: number, paidPoints: number): string {
+  return formatPrice(Math.max(0, paidCash), Math.max(0, paidPoints));
 }
 
 const DATETIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/;
@@ -74,13 +84,19 @@ export function buildFlightRows(elements: TripElement[], bookings: Booking[]): F
     .filter(element => element.elementType === 'flight')
     .map(element => {
       const linked = bookings.filter(b => b.elementIds.includes(element.id));
+      const active = linked.filter(b => bookingStatus(b) !== 'cancelled');
+      // Archived (cancelled-only) flights still show what was booked.
+      const shown = active.length > 0 ? active : linked;
       const legs = [...(element.legs ?? [])].sort((a, b) => a.legOrder - b.legOrder);
       const first = legs[0];
-      const prices = linked
-        .map(b => formatPrice(b.advertisedPriceCash, b.advertisedPricePoints))
+      const prices = shown
+        .map(b => {
+          const journey = b.journeyPrices?.find(j => j.elementId === element.id);
+          return journey ? formatPrice(journey.priceCash, journey.pricePoints) : '';
+        })
         .filter(Boolean);
-      const confirmations = linked
-        .map(b => b.currentConfirmationNumber ?? b.confirmationNumber)
+      const confirmations = shown
+        .map(b => b.confirmationNumber)
         .filter((c): c is string => Boolean(c));
 
       return {
@@ -88,9 +104,9 @@ export function buildFlightRows(elements: TripElement[], bookings: Booking[]): F
         name: element.name,
         dateLabel: formatRowDate(first?.departureDatetime),
         priceLabel: prices.join(' · '),
-        priceShared: linked.some(b => b.elementIds.length > 1),
+        status: elementStatus(element, bookings),
         confirmation: confirmations.join(', '),
-        bookingCount: linked.length,
+        bookingCount: shown.length,
         legs: legs.map((leg, index) => ({
           id: leg.id,
           label: `${leg.airline ?? ''}${leg.flightNumber ?? ''}`,
@@ -107,23 +123,21 @@ export function buildFlightRows(elements: TripElement[], bookings: Booking[]): F
     .sort((a, b) => a.sortKey.localeCompare(b.sortKey));
 }
 
-// Per booking: its total price when dues are set, otherwise advertised per person × travelers.
+// Total: booked bookings only, each counted once, from their dues (set from the per-person prices).
+// Paid: every linked booking, any status.
 export function flightTotals(elements: TripElement[], bookings: Booking[]): FlightTotals {
   const flightIds = new Set(elements.filter(e => e.elementType === 'flight').map(e => e.id));
   let cash = 0;
   let points = 0;
   for (const booking of bookings) {
+    if (bookingStatus(booking) !== 'booked') continue;
     if (!booking.elementIds.some(id => flightIds.has(id))) continue;
     const totals = dueTotals(booking);
-    if (totals) {
-      cash += totals.cash;
-      points += totals.points;
-    } else {
-      const travelers = Math.max(1, booking.travelerIds.length);
-      cash += (booking.advertisedPriceCash ?? 0) * travelers;
-      points += (booking.advertisedPricePoints ?? 0) * travelers;
-    }
+    if (!totals) continue;
+    cash += totals.cash;
+    points += totals.points;
   }
   cash = Math.round(cash * 100) / 100;
-  return { cash, points, label: formatPrice(cash, points) };
+  const paid = paidTotals(bookings, flightIds);
+  return { cash, points, label: formatPrice(cash, points), ...paid, paidLabel: formatPaid(paid.paidCash, paid.paidPoints) };
 }

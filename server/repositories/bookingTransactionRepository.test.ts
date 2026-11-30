@@ -58,14 +58,27 @@ describe('BookingTransactionRepository', () => {
       expect(txn.notes).toBe('Fee breakdown: base $70 + taxes $8.98');
     });
 
-    it('creates a negative transaction with a new confirmation number for a price drop', async () => {
-      const txn = await repo.addTransaction(bookingId, {
-        amountCash: -10,
-        transactionDate: '2026-02-01',
-        confirmationNumber: 'REBOOKED123',
-      });
-      expect(txn.amountCash).toBe(-10);
-      expect(txn.confirmationNumber).toBe('REBOOKED123');
+    it('stores a refund negative and returns it positive with kind refund', async () => {
+      const txn = await repo.addTransaction(bookingId, { kind: 'refund', amountCash: 460, amountPoints: 1000, transactionDate: '2026-02-01' });
+      expect(txn.kind).toBe('refund');
+      expect(txn.amountCash).toBe(460);
+      expect(txn.amountPoints).toBe(1000);
+      const db = await getDb();
+      const raw = await db.get('SELECT amount_cash, amount_points FROM booking_transactions WHERE id = ?', [txn.id]);
+      expect(raw).toEqual({ amount_cash: -460, amount_points: -1000 });
+    });
+
+    it('defaults kind to payment', async () => {
+      const txn = await repo.addTransaction(bookingId, { amountCash: 10 });
+      expect(txn.kind).toBe('payment');
+    });
+
+    it('rejects negative refund amounts', async () => {
+      await expect(repo.addTransaction(bookingId, { kind: 'refund', amountCash: -5 })).rejects.toThrow(/Refund amounts must be 0 or more/);
+    });
+
+    it('rejects an unknown kind', async () => {
+      await expect(repo.addTransaction(bookingId, { kind: 'gift' as any, amountCash: 5 })).rejects.toThrow(/kind/);
     });
 
     it('defaults transactionDate to today when omitted', async () => {
@@ -90,6 +103,15 @@ describe('BookingTransactionRepository', () => {
   });
 
   describe('updateTransaction', () => {
+    it('keeps a refund negative in storage when its amount is edited', async () => {
+      const txn = await repo.addTransaction(bookingId, { kind: 'refund', amountCash: 50, transactionDate: '2026-02-01' });
+      const updated = await repo.updateTransaction(txn.id, { amountCash: 40 });
+      expect(updated.amountCash).toBe(40);
+      expect(updated.kind).toBe('refund');
+      const db = await getDb();
+      expect((await db.get('SELECT amount_cash FROM booking_transactions WHERE id = ?', [txn.id])).amount_cash).toBe(-40);
+    });
+
     it('updates the amount and notes', async () => {
       const txn = await repo.addTransaction(bookingId, { amountCash: 78.98, transactionDate: '2026-01-15' });
       const updated = await repo.updateTransaction(txn.id, { amountCash: 79.5, notes: 'corrected' });

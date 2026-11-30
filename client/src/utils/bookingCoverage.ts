@@ -1,4 +1,5 @@
 import { Booking, TripElement, TripParticipant } from '../types/trip';
+import { bookingStatus } from './elementStatus';
 
 function firstDeparture(element: TripElement): string {
   return element.legs?.[0]?.departureDatetime ?? '';
@@ -34,14 +35,14 @@ export function flightOptionLabel(element: TripElement): string {
 }
 
 export function bookingLabel(booking: Booking): string {
-  return booking.currentConfirmationNumber || 'no confirmation #';
+  return booking.confirmationNumber || 'no confirmation #';
 }
 
 // participantId -> the other booking that already has them on any of `elementIds`.
 export function bookedTravelers(bookings: Booking[], elementIds: string[], excludeBookingId?: string): Map<string, Booking> {
   const result = new Map<string, Booking>();
   for (const booking of bookings) {
-    if (booking.id === excludeBookingId) continue;
+    if (booking.id === excludeBookingId || bookingStatus(booking) === 'cancelled') continue;
     if (!booking.elementIds.some(id => elementIds.includes(id))) continue;
     for (const participantId of booking.travelerIds) {
       if (!result.has(participantId)) result.set(participantId, booking);

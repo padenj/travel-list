@@ -302,6 +302,7 @@ const SCHEMAS = {
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       deleted_at TEXT,
+      dismissed_at TEXT,
       FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
     );
 
@@ -372,7 +373,11 @@ const SCHEMAS = {
       refundability TEXT,
       cancel_by TEXT,
       cancellation_policy TEXT,
+      rate_notes TEXT,
       pay_at TEXT NOT NULL DEFAULT 'booking' CHECK (pay_at IN ('booking','checkin')),
+      status TEXT NOT NULL DEFAULT 'booked' CHECK (status IN ('planned','booked','cancelled')),
+      replaces_booking_id TEXT REFERENCES bookings(id) ON DELETE SET NULL,
+      cancelled_at TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
@@ -394,6 +399,30 @@ const SCHEMAS = {
       FOREIGN KEY (participant_id) REFERENCES trip_participants(id) ON DELETE RESTRICT
     );
 
+    CREATE TABLE IF NOT EXISTS booking_journey_prices (
+      booking_id TEXT NOT NULL,
+      element_id TEXT NOT NULL,
+      price_cash DECIMAL,
+      price_points INTEGER,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (booking_id, element_id),
+      FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
+      FOREIGN KEY (element_id) REFERENCES trip_elements(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS booking_traveler_prices (
+      booking_id TEXT NOT NULL,
+      element_id TEXT NOT NULL,
+      participant_id TEXT NOT NULL,
+      price_cash DECIMAL,
+      price_points INTEGER,
+      PRIMARY KEY (booking_id, element_id, participant_id),
+      FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
+      FOREIGN KEY (element_id) REFERENCES trip_elements(id) ON DELETE CASCADE,
+      FOREIGN KEY (participant_id) REFERENCES trip_participants(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS payment_methods (
       id TEXT PRIMARY KEY,
       family_id TEXT NOT NULL,
@@ -407,10 +436,10 @@ const SCHEMAS = {
     CREATE TABLE IF NOT EXISTS booking_transactions (
       id TEXT PRIMARY KEY,
       booking_id TEXT NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'payment' CHECK (kind IN ('payment','refund')),
       amount_cash DECIMAL NOT NULL DEFAULT 0,
       amount_points INTEGER NOT NULL DEFAULT 0,
       transaction_date TEXT NOT NULL,
-      confirmation_number TEXT,
       notes TEXT,
       payment_method_id TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -527,6 +556,7 @@ const SCHEMAS = {
     CREATE INDEX IF NOT EXISTS idx_bookings_trip ON bookings(trip_id);
     CREATE INDEX IF NOT EXISTS idx_booking_links_element ON booking_links(element_id);
     CREATE INDEX IF NOT EXISTS idx_booking_travelers_participant ON booking_travelers(participant_id);
+    CREATE INDEX IF NOT EXISTS idx_booking_journey_prices_element ON booking_journey_prices(element_id);
     CREATE INDEX IF NOT EXISTS idx_booking_transactions_booking ON booking_transactions(booking_id);
     CREATE INDEX IF NOT EXISTS idx_payment_methods_family ON payment_methods(family_id);
     CREATE INDEX IF NOT EXISTS idx_booking_coupons_booking ON booking_coupons(booking_id);
