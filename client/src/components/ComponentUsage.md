@@ -186,7 +186,7 @@ Lodging rows on the trip page, with `Total …` and `Paid …` (`paidLabel`) in 
 **Used in:**
   - `pages/TripDetailPage.tsx`
 
-Car rows on the trip page (styles shared with `LodgingSection.module.css`), with `Total …` and `Paid …` in the header from `carTotals`. Name "Hertz · Midsize"; dates "Mar 1 → Mar 5 · 4 days"; price from `bookingPriceLabel` with `CAR_LABELS` ("$412.00 total · $350.00 at booking · $62.00 at pickup ($103.00/day)" or "Quote $380 ($95/day)"). The second line shows location ("MCO · On airport", one-way "MCO → TPA · Shuttle") · destination · cancel deadline · Paid · Remaining. Planned cars are dimmed with a Planned badge; cancelled and dismissed cars sit under "Archived (n)".
+Car rows on the trip page (styles shared with `LodgingSection.module.css`), with `Total …` and `Paid …` in the header from `carTotals`. Name "Hertz · Midsize"; dates "Mar 1 → Mar 5 · 4 days"; price from `bookingPriceLabel` with `CAR_LABELS` ("$412.00 total · $350.00 at booking · $62.00 at pickup ($103.00/day)" or "Quote $380 ($95/day)"). The second line shows location ("MCO · On airport", one-way "MCO → TPA · Shuttle") · destination · cancel deadline · Paid · Remaining. Planned cars show a Planned badge and a dimmed price; cancelled and dismissed cars sit under "Archived (n)".
 
 ### LodgingStayForm
 **Used in:**
