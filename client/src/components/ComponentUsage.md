@@ -142,9 +142,9 @@ Compact flights table (CSS grid) that reflows to cards on mobile; shows legs, la
 
 ### ElementDialog
 **Used in:**
-  - `pages/TripDetailPage.tsx` (hosts the flight tabs and the lodging Details/Rooms/Payments tabs)
+  - `pages/TripDetailPage.tsx` (hosts the flight tabs, the lodging Details/Rooms/Payments tabs and the car Details/Payments tabs)
 
-Generic modal with swipeable tabs (Details/Bookings/Seats for flights, Details/Rooms/Payments for stays); `initialTab` picks the starting tab; full-screen on mobile. `keepMounted` keeps inactive tabs mounted (stays only) and `dirty` shows `DiscardChangesModal` before closing.
+Generic modal with swipeable tabs (Details/Bookings/Seats for flights, Details/Rooms/Payments for stays, Details/Payments for cars); `initialTab` picks the starting tab; full-screen on mobile. `keepMounted` keeps inactive tabs mounted (stays and cars) and `dirty` shows `DiscardChangesModal` before closing.
 
 ### FlightDetailsTab
 **Used in:**
@@ -174,7 +174,7 @@ Trip title, badge, dates and the `AddMenu` (floating on mobile).
 **Used in:**
   - `TripHeader`
 
-Header "+ Add" menu with Flight and Lodging items.
+Header "+ Add" menu with Flight, Lodging and Car rental items.
 
 ### LodgingSection
 **Used in:**
@@ -184,7 +184,7 @@ Lodging rows on the trip page, with `Total …` and `Paid …` (`paidLabel`) in 
 
 ### CarRentalSection
 **Used in:**
-  - (none yet; the trip page will render it)
+  - `pages/TripDetailPage.tsx`
 
 Cars rows on the trip page, reusing the Lodging layout, with `Total …` and `Paid …` (`paidLabel`) in the header. The second line shows pickup location · destination · cancel deadline · Paid · Remaining. Planned cars show a Planned badge and a dimmed price; cancelled and dismissed cars sit under a collapsed "Archived (n)" toggle.
 
@@ -238,7 +238,7 @@ Creates a stay with its booking: a Planned | Booked toggle (Planned hides bookin
 
 ### AddCarRentalDialog
 **Used in:**
-  - (none yet; the trip page will use it)
+  - `pages/TripDetailPage.tsx`
 
 Creates a car rental with its booking: a Planned | Booked toggle (Planned hides booking-only fields and the first payment), optionally its first payment, and asks before discarding typed values. Uses `CarRentalForm`.
 
@@ -250,7 +250,7 @@ Stay read view (maps, phone, website, booking references, quote line "Quote $747
 
 ### CarDetailsTab
 **Used in:**
-  - (none yet; the trip page will use it in the car dialog)
+  - `pages/TripDetailPage.tsx` (passed into `ElementDialog`)
 
 Car rental read view (dates and days, class and example model, drivers, destination, pickup and return with maps and phone links, "Same location", actual car, booking references, quote line "Quote $380 total · $95/day · <rate options>", payment schedule "What you'll pay" (hidden for planned cars), cancellation, coupons, notes) with edit (`CarRentalForm`, `showActualCar`) and delete; reports editing and dirty state. Shows the car's status and its actions through `ElementActions`: Mark as booked / Not booking this (planned), Rebook / Cancel rental (booked), Undo cancel (cancelled), Restore (dismissed), and Duplicate. Edit is hidden for archived cars.
 
@@ -284,7 +284,7 @@ Room form: type, beds, description, room amenities and travelers.
 **Used in:**
   - `pages/TripDetailPage.tsx` (passed into `ElementDialog`)
 
-Due / paid / remaining summary for a booked stay (paid / refunded / cancelled line for a cancelled one), `BookingHistory`, and `BookingTransactionList` (refunds by default once cancelled).
+Due / paid / remaining summary for a booked stay or car rental (`labels`, `noun`) (paid / refunded / cancelled line for a cancelled one), `BookingHistory`, and `BookingTransactionList` (refunds by default once cancelled).
 
 ### HourPicker
 **Used in:**

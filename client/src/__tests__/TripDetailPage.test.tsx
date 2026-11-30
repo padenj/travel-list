@@ -21,6 +21,7 @@ vi.mock('../api/tripApi', () => ({
     restoreElement: vi.fn(),
     duplicateElement: vi.fn(),
     uncancelBooking: vi.fn(),
+    createParticipant: vi.fn(),
   },
 }));
 
@@ -121,6 +122,22 @@ const twoLegFlight = () =>
     ],
   });
 
+const carEl = (over: any = {}) => ({
+  id: 'c-1', tripId: 'trip-1', elementType: 'car_rental', name: 'Hertz', sortPosition: 3, createdAt: '', updatedAt: '', bookingId: 'b-c',
+  carRentalDetails: {
+    carClass: 'midsize', exampleModel: null, pickupDate: '2026-09-01', pickupTime: null, pickupLocationType: 'on_airport', pickupAirportCode: 'SJD',
+    pickupAddress: null, pickupPhone: null, returnSameAsPickup: true, returnDate: '2026-09-05', returnTime: null,
+    returnLocationType: null, returnAirportCode: null, returnAddress: null, returnPhone: null,
+    actualMakeModel: null, actualColor: null, actualPlate: null, destinationId: null, drivers: [],
+  },
+  ...over,
+});
+const carBooking = {
+  id: 'b-c', tripId: 'trip-1', elementIds: ['c-1'], travelerIds: [], confirmationNumber: 'R-1', advertisedPriceCash: null, advertisedPricePoints: null,
+  loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '', actualTotalCash: 0, actualTotalPoints: 0,
+  bookingSite: 'Expedia', siteItineraryNumber: '72', dueLaterCash: 380,
+};
+
 function renderPage() {
   return renderWithMantine(
     <MemoryRouter initialEntries={['/trips/trip-1']}>
@@ -178,10 +195,12 @@ describe('TripDetailPage', () => {
     expect(within(flights).getByText('ABC123')).toBeTruthy();
   });
 
-  it('shows add-flight and add-lodging buttons when there are no elements', async () => {
+  it('shows add buttons for flights, lodging and cars when there are no elements', async () => {
     renderPage();
     expect(await screen.findByRole('button', { name: 'Add a flight' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add lodging' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add car rental' }));
+    expect(await screen.findByRole('dialog', { name: 'Add car rental' })).toBeTruthy();
   });
 
   it('hides date text when the trip has no dates', async () => {
@@ -192,16 +211,17 @@ describe('TripDetailPage', () => {
     expect(screen.queryByText(/ – /)).toBeNull();
   });
 
-  it('shows a notice for hidden elements, not counting hotels', async () => {
-    const car = { id: 'c-1', tripId: 'trip-1', elementType: 'car_rental', name: 'Hertz', sortPosition: 1, createdAt: '', updatedAt: '' };
+  it('shows a notice for hidden elements, not counting hotels or cars', async () => {
+    const activity = { id: 'a-1', tripId: 'trip-1', elementType: 'activity', name: 'Snorkel', sortPosition: 1, createdAt: '', updatedAt: '' };
     const hotel = { id: 'h-1', tripId: 'trip-1', elementType: 'hotel', name: 'Resort', sortPosition: 2, createdAt: '', updatedAt: '',
       hotelDetails: { address: null, phone: null, website: null, checkInDate: '2026-09-01', checkInTime: null, checkOutDate: '2026-09-03', checkOutTime: null, destinationId: null } };
-    api.listElements.mockResolvedValue([flightEl(), car, hotel]);
+    api.listElements.mockResolvedValue([flightEl(), activity, hotel, carEl()]);
     renderPage();
     expect(await screen.findByText('1 other element hidden until its section is built')).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Lodging' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Cars' })).toBeTruthy();
     cleanup();
-    api.listElements.mockResolvedValue([flightEl(), car, { ...car, id: 'c-2' }]);
+    api.listElements.mockResolvedValue([flightEl(), activity, { ...activity, id: 'a-2' }]);
     renderPage();
     expect(await screen.findByText('2 other elements hidden until their sections are built')).toBeTruthy();
   });
@@ -538,5 +558,65 @@ describe('TripDetailPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Duplicate' }));
     await waitFor(() => expect(api.duplicateElement).toHaveBeenCalledWith('trip-1', 'h-1'));
     expect(await screen.findByText('payments tab b-2')).toBeTruthy();
+  }, 15000);
+
+  it('shows cars in their own section with totals', async () => {
+    api.listElements.mockResolvedValue([carEl()]);
+    api.listBookings.mockResolvedValue([carBooking]);
+    renderPage();
+    const cars = await screen.findByRole('region', { name: 'Cars' });
+    expect(within(cars).getByText('Total $380.00')).toBeTruthy();
+    const row = within(cars).getByRole('button', { name: 'Open Hertz · Midsize' });
+    expect(within(row).getByText('Sep 1 → Sep 5 · 4 days')).toBeTruthy();
+    expect(within(row).getByText('SJD · On airport')).toBeTruthy();
+    expect(within(row).getByText('72 / R-1')).toBeTruthy();
+    expect(within(row).getByText('Remaining $380.00 at pickup')).toBeTruthy();
+  });
+
+  it('opens a car with Details and Payments tabs', async () => {
+    const user = userEvent.setup();
+    api.listElements.mockResolvedValue([carEl()]);
+    api.listBookings.mockResolvedValue([carBooking]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Open Hertz · Midsize' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Hertz · Midsize' });
+    expect(within(dialog).getByRole('tab', { name: /Details/ })).toBeTruthy();
+    expect(within(dialog).getByRole('tab', { name: /Payments/ })).toBeTruthy();
+    expect(within(dialog).queryByRole('tab', { name: /Rooms/ })).toBeNull();
+    expect(within(dialog).queryByRole('tab', { name: /Seats/ })).toBeNull();
+    expect(within(dialog).getByText('Expedia 72 · Rental R-1')).toBeTruthy();
+    expect(within(dialog).getByText('payments tab b-c')).toBeTruthy();
+  });
+
+  it('asks before closing a car with unsaved edits', async () => {
+    const user = userEvent.setup();
+    api.listElements.mockResolvedValue([carEl()]);
+    api.listBookings.mockResolvedValue([carBooking]);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Open Hertz · Midsize' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Hertz · Midsize' });
+    await user.click(within(dialog).getByRole('button', { name: 'Edit car rental' }));
+    await user.type(within(dialog).getByLabelText('Example model'), 'Kia K5');
+    await user.click(dialog.querySelector('.mantine-Modal-close') as HTMLElement);
+    expect(await screen.findByText('Discard unsaved changes?')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Hertz · Midsize' })).toBeNull());
+  }, 15000);
+
+  it('adds a car rental from the Add menu and opens it', async () => {
+    const user = userEvent.setup();
+    const created = carEl({ id: 'c-9', bookingId: null, carRentalDetails: { ...carEl().carRentalDetails, carClass: null } });
+    api.createElement.mockResolvedValue(created);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Add' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Car rental' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add car rental' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Rental company' }), 'Hertz');
+    fireEvent.change(within(dialog).getByLabelText('Pickup date'), { target: { value: '2026-09-01' } });
+    api.listElements.mockResolvedValue([created]);
+    await user.click(within(dialog).getByRole('button', { name: 'Save car rental' }));
+    await waitFor(() => expect(api.createElement).toHaveBeenCalled());
+    expect(api.createElement.mock.calls[0][1]).toMatchObject({ elementType: 'car_rental', name: 'Hertz' });
+    expect(await screen.findByRole('dialog', { name: 'Hertz' })).toBeTruthy();
   }, 15000);
 });
