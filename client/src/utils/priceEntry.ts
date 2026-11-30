@@ -148,11 +148,11 @@ export function validateFirstPayment(first: FirstPaymentDraft): string | null {
   if (!first.enabled || !first.amountEdited) return null;
   const cashText = first.amountCash.trim();
   const pointsText = first.amountPoints.trim();
-  const amountCash = cashText ? Number(cashText) : 0;
+  const typedCash = cashText ? Number(cashText) : 0;
   const amountPoints = pointsText ? Number(pointsText) : 0;
-  if (!Number.isFinite(amountCash) || amountCash < 0) return 'Payment amount must be 0 or more';
+  if (!Number.isFinite(typedCash) || typedCash < 0) return 'Payment amount must be 0 or more';
   if (!Number.isInteger(amountPoints) || amountPoints < 0) return 'Payment points must be a whole number, 0 or more';
-  if (amountCash === 0 && amountPoints === 0) return 'Enter a payment amount';
+  if (round2(typedCash) === 0 && amountPoints === 0) return 'Enter a payment amount';
   return null;
 }
 

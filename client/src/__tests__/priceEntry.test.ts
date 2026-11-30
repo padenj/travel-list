@@ -111,6 +111,7 @@ describe('first payment', () => {
     expect(validateFirstPayment(typed('', '1.5'))).toBe('Payment points must be a whole number, 0 or more');
     expect(validateFirstPayment(typed('0', '0'))).toBe('Enter a payment amount');
     expect(validateFirstPayment(typed(''))).toBe('Enter a payment amount');
+    expect(validateFirstPayment(typed('0.004'))).toBe('Enter a payment amount');
     expect(validateFirstPayment({ ...typed('-1'), enabled: false })).toBeNull();
   });
 
