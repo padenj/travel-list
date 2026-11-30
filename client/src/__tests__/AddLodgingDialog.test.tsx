@@ -12,7 +12,7 @@ vi.mock('../api/paymentMethodApi', () => ({
   paymentMethodApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
 }));
 
-describe('AddLodgingDialog', () => {
+describe('AddLodgingDialog', { timeout: 30000 }, () => {
   beforeEach(() => vi.mocked(tripApi.createElement).mockReset());
   afterEach(() => cleanup());
 
@@ -84,7 +84,7 @@ describe('AddLodgingDialog', () => {
     expect(payload.booking).not.toHaveProperty('status');
     expect(payload.booking).not.toHaveProperty('payAt');
     expect(payload.booking).not.toHaveProperty('advertisedIncludesTaxes');
-  }, 30000);
+  });
 
   it('creates a planned stay without booking-only fields or a payment', async () => {
     vi.mocked(tripApi.createElement).mockResolvedValue({ id: 'h1' } as any);
@@ -110,7 +110,7 @@ describe('AddLodgingDialog', () => {
       advertisedPriceCash: 747,
     });
     expect(payload.booking).not.toHaveProperty('dueAtBookingCash');
-  }, 30000);
+  });
 
   it('starts as Booked again after saving a planned stay', async () => {
     vi.mocked(tripApi.createElement).mockResolvedValue({ id: 'h1' } as any);
@@ -121,7 +121,7 @@ describe('AddLodgingDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save stay' }));
     await waitFor(() => expect(tripApi.createElement).toHaveBeenCalled());
     await waitFor(() => expect((screen.getByRole('radio', { name: 'Booked' }) as HTMLInputElement).checked).toBe(true));
-  }, 30000);
+  });
 
   it('saves a planned stay even if a hidden cancel-by time has no date', async () => {
     vi.mocked(tripApi.createElement).mockResolvedValue({ id: 'h1' } as any);
@@ -139,7 +139,7 @@ describe('AddLodgingDialog', () => {
     expect(screen.queryByText('Add a cancel-by date for the time')).toBeNull();
     const payload = vi.mocked(tripApi.createElement).mock.calls[0][1] as any;
     expect(payload.booking).toMatchObject({ status: 'planned', cancelBy: null });
-  }, 30000);
+  });
 
   it('closes without asking when nothing was entered', async () => {
     const onClose = vi.fn();
@@ -176,7 +176,7 @@ describe('AddLodgingDialog', () => {
     await waitFor(() => expect(tripApi.createElement).toHaveBeenCalled());
     const payload = vi.mocked(tripApi.createElement).mock.calls[0][1] as any;
     expect(payload.firstTransaction).toEqual({ transactionDate: '2027-01-05', paymentMethodId: null });
-  }, 30000);
+  });
 
   it('records a different amount than the due at booking', async () => {
     vi.mocked(tripApi.createElement).mockResolvedValue({ id: 'h1' } as any);
@@ -192,7 +192,7 @@ describe('AddLodgingDialog', () => {
     const payload = vi.mocked(tripApi.createElement).mock.calls[0][1] as any;
     expect(payload.booking).toMatchObject({ dueAtBookingCash: 746.58, dueLaterCash: 100 });
     expect(payload.firstTransaction).toEqual({ transactionDate: '2027-01-05', paymentMethodId: null, amountCash: 500, amountPoints: 0 });
-  }, 30000);
+  });
 
   it('blocks saving a typed zero payment', async () => {
     renderWithMantine(<AddLodgingDialog tripId="t1" opened destinations={[]} onClose={() => {}} onCreated={() => {}} />);
@@ -203,7 +203,7 @@ describe('AddLodgingDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save stay' }));
     expect((await screen.findAllByText('Enter a payment amount')).length).toBeGreaterThan(0);
     expect(tripApi.createElement).not.toHaveBeenCalled();
-  }, 30000);
+  });
 
   it('skips the first payment when unchecked', async () => {
     vi.mocked(tripApi.createElement).mockResolvedValue({ id: 'h1' } as any);
@@ -215,7 +215,7 @@ describe('AddLodgingDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save stay' }));
     await waitFor(() => expect(tripApi.createElement).toHaveBeenCalled());
     expect((vi.mocked(tripApi.createElement).mock.calls[0][1] as any).firstTransaction).toBeUndefined();
-  }, 30000);
+  });
 
   it('sends no payment for a pay-at-property stay unless an amount is typed', async () => {
     vi.mocked(tripApi.createElement).mockResolvedValue({ id: 'h1' } as any);
@@ -230,5 +230,5 @@ describe('AddLodgingDialog', () => {
     const payload = vi.mocked(tripApi.createElement).mock.calls[0][1] as any;
     expect(payload.booking).toMatchObject({ dueAtBookingCash: null, dueLaterCash: 820.49, dueLaterNotes: 'PHP 52,275.00' });
     expect(payload.firstTransaction).toBeUndefined();
-  }, 30000);
+  });
 });
