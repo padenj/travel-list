@@ -33,7 +33,7 @@ Migration `server/migrations/migrations/20261130_01_car_rentals.cjs` (`.cjs`; th
 
 ### 2.1 `car_rental_element_details` (rebuilt)
 
-The existing table (`rental_company, car_size, pickup_location, pickup_datetime, dropoff_location, dropoff_datetime, prepaid_price, at_counter_price`) has no UI and holds no rows in the user's database. It is rebuilt into:
+The existing table (`rental_company, car_size, pickup_location, pickup_datetime, dropoff_location, dropoff_datetime, prepaid_price, at_counter_price`) has no UI and holds no rows in any database. It is replaced by:
 
 | column | type | notes |
 |---|---|---|
@@ -63,14 +63,7 @@ Car classes: `economy, compact, midsize, standard, fullsize, premium, luxury, su
 
 Labels: Economy, Compact, Midsize, Standard, Full size, Premium, Luxury, Compact SUV, Midsize SUV, Standard SUV, Full-size SUV, Minivan, Pickup, Convertible, Agent's choice, Other.
 
-**Legacy rows** (any database that has them), best effort:
-- `car_size` → `car_class` when it matches an enum value or label (case-insensitive), else `other` with the text in `example_model`.
-- `pickup_location` → `pickup_address`; `dropoff_location` → `return_address` (`return_same_as_pickup = 0` when it differs from pickup).
-- `pickup_datetime` / `dropoff_datetime` → date and time parts.
-- An element without a booking gets one: `due_at_booking_cash` = `prepaid_price`, `due_later_cash` = `at_counter_price`, `booking_site` = NULL.
-- `rental_company` is dropped: the element name already holds the company.
-
-`down` restores the legacy table shape (address and date/time fields mapped back), and drops `car_rental_drivers`. Bookings created by the backfill are left in place.
+**No data conversion.** No database holds car rows, so `up` drops the legacy table and creates the new one (skipped when the table already has the new shape, e.g. `pickup_date` exists). `down` drops `car_rental_drivers` and recreates the empty legacy table.
 
 ### 2.2 `car_rental_drivers` (new)
 
@@ -266,7 +259,7 @@ Update `docs/ServerAPIUsage.md` (car element payload, drivers, single-booking ru
 ## 7. Testing
 
 - **Server:**
-  - Migration: up on a DB with a legacy car row (mapped, booking backfilled); up on an empty table; down restores the old shape.
+  - Migration: up replaces the legacy table and is idempotent; down restores the old shape.
   - Car create/update with booking and first transaction in one transaction; rollback on invalid booking.
   - Validation (§3.4), drivers (replace, one primary, foreign traveler 404).
   - Second booking on a car → 400; travelers on a car booking → 400.
