@@ -187,11 +187,11 @@ Lodging rows on the trip page, with `Total …` and `Paid …` (`paidLabel`) in 
   - `AddLodgingDialog`
   - `LodgingDetailsTab`
 
-Stay fields shared by add and edit: hotel, check-in/out hours (`HourPicker`), booking references, the quote (total, nightly, rate options, coupons), `PriceEntry` (what you'll pay), cancellation, property amenities and notes. With `planned` the booking and cancellation sections and "What you'll pay" are hidden, so only the quote is shown. The booking, price and cancellation sections come from `StayBookingFields`. Drafts are validated with `validateStayDraft(draft, status?)` in `utils/stayDraft.ts`.
+Stay fields shared by add and edit: hotel, check-in/out hours (`HourPicker`), booking references, the quote (total, nightly, rate options, coupons), `PriceEntry` (what you'll pay), cancellation, property amenities and notes. With `planned` the booking and cancellation sections and "What you'll pay" are hidden, so only the quote is shown. The booking, price and cancellation sections come from `BookingFields`. Drafts are validated with `validateStayDraft(draft, status?)` in `utils/stayDraft.ts`.
 
 ### PriceEntry
 **Used in:**
-  - `StayBookingFields` (`StayPriceSection`, booked stays only)
+  - `BookingFields` (`PriceSection`, booked stays only)
 
 "What you'll pay": due at booking (cash/points), due at check-in (cash) and a check-in note, with a preview line ("Total … · At booking … · At check-in … (note)"). Nothing is derived from another field. Values convert to/from the stored dues with `utils/priceEntry.ts`.
 
@@ -419,12 +419,12 @@ Inline alert shown when a person is already in another destination, with a "Move
 
 Per-person price (points + cash) for each ticked flight, "Adjust per traveler" overrides (grids are kept in step with the ticked flights and travelers by `mergeGrid` in `utils/journeyPrices.ts`), a "Was …/person" hint when rebooking, and a live "Total (n travelers)" line.
 
-### StayBookingFields
+### BookingFields
 **Used in:**
   - `LodgingStayForm`
   - `NewBookingFields` (stays)
 
-Exports `FormSection`, `StayBookingSection` (site, itinerary, confirmation, loyalty), `StayPriceSection` (Quote: total and nightly cash/points, rate options, coupons; then `PriceEntry` unless `planned`) and `StayCancellationSection`.
+Exports `FormSection`, `BookingSection` (site, itinerary, confirmation, loyalty), `PriceSection` (Quote: total and nightly cash/points, rate options, coupons; then `PriceEntry` unless `planned`) and `CancellationSection`. The sections are generic over `BookingDraft` and take optional `labels` (`STAY_LABELS` by default, `CAR_LABELS` for rentals).
 
 ### CancelFields
 **Used in:**

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
-import { StayPriceSection } from '../components/StayBookingFields';
+import { PriceSection as StayPriceSection } from '../components/BookingFields';
 import { StayDraft, emptyStayDraft } from '../utils/stayDraft';
 
 function Harness({ planned, onValue }: { planned?: boolean; onValue?: (d: StayDraft) => void }) {

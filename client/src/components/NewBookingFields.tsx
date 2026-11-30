@@ -5,7 +5,7 @@ import { StayDraft } from '../utils/stayDraft';
 import { sortFlightsByDate } from '../utils/bookingCoverage';
 import { FirstPaymentFields } from './FirstPaymentFields';
 import { JourneyPriceGrid } from './JourneyPriceGrid';
-import { StayBookingSection, StayCancellationSection, StayPriceSection } from './StayBookingFields';
+import { BookingSection, CancellationSection, PriceSection } from './BookingFields';
 
 interface NewBookingFieldsProps {
   value: NewBookingDraft;
@@ -28,9 +28,9 @@ export function NewBookingFields({ value, onChange, elements, participants, prev
     const setStay = (stay: StayDraft) => onChange({ ...current, stay });
     return (
       <Stack gap={0}>
-        <StayBookingSection draft={current.stay} onChange={setStay} />
-        <StayPriceSection draft={current.stay} onChange={setStay} />
-        <StayCancellationSection draft={current.stay} onChange={setStay} />
+        <BookingSection draft={current.stay} onChange={setStay} />
+        <PriceSection draft={current.stay} onChange={setStay} />
+        <CancellationSection draft={current.stay} onChange={setStay} />
         <Box mt="sm">{payment}</Box>
       </Stack>
     );
