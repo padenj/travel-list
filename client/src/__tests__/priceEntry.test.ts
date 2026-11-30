@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  emptyPriceEntry, toDues, fromDues, validatePriceEntry, duesLine, hasDueAtBooking, dueAtBookingLabel,
+  emptyPriceEntry, toDues, fromDues, validatePriceEntry, duesLine,
   todayLocal, emptyFirstPayment, firstPaymentAmounts, validateFirstPayment, firstTransactionFor, DueAtBooking, PriceEntryValue,
 } from '../utils/priceEntry';
 import { dueTotals } from '../utils/dues';
@@ -72,13 +72,6 @@ describe('summaries', () => {
     expect(duesLine(d)).toBe('At booking 9,000 pts + $1,250.00 · At check-in $39.60 (Resort fee)');
     expect(duesLine(d, { withTotal: true })).toBe('Total 9,000 pts + $1,289.60 · At booking 9,000 pts + $1,250.00 · At check-in $39.60 (Resort fee)');
     expect(duesLine({})).toBe('');
-  });
-
-  it('hasDueAtBooking / dueAtBookingLabel', () => {
-    expect(hasDueAtBooking(entry({ atCheckInCash: '500' }))).toBe(false);
-    expect(hasDueAtBooking(entry({ atBookingPoints: '9000' }))).toBe(true);
-    expect(hasDueAtBooking(entry({ atBookingCash: '-5' }))).toBe(false);
-    expect(dueAtBookingLabel(entry({ atBookingCash: '1250', atBookingPoints: '9000', atCheckInCash: '39.60' }))).toBe('9,000 pts + $1,250.00');
   });
 });
 

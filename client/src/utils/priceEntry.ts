@@ -84,17 +84,6 @@ export function duesLine(d: DueLineFields, { withTotal = false }: { withTotal?: 
   ].filter(Boolean).join(' · ');
 }
 
-export function hasDueAtBooking(v: PriceEntryValue): boolean {
-  if (validatePriceEntry(v)) return false;
-  const d = toDues(v);
-  return (d.dueAtBookingCash ?? 0) > 0 || (d.dueAtBookingPoints ?? 0) > 0;
-}
-
-export function dueAtBookingLabel(v: PriceEntryValue): string {
-  const d = toDues(v);
-  return formatPrice(d.dueAtBookingCash, d.dueAtBookingPoints);
-}
-
 export function todayLocal(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
@@ -119,20 +108,6 @@ export interface DueAtBooking {
 
 export function emptyFirstPayment(now: Date = new Date()): FirstPaymentDraft {
   return { enabled: true, transactionDate: todayLocal(now), paymentMethodId: null, amountCash: '', amountPoints: '', amountEdited: false };
-}
-
-export function firstTransactionPayload(first: FirstPaymentDraft, price: PriceEntryValue): FirstTransactionPayload | undefined {
-  if (!first.enabled || !hasDueAtBooking(price)) return undefined;
-  return { transactionDate: first.transactionDate || todayLocal(), paymentMethodId: first.paymentMethodId };
-}
-
-// Same as firstTransactionPayload, for dues computed elsewhere (e.g. the flight price grid).
-export function firstTransactionForDues(
-  first: FirstPaymentDraft,
-  dues: { dueAtBookingCash: number | null; dueAtBookingPoints: number | null },
-): FirstTransactionPayload | undefined {
-  if (!first.enabled || !((dues.dueAtBookingCash ?? 0) > 0 || (dues.dueAtBookingPoints ?? 0) > 0)) return undefined;
-  return { transactionDate: first.transactionDate || todayLocal(), paymentMethodId: first.paymentMethodId };
 }
 
 const shownDue = (n: number | null) => (n != null && n > 0 ? String(n) : '');

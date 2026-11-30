@@ -4,7 +4,7 @@ import { Booking, TripElement, TripParticipant } from '../types/trip';
 import { tripApi } from '../api/tripApi';
 import { FirstPaymentFields } from './FirstPaymentFields';
 import { JourneyPriceGrid } from './JourneyPriceGrid';
-import { emptyFirstPayment, firstTransactionForDues } from '../utils/priceEntry';
+import { emptyFirstPayment, firstTransactionFor, validateFirstPayment } from '../utils/priceEntry';
 import { formatPrice } from '../utils/flightRows';
 import { bookingTotal } from '../utils/bookingChain';
 import { JourneyGridValue, gridDues, gridFromBooking, gridPayload, mergeGrid, syncGrid, validateGrid } from '../utils/journeyPrices';
@@ -66,10 +66,9 @@ export function BookingForm({
   const priced = syncGrid(grid, journeyIds, travelerIds);
   const extraTravelers = newTravelerName.trim() ? 1 : 0;
   const dues = gridDues(priced, [...travelerIds, ...(extraTravelers ? ['__new'] : [])]);
-  const dueLabel = formatPrice(dues.dueAtBookingCash, dues.dueAtBookingPoints);
   const storedTotal = booking && !(booking.journeyPrices?.length) ? bookingTotal(booking) : null;
   const storedTotalLabel = storedTotal ? formatPrice(storedTotal.cash, storedTotal.points) : '';
-  const offerPayment = !booking && !planned && Boolean(dueLabel);
+  const offerPayment = !booking && !planned;
 
   const save = async () => {
     if (elementIds.length === 0) {
@@ -80,7 +79,7 @@ export function BookingForm({
       setError('Select or add at least one traveler');
       return;
     }
-    const priceProblem = validateGrid(priced);
+    const priceProblem = validateGrid(priced) ?? (offerPayment ? validateFirstPayment(firstPayment) : null);
     if (priceProblem) {
       setError(priceProblem);
       return;
@@ -111,7 +110,7 @@ export function BookingForm({
       if (booking) {
         await tripApi.updateBooking(tripId, booking.id, payload);
       } else {
-        const firstTransaction = offerPayment ? firstTransactionForDues(firstPayment, dues) : undefined;
+        const firstTransaction = offerPayment ? firstTransactionFor(firstPayment, dues) : undefined;
         await tripApi.createBooking(tripId, { ...payload, status, ...(firstTransaction ? { firstTransaction } : {}) });
       }
       await onSaved();
@@ -189,7 +188,7 @@ export function BookingForm({
       )}
       {offerPayment && (
         <Box mt="xs">
-          <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} amountLabel={dueLabel} />
+          <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} dues={dues} />
         </Box>
       )}
 

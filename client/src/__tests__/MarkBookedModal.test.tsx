@@ -66,6 +66,14 @@ describe('MarkBookedModal', () => {
     expect(payload).not.toHaveProperty('firstTransaction');
   });
 
+  it('blocks a typed zero payment', async () => {
+    renderModal({ ...base, id: 'b2', confirmationNumber: null, elementIds: ['h1'], travelerIds: [], dueAtBookingCash: 500 }, [stay]);
+    fireEvent.change(await screen.findByLabelText('Amount (cash)'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as booked' }));
+    expect((await screen.findAllByText('Enter a payment amount')).length).toBeGreaterThan(0);
+    expect(tripApi.markBooked).not.toHaveBeenCalled();
+  });
+
   it('allows booking a flight without a price', async () => {
     (tripApi.markBooked as any).mockResolvedValue({ id: 'b1', status: 'booked' });
     renderModal({ ...base, id: 'b1', confirmationNumber: null, elementIds: ['out'], travelerIds: ['dad'], journeyPrices: [] }, [flight]);

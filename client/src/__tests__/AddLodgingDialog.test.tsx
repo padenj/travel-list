@@ -162,14 +162,15 @@ describe('AddLodgingDialog', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('records the first payment by default when something is due at booking', async () => {
+  it('offers "Also record payment" for a booked stay and follows the due at booking', async () => {
     vi.mocked(tripApi.createElement).mockResolvedValue({ id: 'h1' } as any);
     renderWithMantine(<AddLodgingDialog tripId="t1" opened destinations={[]} onClose={() => {}} onCreated={() => {}} />);
     await userEvent.type(screen.getByLabelText('Hotel name'), 'Casa');
     fireEvent.change(screen.getByLabelText('Check-in date'), { target: { value: '2027-03-01' } });
-    expect(screen.queryByLabelText('Also record payment')).toBeNull();
-    fireEvent.change(screen.getByLabelText('Due at booking (cash)'), { target: { value: '500' } });
     expect((screen.getByLabelText('Also record payment') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Amount (cash)') as HTMLInputElement).value).toBe('');
+    fireEvent.change(screen.getByLabelText('Due at booking (cash)'), { target: { value: '500' } });
+    expect((screen.getByLabelText('Amount (cash)') as HTMLInputElement).value).toBe('500');
     fireEvent.change(screen.getByLabelText('Payment date'), { target: { value: '2027-01-05' } });
     await userEvent.click(screen.getByRole('button', { name: 'Save stay' }));
     await waitFor(() => expect(tripApi.createElement).toHaveBeenCalled());
@@ -177,7 +178,34 @@ describe('AddLodgingDialog', () => {
     expect(payload.firstTransaction).toEqual({ transactionDate: '2027-01-05', paymentMethodId: null });
   }, 30000);
 
-  it('skips the first payment when unchecked or when everything is paid at check-in', async () => {
+  it('records a different amount than the due at booking', async () => {
+    vi.mocked(tripApi.createElement).mockResolvedValue({ id: 'h1' } as any);
+    renderWithMantine(<AddLodgingDialog tripId="t1" opened destinations={[]} onClose={() => {}} onCreated={() => {}} />);
+    await userEvent.type(screen.getByLabelText('Hotel name'), 'Casa');
+    fireEvent.change(screen.getByLabelText('Check-in date'), { target: { value: '2027-03-01' } });
+    fireEvent.change(screen.getByLabelText('Due at booking (cash)'), { target: { value: '746.58' } });
+    fireEvent.change(screen.getByLabelText('Due at check-in (cash)'), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText('Amount (cash)'), { target: { value: '500' } });
+    fireEvent.change(screen.getByLabelText('Payment date'), { target: { value: '2027-01-05' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save stay' }));
+    await waitFor(() => expect(tripApi.createElement).toHaveBeenCalled());
+    const payload = vi.mocked(tripApi.createElement).mock.calls[0][1] as any;
+    expect(payload.booking).toMatchObject({ dueAtBookingCash: 746.58, dueLaterCash: 100 });
+    expect(payload.firstTransaction).toEqual({ transactionDate: '2027-01-05', paymentMethodId: null, amountCash: 500, amountPoints: 0 });
+  }, 30000);
+
+  it('blocks saving a typed zero payment', async () => {
+    renderWithMantine(<AddLodgingDialog tripId="t1" opened destinations={[]} onClose={() => {}} onCreated={() => {}} />);
+    await userEvent.type(screen.getByLabelText('Hotel name'), 'Casa');
+    fireEvent.change(screen.getByLabelText('Check-in date'), { target: { value: '2027-03-01' } });
+    fireEvent.change(screen.getByLabelText('Due at booking (cash)'), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText('Amount (cash)'), { target: { value: '0' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save stay' }));
+    expect((await screen.findAllByText('Enter a payment amount')).length).toBeGreaterThan(0);
+    expect(tripApi.createElement).not.toHaveBeenCalled();
+  }, 30000);
+
+  it('skips the first payment when unchecked', async () => {
     vi.mocked(tripApi.createElement).mockResolvedValue({ id: 'h1' } as any);
     renderWithMantine(<AddLodgingDialog tripId="t1" opened destinations={[]} onClose={() => {}} onCreated={() => {}} />);
     await userEvent.type(screen.getByLabelText('Hotel name'), 'Casa');
@@ -187,5 +215,20 @@ describe('AddLodgingDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save stay' }));
     await waitFor(() => expect(tripApi.createElement).toHaveBeenCalled());
     expect((vi.mocked(tripApi.createElement).mock.calls[0][1] as any).firstTransaction).toBeUndefined();
+  }, 30000);
+
+  it('sends no payment for a pay-at-property stay unless an amount is typed', async () => {
+    vi.mocked(tripApi.createElement).mockResolvedValue({ id: 'h1' } as any);
+    renderWithMantine(<AddLodgingDialog tripId="t1" opened destinations={[]} onClose={() => {}} onCreated={() => {}} />);
+    await userEvent.type(screen.getByLabelText('Hotel name'), 'Casa');
+    fireEvent.change(screen.getByLabelText('Check-in date'), { target: { value: '2027-03-01' } });
+    fireEvent.change(screen.getByLabelText('Due at check-in (cash)'), { target: { value: '820.49' } });
+    fireEvent.change(screen.getByLabelText('Check-in note'), { target: { value: 'PHP 52,275.00' } });
+    expect((screen.getByLabelText('Also record payment') as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Save stay' }));
+    await waitFor(() => expect(tripApi.createElement).toHaveBeenCalled());
+    const payload = vi.mocked(tripApi.createElement).mock.calls[0][1] as any;
+    expect(payload.booking).toMatchObject({ dueAtBookingCash: null, dueLaterCash: 820.49, dueLaterNotes: 'PHP 52,275.00' });
+    expect(payload.firstTransaction).toBeUndefined();
   }, 30000);
 });

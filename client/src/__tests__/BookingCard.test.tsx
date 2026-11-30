@@ -285,10 +285,23 @@ describe('BookingCard', () => {
     renderCard();
     await user.click(screen.getByRole('button', { name: '+ Booking' }));
     await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs cash'), '206.10');
-    expect(screen.getByText('Records a payment of $412.20')).toBeTruthy();
+    expect((screen.getByLabelText('Amount (cash)') as HTMLInputElement).value).toBe('412.2');
     await user.click(screen.getByRole('button', { name: 'Save booking' }));
     await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith('trip-1', expect.objectContaining({
       firstTransaction: expect.objectContaining({ paymentMethodId: null }),
+    })));
+  }, 15000);
+
+  it('records an edited first payment amount with a new flight booking', async () => {
+    const user = userEvent.setup();
+    renderCard();
+    await user.click(screen.getByRole('button', { name: '+ Booking' }));
+    await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs cash'), '206.10');
+    await user.clear(screen.getByLabelText('Amount (cash)'));
+    await user.type(screen.getByLabelText('Amount (cash)'), '400');
+    await user.click(screen.getByRole('button', { name: 'Save booking' }));
+    await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith('trip-1', expect.objectContaining({
+      firstTransaction: expect.objectContaining({ amountCash: 400, amountPoints: 0 }),
     })));
   }, 15000);
 

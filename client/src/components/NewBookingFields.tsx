@@ -1,6 +1,6 @@
 import { Box, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { JourneyPrice, TripElement, TripParticipant } from '../types/trip';
-import { NewBookingDraft, newBookingDueLabel } from '../utils/newBookingDraft';
+import { NewBookingDraft, newBookingDues } from '../utils/newBookingDraft';
 import { StayDraft } from '../utils/stayDraft';
 import { sortFlightsByDate } from '../utils/bookingCoverage';
 import { FirstPaymentFields } from './FirstPaymentFields';
@@ -19,10 +19,9 @@ interface NewBookingFieldsProps {
 }
 
 export function NewBookingFields({ value, onChange, elements, participants, previous, previousTotal }: NewBookingFieldsProps) {
-  const dueLabel = newBookingDueLabel(value);
-  const payment = dueLabel
-    ? <FirstPaymentFields value={value.first} onChange={first => onChange({ ...value, first })} amountLabel={dueLabel} />
-    : null;
+  const payment = (
+    <FirstPaymentFields value={value.first} onChange={first => onChange({ ...value, first })} dues={newBookingDues(value)} />
+  );
 
   if (value.kind === 'stay') {
     const current = value;
@@ -32,7 +31,7 @@ export function NewBookingFields({ value, onChange, elements, participants, prev
         <StayBookingSection draft={current.stay} onChange={setStay} />
         <StayPriceSection draft={current.stay} onChange={setStay} />
         <StayCancellationSection draft={current.stay} onChange={setStay} />
-        {payment && <Box mt="sm">{payment}</Box>}
+        <Box mt="sm">{payment}</Box>
       </Stack>
     );
   }

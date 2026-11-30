@@ -1,5 +1,5 @@
 import { Booking, LifecycleBookingPayload, TripElement } from '../types/trip';
-import { FirstPaymentDraft, dueAtBookingLabel, emptyFirstPayment, firstTransactionForDues, firstTransactionPayload, hasDueAtBooking } from './priceEntry';
+import { DueAtBooking, FirstPaymentDraft, emptyFirstPayment, firstTransactionFor, toDues, validateFirstPayment } from './priceEntry';
 import { JourneyGridValue, gridDues, gridFromBooking, gridPayload, validateGrid } from './journeyPrices';
 import { StayDraft, stayDraftFromElement, stayPayload, validateStayDraft } from './stayDraft';
 import { formatPrice } from './flightRows';
@@ -41,11 +41,13 @@ export function newBookingDraft(booking: Booking, elements: TripElement[], { fre
   };
 }
 
-// What "Also record payment" would record; '' when nothing is due at booking.
-export function newBookingDueLabel(d: NewBookingDraft): string {
-  if (d.kind === 'stay') return hasDueAtBooking(d.stay.price) ? dueAtBookingLabel(d.stay.price) : '';
-  const dues = gridDues(d.grid, d.travelerIds);
-  return formatPrice(dues.dueAtBookingCash, dues.dueAtBookingPoints);
+// The new booking's due at booking, which "Also record payment" follows.
+export function newBookingDues(d: NewBookingDraft): DueAtBooking {
+  if (d.kind === 'stay') {
+    const { dueAtBookingCash, dueAtBookingPoints } = toDues(d.stay.price);
+    return { dueAtBookingCash, dueAtBookingPoints };
+  }
+  return gridDues(d.grid, d.travelerIds);
 }
 
 // Bookings from before per-person prices only have stored dues; '' when there's nothing to show.
@@ -57,19 +59,18 @@ export function legacyTotalLabel(booking: Booking): string {
 
 // A rebooked flight must carry a price, otherwise the old fare would count as savings.
 export function validateNewBooking(d: NewBookingDraft, { requirePrice = false }: { requirePrice?: boolean } = {}): string | null {
-  if (d.kind === 'stay') return validateStayDraft(d.stay);
-  const problem = validateGrid(d.grid);
+  if (d.kind === 'stay') return validateStayDraft(d.stay) ?? validateFirstPayment(d.first);
+  const problem = validateGrid(d.grid) ?? validateFirstPayment(d.first);
   if (problem || !requirePrice) return problem;
   const dues = gridDues(d.grid, d.travelerIds);
   return dues.dueAtBookingCash == null && dues.dueAtBookingPoints == null ? 'Enter the new price' : null;
 }
 
 export function newBookingPayload(d: NewBookingDraft): LifecycleBookingPayload {
+  const firstTransaction = firstTransactionFor(d.first, newBookingDues(d));
   if (d.kind === 'stay') {
-    const firstTransaction = firstTransactionPayload(d.first, d.stay.price);
     return { ...stayPayload(d.stay).booking, ...(firstTransaction ? { firstTransaction } : {}) };
   }
-  const firstTransaction = firstTransactionForDues(d.first, gridDues(d.grid, d.travelerIds));
   return {
     confirmationNumber: d.confirmationNumber.trim() || null,
     loyaltyProgram: d.loyaltyProgram.trim() || null,

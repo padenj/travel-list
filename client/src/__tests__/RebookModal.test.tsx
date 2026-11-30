@@ -90,6 +90,21 @@ describe('RebookModal', () => {
     }));
   });
 
+  it('records a different first payment for the new stay booking', async () => {
+    (tripApi.rebookBooking as any).mockResolvedValue({ id: 'b9' });
+    renderModal(stayBooking, [stay]);
+    expect((await screen.findByLabelText('Amount (cash)') as HTMLInputElement).value).toBe('500');
+    fireEvent.change(screen.getByLabelText('Amount (cash)'), { target: { value: '300' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Rebook' }));
+    await waitFor(() => expect(tripApi.rebookBooking).toHaveBeenCalledWith('trip-1', 'b2', {
+      cancel: expect.objectContaining({ cancelledAt: today }),
+      booking: expect.objectContaining({
+        dueAtBookingCash: 500,
+        firstTransaction: { transactionDate: today, paymentMethodId: null, amountCash: 300, amountPoints: 0 },
+      }),
+    }));
+  });
+
   it('checks the refund before calling the server', async () => {
     renderModal(flightBooking, [flight]);
     fireEvent.change(await screen.findByLabelText('Refund (cash)'), { target: { value: '99' } });
