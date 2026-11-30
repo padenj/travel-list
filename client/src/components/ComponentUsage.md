@@ -186,7 +186,7 @@ Lodging rows on the trip page, with `Total …` and `Paid …` (`paidLabel`) in 
 **Used in:**
   - `pages/TripDetailPage.tsx`
 
-Cars rows on the trip page, reusing the Lodging layout, with `Total …` and `Paid …` (`paidLabel`) in the header. The second line shows pickup location · destination · cancel deadline · Paid · Remaining. Planned cars show a Planned badge and a dimmed price; cancelled and dismissed cars sit under a collapsed "Archived (n)" toggle.
+Car rows on the trip page (styles shared with `LodgingSection.module.css`), with `Total …` and `Paid …` in the header from `carTotals`. Name "Hertz · Midsize"; dates "Mar 1 → Mar 5 · 4 days"; price from `bookingPriceLabel` with `CAR_LABELS` ("$412.00 total · $350.00 at booking · $62.00 at pickup ($103.00/day)" or "Quote $380 ($95/day)"). The second line shows location ("MCO · On airport", one-way "MCO → TPA · Shuttle") · destination · cancel deadline · Paid · Remaining. Planned cars are dimmed with a Planned badge; cancelled and dismissed cars sit under "Archived (n)".
 
 ### LodgingStayForm
 **Used in:**
@@ -204,9 +204,9 @@ Car rental fields shared by add and edit: company, car class chips (including "A
 
 ### PriceEntry
 **Used in:**
-  - `BookingFields` (`PriceSection`, booked stays only)
+  - `BookingFields` (`PriceSection`, booked stays and cars only)
 
-"What you'll pay": due at booking (cash/points), due at check-in (cash) and a check-in note, with a preview line ("Total … · At booking … · At check-in … (note)"). Nothing is derived from another field. Values convert to/from the stored dues with `utils/priceEntry.ts`.
+"What you'll pay": due at booking (cash/points), due at check-in or pickup (cash) and a note, with a preview line ("Total … · At booking … · At check-in … (note)"); the wording follows `labels` (`STAY_LABELS` by default, `CAR_LABELS` for cars). Nothing is derived from another field. Values convert to/from the stored dues with `utils/priceEntry.ts`.
 
 ### PaymentMethodSelect
 **Used in:**
@@ -284,7 +284,7 @@ Room form: type, beds, description, room amenities and travelers.
 **Used in:**
   - `pages/TripDetailPage.tsx` (passed into `ElementDialog`)
 
-Due / paid / remaining summary for a booked stay or car rental (`labels`, `noun`) (paid / refunded / cancelled line for a cancelled one), `BookingHistory`, and `BookingTransactionList` (refunds by default once cancelled).
+Due / paid / remaining summary for a booked stay or car (paid / refunded / cancelled line for a cancelled one), `BookingHistory`, and `BookingTransactionList` (refunds by default once cancelled). `labels` (default `STAY_LABELS`) and `noun` set the "at check-in" / "at pickup" wording.
 
 ### HourPicker
 **Used in:**
@@ -455,9 +455,10 @@ Per-person price (points + cash) for each ticked flight, "Adjust per traveler" o
 ### BookingFields
 **Used in:**
   - `LodgingStayForm`
-  - `NewBookingFields` (stays)
+  - `CarRentalForm`
+  - `NewBookingFields` (stays and cars)
 
-Exports `FormSection`, `BookingSection` (site, itinerary, confirmation, loyalty), `PriceSection` (Quote: total and nightly cash/points, rate options, coupons; then `PriceEntry` unless `planned`) and `CancellationSection`. The sections are generic over `BookingDraft` and take optional `labels` (`STAY_LABELS` by default, `CAR_LABELS` for rentals).
+Exports `FormSection`, `BookingSection` (site, itinerary, confirmation, loyalty), `PriceSection` (Quote: total and per-night/per-day cash/points, rate options, coupons; then `PriceEntry` unless `planned`) and `CancellationSection`. Generic over `BookingDraft`; `labels` (default `STAY_LABELS`) sets the wording, e.g. "Rental confirmation #", "Daily (cash)", "Due at pickup (cash)".
 
 ### CancelFields
 **Used in:**
@@ -478,7 +479,7 @@ Cancellation date, "No refund yet", refund cash/points, refund date, refund-to p
   - `RebookModal`
   - `MarkBookedModal`
 
-New-booking inputs: confirmation number plus `JourneyPriceGrid` for flights, or the stay booking sections for stays, plus "Also record payment" (always shown; its amounts follow `newBookingDues`). Takes a `previousTotal` prop (the "Was …" hint when rebooking) and falls back to `legacyTotalLabel` for bookings with only a legacy total. Drafts are built and validated by `utils/newBookingDraft.ts` (`validateNewBooking(..., { requirePrice })`; a flight price is required when rebooking, optional when marking booked).
+New-booking inputs: confirmation number plus `JourneyPriceGrid` for flights, or the booking sections for stays and cars (`CAR_LABELS` for cars), plus "Also record payment" (always shown; its amounts follow `newBookingDues`). Takes a `previousTotal` prop (the "Was …" hint when rebooking) and falls back to `legacyTotalLabel` for bookings with only a legacy total. Drafts are built and validated by `utils/newBookingDraft.ts` (`validateNewBooking(..., { requirePrice })`; a flight price is required when rebooking, optional when marking booked).
 
 ### RebookModal
 **Used in:**
