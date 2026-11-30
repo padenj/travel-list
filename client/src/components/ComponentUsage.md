@@ -226,7 +226,13 @@ Creates a stay with its booking: a Planned | Booked toggle (Planned hides bookin
 **Used in:**
   - `pages/TripDetailPage.tsx` (passed into `ElementDialog`)
 
-Stay read view (maps, phone, website, booking references, quote line "Quote $747 total · $111/nt · <rate options>", payment schedule titled "What you'll pay" (hidden for planned stays), cancellation, amenities, coupons) with edit and delete; reports dirty state. Shows the stay's status and its actions: Mark as booked / Not booking this (planned), Rebook / Cancel stay (booked), Undo cancel (cancelled), Restore (dismissed), and Duplicate. Edit is hidden for archived stays.
+Stay read view (maps, phone, website, booking references, quote line "Quote $747 total · $111/nt · <rate options>", payment schedule titled "What you'll pay" (hidden for planned stays), cancellation, amenities, coupons) with edit and delete; reports dirty state. Shows the stay's status and its actions through `ElementActions`: Mark as booked / Not booking this (planned), Rebook / Cancel stay (booked), Undo cancel (cancelled), Restore (dismissed), and Duplicate. Edit is hidden for archived stays.
+
+### ElementActions
+**Used in:**
+  - `LodgingDetailsTab`
+
+Status badge, lifecycle buttons (Mark as booked / Not booking this, Rebook / cancel, Undo cancel, Restore, Duplicate), the inline delete confirmation and the cancel, rebook and mark-booked dialogs of a single-booking element. Takes `noun` ("stay", "car rental") and `cancelLabel` for the wording; the parent shows errors and owns the delete confirmation. Reports an open dialog through `onDialogChange`.
 
 ### LodgingRoomsTab
 **Used in:**
@@ -436,7 +442,7 @@ Cancellation date, "No refund yet", refund cash/points, refund date, refund-to p
 ### CancelBookingModal
 **Used in:**
   - `BookingBlock`
-  - `LodgingDetailsTab`
+  - `ElementActions`
 
 "Cancel booking X": `CancelFields` and a red "Cancel booking" button (`cancelBooking`).
 
@@ -450,14 +456,14 @@ New-booking inputs: confirmation number plus `JourneyPriceGrid` for flights, or 
 ### RebookModal
 **Used in:**
   - `BookingBlock`
-  - `LodgingDetailsTab`
+  - `ElementActions`
 
 "Rebook X": cancel the current booking (`CancelFields`) and enter the new one (`NewBookingFields`, prices pre-filled), sent as one `rebookBooking` request.
 
 ### MarkBookedModal
 **Used in:**
   - `BookingBlock`
-  - `LodgingDetailsTab`
+  - `ElementActions`
 
 Turns a planned booking into a booked one, pre-filled from the estimate, with optional first payment (`markBooked`).
 
