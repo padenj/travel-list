@@ -66,8 +66,9 @@ describe('AddLodgingDialog', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Booking site' }), 'Expedia');
     await userEvent.type(screen.getByLabelText('Site itinerary #'), '7231004');
     await userEvent.type(screen.getByLabelText('Hotel confirmation #'), 'H-88213');
-    await userEvent.type(screen.getByLabelText('Advertised nightly (cash)'), '403');
-    await userEvent.type(screen.getByLabelText('Advertised total (cash)'), '1612');
+    await userEvent.type(screen.getByLabelText('Nightly (cash)'), '403');
+    await userEvent.type(screen.getByLabelText('Total (cash)'), '1612');
+    await userEvent.type(screen.getByLabelText('Rate options'), 'Pay now');
     await userEvent.type(screen.getByLabelText('Due at booking (cash)'), '1430');
     await userEvent.type(screen.getByLabelText('Due at check-in (cash)'), '182.40');
     await userEvent.type(screen.getByLabelText('Check-in note'), 'Resort fee');
@@ -78,10 +79,11 @@ describe('AddLodgingDialog', () => {
     expect(payload.typeSpecificData).toMatchObject({ checkInTime: '15:00', checkOutTime: '11:00', amenities: ['pool'] });
     expect(payload.booking).toMatchObject({
       bookingSite: 'Expedia', siteItineraryNumber: '7231004', confirmationNumber: 'H-88213',
-      advertisedRateCash: 403, advertisedPriceCash: 1612, dueAtBookingCash: 1430, dueLaterCash: 182.4, dueLaterNotes: 'Resort fee',
+      advertisedRateCash: 403, advertisedPriceCash: 1612, rateNotes: 'Pay now', dueAtBookingCash: 1430, dueLaterCash: 182.4, dueLaterNotes: 'Resort fee',
     });
     expect(payload.booking).not.toHaveProperty('status');
     expect(payload.booking).not.toHaveProperty('payAt');
+    expect(payload.booking).not.toHaveProperty('advertisedIncludesTaxes');
   }, 30000);
 
   it('creates a planned stay without booking-only fields or a payment', async () => {
@@ -92,10 +94,11 @@ describe('AddLodgingDialog', () => {
 
     await userEvent.click(screen.getByRole('radio', { name: 'Planned' }));
     expect(screen.queryByLabelText('Hotel confirmation #')).toBeNull();
-    expect(screen.getByText('Estimated price')).toBeTruthy();
+    expect(screen.getByText('Quote')).toBeTruthy();
+    expect(screen.queryByText("What you'll pay")).toBeNull();
     await userEvent.type(screen.getByLabelText('Hotel name'), 'Maybe Inn');
     fireEvent.change(screen.getByLabelText('Check-in date'), { target: { value: '2027-03-01' } });
-    fireEvent.change(screen.getByLabelText('Due at booking (cash)'), { target: { value: '500' } });
+    fireEvent.change(screen.getByLabelText('Total (cash)'), { target: { value: '747' } });
     expect(screen.queryByLabelText('Also record payment')).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: 'Save stay' }));
@@ -104,8 +107,9 @@ describe('AddLodgingDialog', () => {
     expect(payload.firstTransaction).toBeUndefined();
     expect(payload.booking).toMatchObject({
       status: 'planned', confirmationNumber: null, bookingSite: null, siteItineraryNumber: null, refundability: null, cancelBy: null,
-      dueAtBookingCash: 500,
+      advertisedPriceCash: 747,
     });
+    expect(payload.booking).not.toHaveProperty('dueAtBookingCash');
   }, 30000);
 
   it('starts as Booked again after saving a planned stay', async () => {

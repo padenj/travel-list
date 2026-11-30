@@ -151,7 +151,7 @@ describe('LodgingDetailsTab', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit stay' }));
     expect(screen.queryByLabelText('Hotel confirmation #')).toBeNull();
-    expect(screen.getByText('Estimated price')).toBeTruthy();
+    expect(screen.getByText('Quote')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     await userEvent.click(screen.getByRole('button', { name: 'Not booking this' }));

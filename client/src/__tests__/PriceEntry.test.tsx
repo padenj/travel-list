@@ -53,10 +53,4 @@ describe('PriceEntry', () => {
     type('Due at booking (points)', '1.5');
     expect(screen.getByText('Points must be a whole number, 0 or more')).toBeTruthy();
   });
-
-  it('can be titled differently', () => {
-    renderWithMantine(<PriceEntry value={emptyPriceEntry()} onChange={() => {}} title="Estimated price" />);
-    expect(screen.getByText('Estimated price')).toBeTruthy();
-    expect(screen.queryByText("What you'll pay")).toBeNull();
-  });
 });

@@ -10,7 +10,7 @@ interface LodgingStayFormProps {
   draft: StayDraft;
   onChange: (draft: StayDraft) => void;
   destinations: TripDestination[];
-  /** A stay being considered: no booking or cancellation fields; the price is an estimate. */
+  /** A stay being considered: no booking or cancellation fields, and only the quote part of the price. */
   planned?: boolean;
 }
 
@@ -54,7 +54,7 @@ export function LodgingStayForm({ draft, onChange, destinations, planned = false
         </div>
 
         <div>
-          <StayPriceSection draft={draft} onChange={onChange} priceTitle={planned ? 'Estimated price' : undefined} />
+          <StayPriceSection draft={draft} onChange={onChange} planned={planned} />
           {!planned && <StayCancellationSection draft={draft} onChange={onChange} />}
         </div>
       </SimpleGrid>

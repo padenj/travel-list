@@ -14,9 +14,10 @@ describe('LodgingStayForm', () => {
     expect(screen.getByLabelText('Site itinerary #')).toBeTruthy();
     expect(screen.getByLabelText('Cancel by date')).toBeTruthy();
     expect(screen.getByText("What you'll pay")).toBeTruthy();
+    expect(screen.getByText('Quote')).toBeTruthy();
   });
 
-  it('hides booking-only fields for a planned stay and titles the price "Estimated price"', () => {
+  it('hides booking-only fields and "What you\'ll pay" for a planned stay', () => {
     renderWithMantine(<LodgingStayForm draft={emptyStayDraft()} onChange={() => {}} destinations={[]} planned />);
     expect(screen.getByLabelText('Hotel name')).toBeTruthy();
     expect(screen.getByLabelText('Check-in date')).toBeTruthy();
@@ -24,7 +25,9 @@ describe('LodgingStayForm', () => {
     expect(screen.queryByLabelText('Site itinerary #')).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Booking site' })).toBeNull();
     expect(screen.queryByLabelText('Cancel by date')).toBeNull();
-    expect(screen.getByText('Estimated price')).toBeTruthy();
-    expect(screen.getByLabelText('Due at booking (cash)')).toBeTruthy();
+    expect(screen.getByText('Quote')).toBeTruthy();
+    expect(screen.getByLabelText('Total (cash)')).toBeTruthy();
+    expect(screen.queryByText("What you'll pay")).toBeNull();
+    expect(screen.queryByLabelText('Due at booking (cash)')).toBeNull();
   });
 });

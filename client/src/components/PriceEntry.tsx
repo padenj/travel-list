@@ -5,11 +5,10 @@ import { PriceEntryValue, duesLine, toDues, validatePriceEntry } from '../utils/
 interface PriceEntryProps {
   value: PriceEntryValue;
   onChange: (value: PriceEntryValue) => void;
-  title?: string;
 }
 
 // "What you'll pay", as the site or hotel states it: due at booking and due at check-in. The total is their sum.
-export function PriceEntry({ value, onChange, title = "What you'll pay" }: PriceEntryProps) {
+export function PriceEntry({ value, onChange }: PriceEntryProps) {
   const uid = useId();
   const set = <K extends keyof PriceEntryValue>(key: K, next: PriceEntryValue[K]) => onChange({ ...value, [key]: next });
   const problem = validatePriceEntry(value);
@@ -17,7 +16,7 @@ export function PriceEntry({ value, onChange, title = "What you'll pay" }: Price
 
   return (
     <Stack gap="xs">
-      <Text size="sm" fw={600}>{title}</Text>
+      <Text size="sm" fw={600}>What you'll pay</Text>
       <Group grow gap="xs" align="flex-start">
         <TextInput id={`${uid}-booking-cash`} label="Due at booking (cash)" type="number" step="0.01"
           value={value.atBookingCash} onChange={e => set('atBookingCash', e.currentTarget.value)} />

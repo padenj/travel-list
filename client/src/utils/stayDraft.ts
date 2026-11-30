@@ -24,7 +24,7 @@ export interface StayDraft {
   ratePoints: string;
   priceCash: string;
   pricePoints: string;
-  includesTaxes: boolean;
+  rateNotes: string;
   price: PriceEntryValue;
   refundability: Refundability | null;
   cancelDate: string;
@@ -38,7 +38,7 @@ export function emptyStayDraft(): StayDraft {
     name: '', address: '', phone: '', website: '', checkInDate: '', checkInTime: '', checkOutDate: '', checkOutTime: '',
     destinationId: null, amenities: [], otherAmenities: '', notes: '',
     bookingSite: '', siteItineraryNumber: '', confirmationNumber: '', loyaltyProgram: '',
-    rateCash: '', ratePoints: '', priceCash: '', pricePoints: '', includesTaxes: false,
+    rateCash: '', ratePoints: '', priceCash: '', pricePoints: '', rateNotes: '',
     price: emptyPriceEntry(),
     refundability: null, cancelDate: '', cancelTime: '', cancellationPolicy: '', coupons: [],
   };
@@ -61,7 +61,7 @@ export function stayDraftFromElement(element: TripElement, booking: Booking | nu
     confirmationNumber: b?.confirmationNumber ?? '', loyaltyProgram: b?.loyaltyProgram ?? '',
     rateCash: str(b?.advertisedRateCash), ratePoints: str(b?.advertisedRatePoints),
     priceCash: str(b?.advertisedPriceCash), pricePoints: str(b?.advertisedPricePoints),
-    includesTaxes: Boolean(b?.advertisedIncludesTaxes),
+    rateNotes: b?.rateNotes ?? '',
     price: b ? fromDues(b) : emptyPriceEntry(),
     refundability: b?.refundability ?? null,
     cancelDate: cancelBy.slice(0, 10), cancelTime: cancelBy.length > 10 ? cancelBy.slice(11, 16) : '',
@@ -93,7 +93,7 @@ const badPoints = (v: string) => {
   return n === 'invalid' || (typeof n === 'number' && !Number.isInteger(n));
 };
 
-// A planned stay hides the cancellation fields, so they aren't validated.
+// A planned stay hides the cancellation fields and "What you'll pay", so they aren't validated.
 export function validateStayDraft(draft: StayDraft, status?: 'planned' | 'booked'): string | null {
   if (!draft.name.trim()) return 'Hotel name is required';
   if (!draft.checkInDate) return 'Check-in date is required';
@@ -106,8 +106,11 @@ export function validateStayDraft(draft: StayDraft, status?: 'planned' | 'booked
   for (const v of [draft.ratePoints, draft.pricePoints]) {
     if (badPoints(v)) return 'Points must be a whole number, 0 or more';
   }
-  const priceProblem = validatePriceEntry(draft.price);
-  if (priceProblem) return priceProblem;
+  // A planned stay hides "What you'll pay" (and its payload leaves the dues out).
+  if (status !== 'planned') {
+    const priceProblem = validatePriceEntry(draft.price);
+    if (priceProblem) return priceProblem;
+  }
   if (status !== 'planned' && draft.cancelTime && !draft.cancelDate) return 'Add a cancel-by date for the time';
   for (const c of draft.coupons) {
     if (!c.code.trim()) return 'Coupon code is required';
@@ -131,7 +134,7 @@ export function stayPayload(draft: StayDraft, status?: 'planned' | 'booked') {
     advertisedRatePoints: numOrNull(draft.ratePoints),
     advertisedPriceCash: numOrNull(draft.priceCash),
     advertisedPricePoints: numOrNull(draft.pricePoints),
-    advertisedIncludesTaxes: draft.includesTaxes,
+    rateNotes: blank(draft.rateNotes),
     ...toDues(draft.price),
     refundability: draft.refundability,
     cancelBy: draft.cancelDate ? (draft.cancelTime ? `${draft.cancelDate}T${draft.cancelTime}` : draft.cancelDate) : null,
@@ -143,6 +146,11 @@ export function stayPayload(draft: StayDraft, status?: 'planned' | 'booked') {
       bookingSite: null, siteItineraryNumber: null, confirmationNumber: null, loyaltyProgram: null,
       refundability: null, cancelBy: null, cancellationPolicy: null,
     });
+    // "What you'll pay" is not shown for a planned stay; leave any stored dues untouched.
+    delete booking.dueAtBookingCash;
+    delete booking.dueAtBookingPoints;
+    delete booking.dueLaterCash;
+    delete booking.dueLaterNotes;
   }
   if (status) booking.status = status;
   return {

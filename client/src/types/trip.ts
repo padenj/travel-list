@@ -192,6 +192,8 @@ export interface BookingMoneyFields {
   refundability?: Refundability | null;
   cancelBy?: string | null;
   cancellationPolicy?: string | null;
+  /** Rate options chosen on the booking site, e.g. "Breakfast buffet +$18/nt · Pay now". */
+  rateNotes?: string | null;
 }
 
 export type BookingStatus = 'planned' | 'booked' | 'cancelled';
