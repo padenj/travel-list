@@ -19,7 +19,7 @@ import { LodgingSection } from '../components/LodgingSection';
 import { AddLodgingDialog } from '../components/AddLodgingDialog';
 import { LodgingDetailsTab } from '../components/LodgingDetailsTab';
 import { LodgingRoomsTab } from '../components/LodgingRoomsTab';
-import { LodgingPaymentsTab } from '../components/LodgingPaymentsTab';
+import { BookingPaymentsTab } from '../components/BookingPaymentsTab';
 import '../styles/trips.css';
 
 export function TripDetailPage() {
@@ -231,7 +231,7 @@ export function TripDetailPage() {
         label: 'Payments',
         count: paymentCount,
         content: (
-          <LodgingPaymentsTab
+          <BookingPaymentsTab
             key={el.id}
             tripId={tripId}
             booking={booking}

@@ -1,12 +1,9 @@
 import { Booking, TripDestination, TripElement } from '../types/trip';
-import { FlightTotals, formatPaid, formatPrice } from './flightRows';
-import { formatMoney } from './money';
-import { dueTotals, paidTotals } from './dues';
+import { FlightTotals, formatPrice } from './flightRows';
 import { ElementStatus, bookingStatus, elementStatus } from './elementStatus';
 import { nightsBetween } from './tripDates';
-import {
-  DeadlineState, cancelDeadlineState, cancelLabel, formatQuoteMoney, formatQuotePrice, unitPrice, paymentSummary,
-} from './lodging';
+import { DeadlineState, cancelDeadlineState, cancelLabel, paymentSummary } from './lodging';
+import { bookingPriceLabel, shortDate, singleBooking, singleBookingTotals } from './bookingRows';
 
 export interface LodgingRow {
   id: string;
@@ -25,46 +22,13 @@ export interface LodgingRow {
   remaining: string | null;
 }
 
-function shortDate(ymd: string | null | undefined): string {
-  if (!ymd) return '';
-  const [y, m, d] = ymd.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}
-
-const round2 = (n: number) => Math.round(n * 100) / 100;
-
-// The row's price: the dues when any is above 0, else the quote, else what was paid.
-// A planned stay only has a quote, so its dues (copied from a duplicated stay) are ignored.
+// The row's price; see bookingPriceLabel.
 export function stayPriceLabel(b: Booking | null, nights: number | null): string {
-  if (!b) return '—';
-  const totals = bookingStatus(b) === 'planned' ? null : dueTotals(b);
-  if (totals && (totals.cash > 0 || totals.points > 0)) {
-    let label = `${formatPrice(totals.cash, totals.points)} total`;
-    const atBooking = formatPrice(b.dueAtBookingCash, b.dueAtBookingPoints);
-    const atCheckIn = b.dueLaterCash ? formatMoney(b.dueLaterCash) : '';
-    if (atBooking && atCheckIn) label += ` · ${atBooking} at booking · ${atCheckIn} at check-in`;
-    else if (atCheckIn) label += ' · at check-in';
-    if (totals.points === 0 && nights && nights > 0) label += ` (${formatMoney(round2(totals.cash / nights))}/nt)`;
-    return label;
-  }
-  const quote = formatQuotePrice(b.advertisedPriceCash, b.advertisedPricePoints);
-  const nightly = unitPrice(b, nights);
-  if (quote) return `Quote ${quote}${nightly ? ` (${formatQuoteMoney(nightly)}/nt)` : ''}`;
-  if (nightly) return `Quote ${formatQuoteMoney(nightly)}/nt`;
-  if (b.actualTotalCash || b.actualTotalPoints) return `Paid ${formatPrice(b.actualTotalCash, b.actualTotalPoints)}`;
-  return '—';
+  return bookingPriceLabel(b, nights);
 }
 
-// The stay's booking: by bookingId (the server's active booking), else the non-cancelled one linking only this stay,
-// else the last cancelled one (an archived stay).
-export function stayBooking(element: TripElement, bookings: Booking[]): Booking | null {
-  if (element.bookingId) {
-    const byId = bookings.find(b => b.id === element.bookingId);
-    if (byId) return byId;
-  }
-  const linked = bookings.filter(b => b.elementIds.length === 1 && b.elementIds[0] === element.id);
-  return linked.find(b => bookingStatus(b) !== 'cancelled') ?? linked[linked.length - 1] ?? null;
-}
+// The stay's booking; see singleBooking.
+export const stayBooking = singleBooking;
 
 export function buildLodgingRows(elements: TripElement[], bookings: Booking[], destinations: TripDestination[], now: Date = new Date()): LodgingRow[] {
   return elements
@@ -117,26 +81,5 @@ export function buildLodgingRows(elements: TripElement[], bookings: Booking[], d
 
 // Per stay: the amounts due if any are set, else the advertised total, else what was paid.
 export function lodgingTotals(elements: TripElement[], bookings: Booking[]): FlightTotals {
-  let cash = 0;
-  let points = 0;
-  for (const element of elements) {
-    if (element.elementType !== 'hotel') continue;
-    const b = stayBooking(element, bookings);
-    if (!b || bookingStatus(b) !== 'booked') continue;
-    const summary = paymentSummary(b);
-    if (summary) {
-      cash += summary.dueCash;
-      points += summary.duePoints;
-    } else if (b.advertisedPriceCash || b.advertisedPricePoints) {
-      cash += b.advertisedPriceCash ?? 0;
-      points += b.advertisedPricePoints ?? 0;
-    } else {
-      cash += b.actualTotalCash;
-      points += b.actualTotalPoints;
-    }
-  }
-  cash = Math.round(cash * 100) / 100;
-  const hotelIds = new Set(elements.filter(e => e.elementType === 'hotel').map(e => e.id));
-  const paid = paidTotals(bookings, hotelIds);
-  return { cash, points, label: formatPrice(cash, points), ...paid, paidLabel: formatPaid(paid.paidCash, paid.paidPoints) };
+  return singleBookingTotals(elements, bookings, 'hotel');
 }

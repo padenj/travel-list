@@ -247,7 +247,7 @@ Room summary (type, beds, travelers, description, room amenities) with edit and 
 
 Room form: type, beds, description, room amenities and travelers.
 
-### LodgingPaymentsTab
+### BookingPaymentsTab
 **Used in:**
   - `pages/TripDetailPage.tsx` (passed into `ElementDialog`)
 
@@ -312,7 +312,7 @@ Read-mode booking: confirmation, status badge (when not booked), traveler chips,
 ### BookingHistory
 **Used in:**
   - `BookingBlock`
-  - `LodgingPaymentsTab`
+  - `BookingPaymentsTab`
 
 Savings line for a rebooked booking ("Rebooked 1× · Saved $40.00 (fees $20.00)") and a collapsed "Previous bookings (n)" list, each with its prices, paid / refunded / cancelled line and transactions.
 
@@ -320,7 +320,7 @@ Savings line for a rebooked booking ("Rebooked 1× · Saved $40.00 (fees $20.00)
 **Used in:**
   - `BookingBlock`
   - `BookingHistory` (previous bookings)
-  - `LodgingPaymentsTab`
+  - `BookingPaymentsTab`
 
 Lists/removes transactions (date, amount, payment method; refunds get a Refund badge and show negative) for a single booking; "+ Transaction" or "+ Refund" (`addKind`) and edit open `TransactionFormModal`. Reports its transaction count via `onCountChange` and whether the modal is open via `onEditingChange`.
 

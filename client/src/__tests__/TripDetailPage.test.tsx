@@ -49,8 +49,8 @@ vi.mock('../components/LodgingRoomsTab', () => ({
     <div>{`rooms tab ${stay.id}${initialFormOpen ? ' form open' : ''}`}</div>
   ),
 }));
-vi.mock('../components/LodgingPaymentsTab', () => ({
-  LodgingPaymentsTab: ({ booking }: { booking: { id: string } | null }) => <div>{`payments tab ${booking?.id ?? 'none'}`}</div>,
+vi.mock('../components/BookingPaymentsTab', () => ({
+  BookingPaymentsTab: ({ booking }: { booking: { id: string } | null }) => <div>{`payments tab ${booking?.id ?? 'none'}`}</div>,
 }));
 vi.mock('../components/FlightSeatGrid', () => ({
   FlightSeatGrid: ({ legId }: { legId: string }) => <div>seat grid {legId}</div>,

@@ -53,6 +53,7 @@ export default defineConfig({
       'client/src/__tests__/lodging.test.ts', // Lodging labels, per-night and cancel deadline helpers
       'client/src/__tests__/lodgingDrafts.test.ts', // Stay and room form drafts
       'client/src/__tests__/lodgingRows.test.ts', // Lodging row model and totals
+      'client/src/__tests__/bookingRows.test.ts', // Price label, booking lookup and totals shared by stays and cars
       'client/src/__tests__/AddMenu.test.tsx', // Add menu (Flight / Lodging)
       'client/src/__tests__/AddLodgingDialog.test.tsx', // Add lodging dialog
       'client/src/__tests__/LodgingStayForm.test.tsx', // Stay form, booked vs planned
@@ -61,7 +62,7 @@ export default defineConfig({
       'client/src/__tests__/LodgingDetailsTab.test.tsx', // Stay details tab
       'client/src/__tests__/RoomForm.test.tsx', // Room form (beds, amenities, coupons)
       'client/src/__tests__/LodgingRoomsTab.test.tsx', // Rooms tab and room blocks
-      'client/src/__tests__/LodgingPaymentsTab.test.tsx', // Payments tab summary
+      'client/src/__tests__/BookingPaymentsTab.test.tsx', // Payments tab summary (stays and cars)
       'client/src/__tests__/LodgingSection.test.tsx', // Lodging section rows
       'client/src/__tests__/HourPicker.test.tsx', // Hour chips + other select
       'client/src/__tests__/priceEntry.test.ts', // Due at booking / at check-in + first payment helpers

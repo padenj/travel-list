@@ -7,8 +7,9 @@ import { paymentSummary } from '../utils/lodging';
 import { formatPrice } from '../utils/flightRows';
 import { bookingStatus } from '../utils/elementStatus';
 import { previousBookingLine } from '../utils/bookingChain';
+import { BookingLabels, STAY_LABELS } from '../utils/bookingLabels';
 
-interface LodgingPaymentsTabProps {
+interface BookingPaymentsTabProps {
   tripId: string;
   booking: Booking | null;
   /** The whole trip's bookings, for the rebook history. */
@@ -18,17 +19,22 @@ interface LodgingPaymentsTabProps {
   onChanged: () => void;
   onCountChange: (count: number) => void;
   onEditingChange: (editing: boolean) => void;
+  /** Stay wording by default ("Remaining $X at check-in"). */
+  labels?: BookingLabels;
+  /** "stay" or "car rental". */
+  noun?: string;
 }
 
-export function LodgingPaymentsTab({
+export function BookingPaymentsTab({
   tripId, booking, bookings = [], elements = [], refreshKey, onChanged, onCountChange, onEditingChange,
-}: LodgingPaymentsTabProps) {
+  labels = STAY_LABELS, noun = 'stay',
+}: BookingPaymentsTabProps) {
   if (!booking) {
-    return <Text size="sm" c="dimmed">Save the stay details to start recording payments.</Text>;
+    return <Text size="sm" c="dimmed">{`Save the ${noun} details to start recording payments.`}</Text>;
   }
 
   const status = bookingStatus(booking);
-  const summary = status === 'booked' ? paymentSummary(booking) : null;
+  const summary = status === 'booked' ? paymentSummary(booking, labels.later) : null;
 
   let header: ReactNode;
   if (status === 'cancelled') {
