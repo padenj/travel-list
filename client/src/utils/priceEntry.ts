@@ -100,15 +100,25 @@ export function todayLocal(now: Date = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-// "Also record payment" state used while creating a booking.
+// "Also record payment" state used while creating a booked booking.
 export interface FirstPaymentDraft {
   enabled: boolean;
   transactionDate: string;
   paymentMethodId: string | null;
+  amountCash: string;
+  amountPoints: string;
+  /** False → the amounts follow the due at booking. */
+  amountEdited: boolean;
+}
+
+// The part of a booking's dues that "Also record payment" follows.
+export interface DueAtBooking {
+  dueAtBookingCash: number | null;
+  dueAtBookingPoints: number | null;
 }
 
 export function emptyFirstPayment(now: Date = new Date()): FirstPaymentDraft {
-  return { enabled: true, transactionDate: todayLocal(now), paymentMethodId: null };
+  return { enabled: true, transactionDate: todayLocal(now), paymentMethodId: null, amountCash: '', amountPoints: '', amountEdited: false };
 }
 
 export function firstTransactionPayload(first: FirstPaymentDraft, price: PriceEntryValue): FirstTransactionPayload | undefined {
@@ -123,4 +133,39 @@ export function firstTransactionForDues(
 ): FirstTransactionPayload | undefined {
   if (!first.enabled || !((dues.dueAtBookingCash ?? 0) > 0 || (dues.dueAtBookingPoints ?? 0) > 0)) return undefined;
   return { transactionDate: first.transactionDate || todayLocal(), paymentMethodId: first.paymentMethodId };
+}
+
+const shownDue = (n: number | null) => (n != null && n > 0 ? String(n) : '');
+
+// What the amount fields show: the typed amounts, or the due at booking while not edited.
+export function firstPaymentAmounts(first: FirstPaymentDraft, dues: DueAtBooking): { cash: string; points: string } {
+  if (first.amountEdited) return { cash: first.amountCash, points: first.amountPoints };
+  return { cash: shownDue(dues.dueAtBookingCash), points: shownDue(dues.dueAtBookingPoints) };
+}
+
+// Same rules and messages as the server's parseFirstTransaction; blank amounts count as 0.
+export function validateFirstPayment(first: FirstPaymentDraft): string | null {
+  if (!first.enabled || !first.amountEdited) return null;
+  const cashText = first.amountCash.trim();
+  const pointsText = first.amountPoints.trim();
+  const amountCash = cashText ? Number(cashText) : 0;
+  const amountPoints = pointsText ? Number(pointsText) : 0;
+  if (!Number.isFinite(amountCash) || amountCash < 0) return 'Payment amount must be 0 or more';
+  if (!Number.isInteger(amountPoints) || amountPoints < 0) return 'Payment points must be a whole number, 0 or more';
+  if (amountCash === 0 && amountPoints === 0) return 'Enter a payment amount';
+  return null;
+}
+
+// The `firstTransaction` to send, or undefined. Typed amounts are sent as given; otherwise the amounts are left out
+// (the server records the due at booking) and nothing is sent when nothing is due at booking.
+export function firstTransactionFor(first: FirstPaymentDraft, dues: DueAtBooking): FirstTransactionPayload | undefined {
+  if (!first.enabled) return undefined;
+  const base = { transactionDate: first.transactionDate || todayLocal(), paymentMethodId: first.paymentMethodId };
+  if (first.amountEdited) {
+    if (validateFirstPayment(first)) return undefined;
+    const amountCash = first.amountCash.trim() ? round2(Number(first.amountCash)) : 0;
+    const amountPoints = first.amountPoints.trim() ? Number(first.amountPoints) : 0;
+    return { ...base, amountCash, amountPoints };
+  }
+  return (dues.dueAtBookingCash ?? 0) > 0 || (dues.dueAtBookingPoints ?? 0) > 0 ? base : undefined;
 }

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   emptyPriceEntry, toDues, fromDues, validatePriceEntry, duesLine, hasDueAtBooking, dueAtBookingLabel,
-  todayLocal, emptyFirstPayment, firstTransactionPayload, firstTransactionForDues, PriceEntryValue,
+  todayLocal, emptyFirstPayment, firstPaymentAmounts, validateFirstPayment, firstTransactionFor, DueAtBooking, PriceEntryValue,
 } from '../utils/priceEntry';
 import { dueTotals } from '../utils/dues';
 
@@ -83,26 +83,54 @@ describe('summaries', () => {
 });
 
 describe('first payment', () => {
+  const first = { ...emptyFirstPayment(new Date(2027, 0, 5)), paymentMethodId: 'pm1' };
+  const due = (cash: number | null, points: number | null = null): DueAtBooking => ({ dueAtBookingCash: cash, dueAtBookingPoints: points });
+  const typed = (amountCash: string, amountPoints = '') => ({ ...first, amountEdited: true, amountCash, amountPoints });
+
   it('todayLocal formats the local date', () => {
     expect(todayLocal(new Date(2027, 0, 5, 23, 30))).toBe('2027-01-05');
   });
 
-  it('builds the payload only when enabled and something is due at booking', () => {
-    const first = { ...emptyFirstPayment(new Date(2027, 0, 5)), paymentMethodId: 'pm1' };
-    expect(first).toMatchObject({ enabled: true, transactionDate: '2027-01-05' });
-    const due = entry({ atBookingCash: '100' });
-    expect(firstTransactionPayload(first, due)).toEqual({ transactionDate: '2027-01-05', paymentMethodId: 'pm1' });
-    expect(firstTransactionPayload({ ...first, enabled: false }, due)).toBeUndefined();
-    expect(firstTransactionPayload(first, entry({ atCheckInCash: '100' }))).toBeUndefined();
+  it('starts enabled, dated today, following the due at booking', () => {
+    expect(first).toEqual({
+      enabled: true, transactionDate: '2027-01-05', paymentMethodId: 'pm1', amountCash: '', amountPoints: '', amountEdited: false,
+    });
   });
-});
 
-describe('firstTransactionForDues', () => {
-  it('returns a payload only when enabled and something is due', () => {
-    const first = { enabled: true, transactionDate: '2027-01-05', paymentMethodId: 'pm1' };
-    expect(firstTransactionForDues(first, { dueAtBookingCash: 10, dueAtBookingPoints: null }))
-      .toEqual({ transactionDate: '2027-01-05', paymentMethodId: 'pm1' });
-    expect(firstTransactionForDues(first, { dueAtBookingCash: null, dueAtBookingPoints: 0 })).toBeUndefined();
-    expect(firstTransactionForDues({ ...first, enabled: false }, { dueAtBookingCash: 10, dueAtBookingPoints: null })).toBeUndefined();
+  it('firstPaymentAmounts follows the due at booking until edited', () => {
+    expect(firstPaymentAmounts(first, due(1250, 9000))).toEqual({ cash: '1250', points: '9000' });
+    expect(firstPaymentAmounts(first, due(null, 0))).toEqual({ cash: '', points: '' });
+    expect(firstPaymentAmounts(typed('500'), due(746.58))).toEqual({ cash: '500', points: '' });
+  });
+
+  it('validateFirstPayment checks typed amounts only, with the server messages', () => {
+    expect(validateFirstPayment(first)).toBeNull();
+    expect(validateFirstPayment(typed('500'))).toBeNull();
+    expect(validateFirstPayment(typed('', '40000'))).toBeNull();
+    expect(validateFirstPayment(typed('-1'))).toBe('Payment amount must be 0 or more');
+    expect(validateFirstPayment(typed('', '1.5'))).toBe('Payment points must be a whole number, 0 or more');
+    expect(validateFirstPayment(typed('0', '0'))).toBe('Enter a payment amount');
+    expect(validateFirstPayment(typed(''))).toBe('Enter a payment amount');
+    expect(validateFirstPayment({ ...typed('-1'), enabled: false })).toBeNull();
+  });
+
+  it('firstTransactionFor sends no amounts while following the due at booking', () => {
+    expect(firstTransactionFor(first, due(746.58))).toEqual({ transactionDate: '2027-01-05', paymentMethodId: 'pm1' });
+    expect(firstTransactionFor(first, due(null, 9000))).toEqual({ transactionDate: '2027-01-05', paymentMethodId: 'pm1' });
+    expect(firstTransactionFor(first, due(null))).toBeUndefined();
+    expect(firstTransactionFor(first, due(0, 0))).toBeUndefined();
+    expect(firstTransactionFor({ ...first, enabled: false }, due(746.58))).toBeUndefined();
+  });
+
+  it('firstTransactionFor sends typed amounts, even when nothing is due at booking', () => {
+    expect(firstTransactionFor(typed('500'), due(746.58)))
+      .toEqual({ transactionDate: '2027-01-05', paymentMethodId: 'pm1', amountCash: 500, amountPoints: 0 });
+    expect(firstTransactionFor(typed('10.126'), due(null))).toMatchObject({ amountCash: 10.13, amountPoints: 0 });
+    expect(firstTransactionFor(typed('', '40000'), due(null))).toMatchObject({ amountCash: 0, amountPoints: 40000 });
+    expect(firstTransactionFor(typed('0'), due(746.58))).toBeUndefined();
+  });
+
+  it('falls back to today when the date is blank', () => {
+    expect(firstTransactionFor({ ...first, transactionDate: '' }, due(10))?.transactionDate).toBe(todayLocal());
   });
 });

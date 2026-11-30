@@ -311,6 +311,9 @@ export type MarkBookedPayload = Omit<LifecycleBookingPayload, 'travelerIds'>;
 export interface FirstTransactionPayload {
   transactionDate: string;
   paymentMethodId?: string | null;
+  /** Only sent when the user typed an amount; otherwise the server records the due at booking. */
+  amountCash?: number | null;
+  amountPoints?: number | null;
 }
 
 export interface PaymentMethod {

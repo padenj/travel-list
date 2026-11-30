@@ -10,7 +10,7 @@ vi.mock('../api/paymentMethodApi', () => ({
 
 import { FirstPaymentFields } from '../components/FirstPaymentFields';
 
-const draft = { enabled: true, transactionDate: '2027-01-05', paymentMethodId: null };
+const draft = { enabled: true, transactionDate: '2027-01-05', paymentMethodId: null, amountCash: '', amountPoints: '', amountEdited: false };
 
 describe('FirstPaymentFields', () => {
   afterEach(() => cleanup());
