@@ -82,6 +82,7 @@ export default defineConfig({
       'client/src/__tests__/bookingDraft.test.ts', // Booking half of the stay and car forms
       'client/src/__tests__/carRental.test.ts', // Car class/location options, rental days and labels
       'client/src/__tests__/carDraft.test.ts', // Car form draft, validation and payload
+      'client/src/__tests__/carRows.test.ts', // Trip page car rows and totals
       'src/**/*.test.{ts,tsx}',           // Frontend unit tests
       'server/**/*.test.ts',              // Backend unit tests
       'tests/integration/**/*.test.ts',   // Integration tests
