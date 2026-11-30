@@ -138,7 +138,7 @@ One card per trip with Set as active, Edit (one-destination trips), Destinations
 **Used in:**
   - `pages/TripDetailPage.tsx`
 
-Compact flights table (CSS grid) that reflows to cards on mobile; shows legs, layovers, per-person price and totals.
+Compact flights table (CSS grid) that reflows to cards on mobile; shows legs, layovers and per-person price. The header shows `Total …` (booked bookings) and `Paid …` (`paidLabel`: net paid over every linked booking, any status); flight rows show no Paid.
 
 ### ElementDialog
 **Used in:**
@@ -180,21 +180,20 @@ Header "+ Add" menu with Flight and Lodging items.
 **Used in:**
   - `pages/TripDetailPage.tsx`
 
-Lodging rows and total on the trip page. Planned stays show a Planned badge and a dimmed price; cancelled and dismissed stays sit under a collapsed "Archived (n)" toggle.
+Lodging rows on the trip page, with `Total …` and `Paid …` (`paidLabel`) in the header. The price column comes from `stayPriceLabel`: "$846.58 total · $746.58 at booking · $100.00 at check-in ($141.10/nt)" from the dues, else "Quote $747 ($111/nt)", else "Paid $X". The second line shows destination · cancel deadline · Paid · Remaining. Planned stays show a Planned badge and a dimmed price; cancelled and dismissed stays sit under a collapsed "Archived (n)" toggle.
 
 ### LodgingStayForm
 **Used in:**
   - `AddLodgingDialog`
   - `LodgingDetailsTab`
 
-Stay fields shared by add and edit: hotel, check-in/out hours (`HourPicker`), booking references, advertised nightly and total price, coupons, `PriceEntry` (what you'll pay), cancellation, property amenities and notes. With `planned` the booking and cancellation sections are hidden and the price is titled "Estimated price". The booking, price and cancellation sections come from `StayBookingFields`. Drafts are validated with `validateStayDraft(draft, status?)` in `utils/stayDraft.ts`.
+Stay fields shared by add and edit: hotel, check-in/out hours (`HourPicker`), booking references, the quote (total, nightly, rate options, coupons), `PriceEntry` (what you'll pay), cancellation, property amenities and notes. With `planned` the booking and cancellation sections and "What you'll pay" are hidden, so only the quote is shown. The booking, price and cancellation sections come from `StayBookingFields`. Drafts are validated with `validateStayDraft(draft, status?)` in `utils/stayDraft.ts`.
 
 ### PriceEntry
 **Used in:**
-  - `LodgingStayForm`
-  - `BookingForm`
+  - `StayBookingFields` (`StayPriceSection`, booked stays only)
 
-"What you'll pay": total price (cash/points), Pay at Booking | Check-in, the other-time amount and a check-in note, with a preview line. Values convert to/from the stored dues with `utils/priceEntry.ts`.
+"What you'll pay": due at booking (cash/points), due at check-in (cash) and a check-in note, with a preview line ("Total … · At booking … · At check-in … (note)"). Nothing is derived from another field. Values convert to/from the stored dues with `utils/priceEntry.ts`.
 
 ### PaymentMethodSelect
 **Used in:**
@@ -209,7 +208,7 @@ Searchable family payment-method picker with an inline "+ New payment method…"
   - `BookingForm` (create, booked only)
   - `NewBookingFields` (rebook and mark as booked)
 
-"Also record payment" checkbox with payment date and method; shown while creating when something is due at booking. Sent as `firstTransaction`.
+"Also record payment" checkbox with amount (cash/points), payment date and method; shown for every booked create. The amounts follow the due at booking (`dues` prop) until the user types one, then keep the typed value. Typed amounts are checked inline. Sent as `firstTransaction` via `firstTransactionFor`, with amounts only when typed.
 
 ### SettingsPaymentMethods
 **Used in:**
@@ -227,7 +226,7 @@ Creates a stay with its booking: a Planned | Booked toggle (Planned hides bookin
 **Used in:**
   - `pages/TripDetailPage.tsx` (passed into `ElementDialog`)
 
-Stay read view (maps, phone, website, booking references, price, payment schedule, cancellation, amenities, coupons) with edit and delete; reports dirty state. Shows the stay's status and its actions: Mark as booked / Not booking this (planned), Rebook / Cancel stay (booked), Undo cancel (cancelled), Restore (dismissed), and Duplicate. Edit is hidden for archived stays.
+Stay read view (maps, phone, website, booking references, quote line "Quote $747 total · $111/nt · <rate options>", payment schedule titled "What you'll pay" (hidden for planned stays), cancellation, amenities, coupons) with edit and delete; reports dirty state. Shows the stay's status and its actions: Mark as booked / Not booking this (planned), Rebook / Cancel stay (booked), Undo cancel (cancelled), Restore (dismissed), and Duplicate. Edit is hidden for archived stays.
 
 ### LodgingRoomsTab
 **Used in:**
@@ -425,7 +424,7 @@ Per-person price (points + cash) for each ticked flight, "Adjust per traveler" o
   - `LodgingStayForm`
   - `NewBookingFields` (stays)
 
-Exports `FormSection`, `StayBookingSection` (site, itinerary, confirmation, loyalty), `StayPriceSection` (advertised prices + `PriceEntry`) and `StayCancellationSection`.
+Exports `FormSection`, `StayBookingSection` (site, itinerary, confirmation, loyalty), `StayPriceSection` (Quote: total and nightly cash/points, rate options, coupons; then `PriceEntry` unless `planned`) and `StayCancellationSection`.
 
 ### CancelFields
 **Used in:**
@@ -446,7 +445,7 @@ Cancellation date, "No refund yet", refund cash/points, refund date, refund-to p
   - `RebookModal`
   - `MarkBookedModal`
 
-New-booking inputs: confirmation number plus `JourneyPriceGrid` for flights, or the stay booking sections for stays, plus "Also record payment". Takes a `previousTotal` prop (the "Was …" hint when rebooking) and falls back to `legacyTotalLabel` for bookings with only a legacy total. Drafts are built and validated by `utils/newBookingDraft.ts` (`validateNewBooking(..., { requirePrice })`; a flight price is required when rebooking, optional when marking booked).
+New-booking inputs: confirmation number plus `JourneyPriceGrid` for flights, or the stay booking sections for stays, plus "Also record payment" (always shown; its amounts follow `newBookingDues`). Takes a `previousTotal` prop (the "Was …" hint when rebooking) and falls back to `legacyTotalLabel` for bookings with only a legacy total. Drafts are built and validated by `utils/newBookingDraft.ts` (`validateNewBooking(..., { requirePrice })`; a flight price is required when rebooking, optional when marking booked).
 
 ### RebookModal
 **Used in:**

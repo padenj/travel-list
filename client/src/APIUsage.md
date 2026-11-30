@@ -157,7 +157,8 @@ Keep this checklist updated as you complete migration verification and removal s
   - not used by the UI (kept for API completeness)
 - `listBookingTransactions`, `addBookingTransaction`, `updateBookingTransaction`, `deleteBookingTransaction`:
   - client/src/components/BookingTransactionList.tsx (rendered inside `BookingBlock.tsx`, `BookingHistory.tsx` and `LodgingPaymentsTab.tsx`; add/edit send `paymentMethodId` and `kind` — `payment` or `refund`)
-- `createElement` / `createBooking` also accept `firstTransaction` (see `AddLodgingDialog.tsx`, `BookingForm.tsx`).
+- `createElement`, `createBooking`, `rebookBooking` and `markBooked` also accept `firstTransaction`, built by `firstTransactionFor` in `utils/priceEntry.ts` (see `AddLodgingDialog.tsx`, `BookingForm.tsx`, `utils/newBookingDraft.ts`): `{ transactionDate, paymentMethodId }`, plus `amountCash` / `amountPoints` only when the user typed an amount under "Also record payment".
+- Stay payloads (`stayPayload` in `utils/stayDraft.ts`) send `rateNotes` and no longer send `payAt` or `advertisedIncludesTaxes`; a planned stay's payload leaves the dues out.
 
 ### Payment methods (`client/src/api/paymentMethodApi.ts`)
 - `paymentMethodApi.list`:
