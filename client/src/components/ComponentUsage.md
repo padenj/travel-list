@@ -189,6 +189,12 @@ Lodging rows on the trip page, with `Total …` and `Paid …` (`paidLabel`) in 
 
 Stay fields shared by add and edit: hotel, check-in/out hours (`HourPicker`), booking references, the quote (total, nightly, rate options, coupons), `PriceEntry` (what you'll pay), cancellation, property amenities and notes. With `planned` the booking and cancellation sections and "What you'll pay" are hidden, so only the quote is shown. The booking, price and cancellation sections come from `BookingFields`. Drafts are validated with `validateStayDraft(draft, status?)` in `utils/stayDraft.ts`.
 
+### CarRentalForm
+**Used in:**
+  - (none yet; `AddCarRentalDialog` and `CarDetailsTab` will use it)
+
+Car rental fields shared by add and edit: company, car class chips (including "Agent's choice"), example model, drivers (checkboxes with a primary driver radio and "+ New traveler"), destination, pickup and return date/time and location (on airport / shuttle / not airport, airport code, address, phone, "Return to the same location"), then the booking, price and cancellation sections from `BookingFields` with the car wording (`CAR_LABELS`), the actual car (`showActualCar`) and notes. With `planned` the booking and cancellation sections and "What you'll pay" are hidden. Drafts are validated with `validateCarDraft` in `utils/carDraft.ts`.
+
 ### PriceEntry
 **Used in:**
   - `BookingFields` (`PriceSection`, booked stays only)
