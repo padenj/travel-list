@@ -159,6 +159,19 @@ describe('LodgingDetailsTab', () => {
     expect(onChanged).toHaveBeenCalled();
   });
 
+  it('planned stay: hides the stored dues, which the planned form cannot edit', () => {
+    renderTab({ booking: { ...booking, status: 'planned', confirmationNumber: null } });
+    expect(screen.queryByText('Estimated price')).toBeNull();
+    expect(screen.queryByText("What you'll pay")).toBeNull();
+    expect(screen.queryByText(/Resort fee/)).toBeNull();
+  });
+
+  it('booked stay: shows what you\'ll pay', () => {
+    renderTab();
+    expect(screen.getByText("What you'll pay")).toBeTruthy();
+    expect(screen.getByText(/Resort fee/)).toBeTruthy();
+  });
+
   it('cancelled stay: status line, Undo cancel, no edit', async () => {
     vi.mocked(tripApi.uncancelBooking).mockResolvedValue({} as any);
     const onChanged = vi.fn();

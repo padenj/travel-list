@@ -290,7 +290,7 @@ export function LodgingDetailsTab({
         </Section>
       )}
       {price && <Section title="Price"><Text size="sm">{price}</Text></Section>}
-      {payment && <Section title={status === 'planned' ? 'Estimated price' : "What you'll pay"}><Text size="sm">{payment}</Text></Section>}
+      {payment && status !== 'planned' && <Section title="What you'll pay"><Text size="sm">{payment}</Text></Section>}
       {(cancel || booking?.cancellationPolicy) && (
         <Section title="Cancellation">
           {cancel && (
