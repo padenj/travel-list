@@ -1,0 +1,94 @@
+import { KeyboardEvent, useState } from 'react';
+import { Badge, Button, Text } from '@mantine/core';
+import { IconCar } from '@tabler/icons-react';
+import { CarRow } from '../utils/carRows';
+import { ELEMENT_STATUS_COLOR, ELEMENT_STATUS_LABEL, isArchived } from '../utils/elementStatus';
+import classes from './LodgingSection.module.css';
+
+interface CarRentalSectionProps {
+  rows: CarRow[];
+  totalLabel: string;
+  /** Paid across the section's bookings; '' hides it. */
+  paidLabel?: string;
+  onOpen: (elementId: string) => void;
+}
+
+// The trip page's Cars section; same layout as Lodging, with the pickup location on the sub-line.
+export function CarRentalSection({ rows, totalLabel, paidLabel = '', onOpen }: CarRentalSectionProps) {
+  const [showArchived, setShowArchived] = useState(false);
+  const active = rows.filter(row => !isArchived(row.status));
+  const archived = rows.filter(row => isArchived(row.status));
+  const summary = [totalLabel && `Total ${totalLabel}`, paidLabel && `Paid ${paidLabel}`].filter(Boolean).join(' · ');
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>, id: string) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      onOpen(id);
+    }
+  };
+
+  const renderRow = (row: CarRow, index: number) => (
+    <div
+      key={row.id}
+      className={`${classes.grid} ${classes.row}`}
+      data-tone={index % 2 === 0 ? 'a' : 'b'}
+      role="button"
+      tabIndex={0}
+      aria-label={`Open ${row.name}`}
+      onClick={() => onOpen(row.id)}
+      onKeyDown={event => handleKeyDown(event, row.id)}
+    >
+      <span className={`${classes.name} ${classes.strong}`}>{row.name}</span>
+      <span className={classes.date}>{row.dateLabel}</span>
+      <span className={`${classes.price} ${row.status === 'booked' ? '' : classes.muted}`}>{row.priceLabel}</span>
+      <span className={classes.confirm}>{row.confirmation}</span>
+      <span className={`${classes.badges} ${classes.badgeList}`}>
+        {row.status !== 'booked' && (
+          <Badge size="sm" variant="light" tt="none" color={ELEMENT_STATUS_COLOR[row.status]}>{ELEMENT_STATUS_LABEL[row.status]}</Badge>
+        )}
+      </span>
+      {(row.locationLabel || row.destination || row.deadline || row.paid || row.remaining) && (
+        <span className={classes.sub}>
+          {row.locationLabel && <span>{row.locationLabel}</span>}
+          {row.destination && (
+            <Badge size="sm" variant="light" tt="none" color={row.destination.color ?? 'gray'}>{row.destination.name}</Badge>
+          )}
+          {row.deadline && (
+            <span className={classes.deadline} data-state={row.deadline.state}>{row.deadline.label}</span>
+          )}
+          {row.paid && <span className={classes.paid}>{row.paid}</span>}
+          {row.remaining && <span className={classes.remaining}>{row.remaining}</span>}
+        </span>
+      )}
+    </div>
+  );
+
+  return (
+    <section aria-label="Cars" className={classes.section}>
+      <div className={classes.band}>
+        <Text fw={700} className={classes.bandTitle}>
+          <IconCar size={16} aria-hidden /> Cars ({active.length})
+        </Text>
+        {summary && <Text size="sm" c="dimmed">{summary}</Text>}
+      </div>
+
+      <div className={`${classes.grid} ${classes.columns}`} aria-hidden>
+        <span className={classes.name}>Car</span>
+        <span className={classes.date}>Dates</span>
+        <span className={classes.price}>Price</span>
+        <span className={classes.confirm}>Confirm #</span>
+      </div>
+
+      {active.map(renderRow)}
+
+      {archived.length > 0 && (
+        <div className={classes.archived}>
+          <Button variant="subtle" size="compact-xs" aria-expanded={showArchived} onClick={() => setShowArchived(open => !open)}>
+            {`Archived (${archived.length})`}
+          </Button>
+        </div>
+      )}
+      {showArchived && archived.map(renderRow)}
+    </section>
+  );
+}

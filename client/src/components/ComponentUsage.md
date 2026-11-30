@@ -182,6 +182,12 @@ Header "+ Add" menu with Flight and Lodging items.
 
 Lodging rows on the trip page, with `Total …` and `Paid …` (`paidLabel`) in the header. The price column comes from `stayPriceLabel`: "$846.58 total · $746.58 at booking · $100.00 at check-in ($141.10/nt)" from the dues, else "Quote $747 ($111/nt)", else "Paid $X". The second line shows destination · cancel deadline · Paid · Remaining. Planned stays show a Planned badge and a dimmed price; cancelled and dismissed stays sit under a collapsed "Archived (n)" toggle.
 
+### CarRentalSection
+**Used in:**
+  - (none yet; the trip page will render it)
+
+Cars rows on the trip page, reusing the Lodging layout, with `Total …` and `Paid …` (`paidLabel`) in the header. The second line shows pickup location · destination · cancel deadline · Paid · Remaining. Planned cars show a Planned badge and a dimmed price; cancelled and dismissed cars sit under a collapsed "Archived (n)" toggle.
+
 ### LodgingStayForm
 **Used in:**
   - `AddLodgingDialog`

@@ -87,6 +87,7 @@ export default defineConfig({
       'client/src/__tests__/CarRentalForm.test.tsx', // Car form: class, drivers, locations, one-way, planned
       'client/src/__tests__/AddCarRentalDialog.test.tsx', // Add car rental: booked/planned, payload, discard guard
       'client/src/__tests__/CarDetailsTab.test.tsx', // Car details read view, edit, delete and lifecycle actions
+      'client/src/__tests__/CarRentalSection.test.tsx', // Trip page Cars section
       'src/**/*.test.{ts,tsx}',           // Frontend unit tests
       'server/**/*.test.ts',              // Backend unit tests
       'tests/integration/**/*.test.ts',   // Integration tests
