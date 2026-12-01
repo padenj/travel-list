@@ -240,6 +240,12 @@ Car rental fields shared by add and edit: company, car class chips (including "A
 
 Searchable family payment-method picker with an inline "+ New payment method…" option.
 
+### ExpenseCategorySelect
+**Used in:**
+  - `ActivityForm`
+
+Family expense-category picker built on `ResponsiveSelect`; hides Cash withdrawal and archived categories (unless currently selected). Optional `clearable` for "Uncategorized".
+
 ### LoyaltyProgramSelect
 **Used in:**
   - `BookingForm`

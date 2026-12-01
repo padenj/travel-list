@@ -2,7 +2,7 @@
 /* @vitest-environment jsdom */
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { useState } from 'react';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
 import { ActivityForm } from '../components/ActivityForm';
@@ -11,6 +11,15 @@ import { TripParticipant } from '../types/trip';
 
 vi.mock('../api/loyaltyProgramApi', () => ({
   loyaltyProgramApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
+vi.mock('../api/expenseCategoryApi', () => ({
+  expenseCategoryApi: {
+    list: vi.fn().mockResolvedValue([
+      { id: 'tickets', name: 'Tickets', position: 0, systemKey: null, archived: false, transactionCount: 0, createdAt: '', updatedAt: '' },
+      { id: 'fun', name: 'Activities / Entertainment', position: 1, systemKey: null, archived: false, transactionCount: 0, createdAt: '', updatedAt: '' },
+      { id: 'gas', name: 'Gas', position: 2, systemKey: null, archived: false, transactionCount: 0, createdAt: '', updatedAt: '' },
+    ]),
+  },
 }));
 
 const people: TripParticipant[] = [
@@ -27,6 +36,8 @@ function Harness({ planned = false, participants = people }: { planned?: boolean
 }
 
 const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
+// Mantine's Select keeps its listbox mounted in tests, so the label matches the list too.
+const categoryInput = () => screen.getByRole('textbox', { name: 'Category' }) as HTMLInputElement;
 
 describe('ActivityForm', { timeout: 30000 }, () => {
   afterEach(() => cleanup());
@@ -78,5 +89,17 @@ describe('ActivityForm', { timeout: 30000 }, () => {
   it('explains where travelers come from when the trip has none', () => {
     renderWithMantine(<Harness participants={[]} />);
     expect(screen.getByText("Add travelers to the trip to choose who's going.")).toBeTruthy();
+  });
+
+  it('defaults the category by kind until one is picked', async () => {
+    renderWithMantine(<Harness />);
+    await waitFor(() => expect(categoryInput().value).toBe('Tickets'));
+    await userEvent.click(screen.getByRole('radio', { name: 'Tour' }));
+    expect(categoryInput().value).toBe('Activities / Entertainment');
+    await userEvent.click(categoryInput());
+    await userEvent.click(await screen.findByRole('option', { name: 'Gas' }));
+    expect(latest).toMatchObject({ categoryId: 'gas', categoryEdited: true });
+    await userEvent.click(screen.getByRole('radio', { name: 'Ticket' }));
+    expect(categoryInput().value).toBe('Gas');
   });
 });

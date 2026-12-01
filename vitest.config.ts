@@ -11,6 +11,7 @@ export default defineConfig({
     include: [
       'client/src/__tests__/TransactionFormModal.test.tsx', // Add/edit transaction modal
       'client/src/__tests__/ResponsiveSelect.test.tsx', // Native picker on mobile
+      'client/src/__tests__/ExpenseCategorySelect.test.tsx', // Category picker
       'client/src/__tests__/SplitRailLayout.settings.test.tsx', // Settings nav per role
       'client/src/__tests__/AddDestinationDialog.test.tsx', // Destination create/edit with member moves
       'client/src/__tests__/TripPackingSection.test.tsx', // Trip page packing cards

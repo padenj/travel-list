@@ -207,6 +207,7 @@ Direct `fetch` uses (bypass `api.ts`):
 ### Expense categories (`client/src/api/expenseCategoryApi.ts`)
 - `expenseCategoryApi.list(true)`, `create`, `update`, `remove`:
   - client/src/components/SettingsExpenseCategories.tsx
+  - client/src/components/ExpenseCategorySelect.tsx (`list(true)`)
 
 ---
 Generated automatically.

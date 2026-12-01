@@ -29,4 +29,14 @@ describe('ResponsiveSelect', () => {
     renderWithMantine(<ResponsiveSelect label="Refundability" placeholder="Choose" clearable data={data} value={null} onChange={vi.fn()} />);
     expect(screen.getByPlaceholderText('Choose').tagName).toBe('INPUT');
   });
+
+  it('shows an error on both pickers', () => {
+    renderWithMantine(<ResponsiveSelect label="Category" data={data} value={null} onChange={vi.fn()} error="Choose a category" />);
+    expect(screen.getByText('Choose a category')).toBeTruthy();
+    cleanup();
+    setMobileViewport(true);
+    renderWithMantine(<ResponsiveSelect label="Category" data={data} value={null} onChange={vi.fn()} error="Choose a category" required />);
+    expect(screen.getByText('Choose a category')).toBeTruthy();
+    expect((screen.getByLabelText(/Category/) as HTMLSelectElement).required).toBe(true);
+  });
 });

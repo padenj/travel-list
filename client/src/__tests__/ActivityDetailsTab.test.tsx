@@ -20,6 +20,7 @@ vi.mock('../api/paymentMethodApi', () => ({
 vi.mock('../api/loyaltyProgramApi', () => ({
   loyaltyProgramApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
 }));
+vi.mock('../api/expenseCategoryApi', () => ({ expenseCategoryApi: { list: vi.fn().mockResolvedValue([]) } }));
 vi.mock('../components/CancelBookingModal', () => ({
   CancelBookingModal: ({ booking, onCancelled }: { booking: Booking; onCancelled: (b: Booking) => void }) => (
     <button type="button" onClick={() => onCancelled(booking)}>mock confirm cancel</button>
