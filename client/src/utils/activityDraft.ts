@@ -108,7 +108,7 @@ export function activityDues(draft: ActivityDraft): DueAtBooking {
 
 // Same rules as the server (validateActivity). A planned activity hides "What you'll pay" and cancellation, so they aren't checked.
 export function validateActivityDraft(draft: ActivityDraft, planned: boolean): string | null {
-  if (!draft.name.trim()) return 'Name is required';
+  if (!draft.name.trim()) return 'Title is required';
   if (!draft.startDate) return 'Start date is required';
   if (draft.endDate && draft.endDate < draft.startDate) return "End date can't be before the start date";
   if ((!draft.endDate || draft.endDate === draft.startDate) && draft.startTime && draft.endTime && draft.endTime < draft.startTime) {

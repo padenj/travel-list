@@ -45,7 +45,7 @@ describe('activityDraft', () => {
   });
 
   it.each([
-    [{ name: ' ' }, 'Name is required'],
+    [{ name: ' ' }, 'Title is required'],
     [{ startDate: '' }, 'Start date is required'],
     [{ endDate: '2027-05-07' }, "End date can't be before the start date"],
     [{ startTime: '20:00', endTime: '19:00' }, "End time can't be before the start time"],
