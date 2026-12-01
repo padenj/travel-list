@@ -65,6 +65,7 @@ export default defineConfig({
       'client/src/__tests__/LodgingRoomsTab.test.tsx', // Rooms tab and room blocks
       'client/src/__tests__/LodgingPaymentsTab.test.tsx', // Payments tab summary
       'client/src/__tests__/LodgingSection.test.tsx', // Lodging section rows
+      'client/src/__tests__/ActivitiesSection.test.tsx', // Activities section rows
       'client/src/__tests__/HourPicker.test.tsx', // Hour chips + other select
       'client/src/__tests__/priceEntry.test.ts', // Due at booking / at check-in + first payment helpers
       'client/src/__tests__/PaymentMethodSelect.test.tsx', // Payment method picker with inline add
