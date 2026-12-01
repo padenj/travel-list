@@ -300,7 +300,7 @@ Props gain `mode: 'booking' | 'trip'`, `tripId`, optional `bookingId`, and `tran
   - Opening the panel fills the default currency; collapsing it clears a currency left alone (foreign amount and rate blank) so it cannot block saving a USD-only transaction.
   - Collapsing the panel with data entered keeps the data; a **Clear foreign details** link removes it.
 - A **Total cost** line appears when any fee is non-zero: `Total cost $13.94 = $13.53 + $0.41 FX fee`.
-- Validation (inline): Expense needs item, category and a non-zero cash or points amount; Withdrawal needs item and cash > 0; points need a loyalty program; foreign panel, if any of currency/amount/rate is set, needs all three and consistency (§1.1); fees ≥ 0.
+- Validation (inline): Expense needs item, category and a non-zero cash or points amount; Withdrawal needs item and cash > 0; points need a loyalty program; foreign panel, if the foreign amount or rate is set, needs currency, amount and rate and consistency (§1.1) — a currency on its own is ignored; fees ≥ 0.
 - API errors inline (`Alert color="red"`), modal stays open (unchanged behaviour). Dirty-state reporting unchanged.
 
 ### 3.7 Other changes
