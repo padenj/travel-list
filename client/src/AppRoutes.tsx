@@ -10,6 +10,7 @@ import FamilyAdminPage from './pages/FamilyAdminPage';
 import SettingsProfile from './components/SettingsProfile';
 import SettingsSecurity from './components/SettingsSecurity';
 import SettingsPaymentMethods from './components/SettingsPaymentMethods';
+import SettingsLoyaltyPrograms from './components/SettingsLoyaltyPrograms';
 import SplitRailLayout from './components/SplitRailLayout';
 import PackingListPage from './pages/PackingListPage';
 import CategoryManagementPage from './pages/CategoryManagementPage';
@@ -165,6 +166,7 @@ export default function AppRoutes(): React.ReactElement {
           } 
         />
         <Route path="/settings/payment-methods" element={<SettingsPaymentMethods />} />
+        <Route path="/settings/loyalty-programs" element={<SettingsLoyaltyPrograms />} />
         <Route 
           path="/packing-lists" 
           element={<PackingListPage />} 

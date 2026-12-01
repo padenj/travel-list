@@ -74,6 +74,7 @@ export default defineConfig({
       'client/src/__tests__/priceEntry.test.ts', // Due at booking / at check-in + first payment helpers
       'client/src/__tests__/PaymentMethodSelect.test.tsx', // Payment method picker with inline add
       'client/src/__tests__/SettingsPaymentMethods.test.tsx', // Settings page for payment methods
+      'client/src/__tests__/SettingsLoyaltyPrograms.test.tsx', // Loyalty programs settings page
       'client/src/__tests__/PriceEntry.test.tsx', // "What you'll pay" fields
       'client/src/__tests__/FirstPaymentFields.test.tsx', // "Also record payment" on create
       'client/src/__tests__/JourneyPriceGrid.test.tsx', // Per-person flight price entry

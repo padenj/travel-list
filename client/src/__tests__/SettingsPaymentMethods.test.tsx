@@ -12,7 +12,7 @@ import { paymentMethodApi } from '../api/paymentMethodApi';
 import SettingsPaymentMethods from '../components/SettingsPaymentMethods';
 
 const api = vi.mocked(paymentMethodApi);
-const method = (id: string, nickname: string, extra: Partial<{ archived: boolean; transactionCount: number }> = {}) =>
+const method = (id: string, nickname: string, extra: Partial<{ archived: boolean; isCash: boolean; transactionCount: number }> = {}) =>
   ({ id, nickname, archived: false, isCash: false, transactionCount: 0, createdAt: '', updatedAt: '', ...extra });
 
 describe('SettingsPaymentMethods', () => {
@@ -77,5 +77,15 @@ describe('SettingsPaymentMethods', () => {
     await userEvent.type(screen.getByLabelText('New payment method'), 'visa - 1234');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(await screen.findByText('A payment method with that nickname already exists')).toBeTruthy();
+  });
+
+  it('shows the Cash method locked', async () => {
+    api.list.mockResolvedValue([method('cash', 'Cash', { isCash: true, transactionCount: 4 }), method('pm1', 'Visa - 1234')]);
+    renderWithMantine(<SettingsPaymentMethods />);
+    expect(await screen.findByText('Cash')).toBeTruthy();
+    expect(screen.getByText('Built-in')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Rename Cash' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Archive Cash' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Rename Visa - 1234' })).toBeTruthy();
   });
 });
