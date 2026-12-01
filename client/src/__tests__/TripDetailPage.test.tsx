@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
@@ -12,6 +12,7 @@ vi.mock('../api/tripApi', () => ({
     listParticipants: vi.fn(),
     listBookings: vi.fn(),
     listBookingTransactions: vi.fn(),
+    listTripTransactions: vi.fn(),
     listDestinations: vi.fn(),
     createElement: vi.fn(),
     updateElement: vi.fn(),
@@ -33,6 +34,17 @@ vi.mock('../components/TripPackingSection', () => ({
     <div>
       packing section
       <button type="button" onClick={() => onChanged?.()}>mock packing changed</button>
+    </div>
+  ),
+}));
+vi.mock('../components/ExpensesTab', () => ({
+  ExpensesTab: ({ refreshKey, onOpenBooking, onTotalChange }: {
+    refreshKey: number; onOpenBooking: (id: string) => void; onTotalChange?: (total: number) => void;
+  }) => (
+    <div>
+      {`expenses tab ${refreshKey}`}
+      <button type="button" onClick={() => onOpenBooking('el-1')}>mock open booking</button>
+      <button type="button" onClick={() => onTotalChange?.(12)}>mock total changed</button>
     </div>
   ),
 }));
@@ -153,11 +165,16 @@ const carBooking = {
   bookingSite: 'Expedia', siteItineraryNumber: '72', dueLaterCash: 380,
 };
 
-function renderPage() {
+function LocationProbe() {
+  const location = useLocation();
+  return <div data-testid="location">{location.search}</div>;
+}
+
+function renderPage(path = '/trips/trip-1') {
   return renderWithMantine(
-    <MemoryRouter initialEntries={['/trips/trip-1']}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/trips/:tripId" element={<TripDetailPage />} />
+        <Route path="/trips/:tripId" element={<><TripDetailPage /><LocationProbe /></>} />
       </Routes>
     </MemoryRouter>
   );
@@ -182,6 +199,54 @@ describe('TripDetailPage', () => {
     api.listParticipants.mockResolvedValue([]);
     api.listBookings.mockResolvedValue([]);
     api.listDestinations.mockResolvedValue([]);
+    api.listTripTransactions.mockResolvedValue([]);
+  });
+
+  it('shows Itinerary, Expenses and Packing tabs and starts on Itinerary', async () => {
+    api.listElements.mockResolvedValue([flightEl()]);
+    renderPage();
+    expect(await screen.findByRole('region', { name: 'Flights' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Itinerary' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: /^Expenses/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Packing' })).toBeTruthy();
+    expect(screen.queryByText('packing section')).toBeNull();
+    expect(screen.queryByText(/expenses tab/)).toBeNull();
+  });
+
+  it('opens the tab named in ?tab= and keeps the URL in sync', async () => {
+    api.listElements.mockResolvedValue([flightEl()]);
+    renderPage('/trips/trip-1?tab=packing');
+    expect(await screen.findByText('packing section')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Flights' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: /^Expenses/ }));
+    expect(await screen.findByText('expenses tab 0')).toBeTruthy();
+    expect(screen.getByTestId('location').textContent).toBe('?tab=expenses');
+    fireEvent.click(screen.getByRole('tab', { name: 'Itinerary' }));
+    expect(await screen.findByRole('region', { name: 'Flights' })).toBeTruthy();
+    expect(screen.getByTestId('location').textContent).toBe('');
+  });
+
+  it('falls back to Itinerary for an unknown ?tab=', async () => {
+    renderPage('/trips/trip-1?tab=nope');
+    expect(await screen.findByRole('button', { name: 'Add a flight' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Itinerary' }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('shows the trip expense total on the Expenses tab', async () => {
+    api.listTripTransactions.mockResolvedValue([{ id: 't1', cost: 900.5 }, { id: 't2', cost: 4.89 }]);
+    renderPage('/trips/trip-1?tab=expenses');
+    expect(await screen.findByRole('tab', { name: 'Expenses $905.39' })).toBeTruthy();
+    expect(api.listTripTransactions).toHaveBeenCalledWith('trip-1');
+    fireEvent.click(screen.getByRole('button', { name: 'mock total changed' }));
+    expect(await screen.findByRole('tab', { name: 'Expenses $12.00' })).toBeTruthy();
+  });
+
+  it('opens a booking from the Expenses tab on the Itinerary tab', async () => {
+    api.listElements.mockResolvedValue([flightEl()]);
+    renderPage('/trips/trip-1?tab=expenses');
+    fireEvent.click(await screen.findByRole('button', { name: 'mock open booking' }));
+    expect(await screen.findByRole('dialog', { name: 'Delta 45' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Itinerary' }).getAttribute('aria-selected')).toBe('true');
   });
 
   it('renders the compact page with header, travelers and flight rows', async () => {
@@ -420,7 +485,7 @@ describe('TripDetailPage', () => {
   it('refetches participants when the packing section reports a change', async () => {
     const user = userEvent.setup();
     api.listParticipants.mockResolvedValue([{ id: 'p1', displayName: 'Taylor' }]);
-    renderPage();
+    renderPage('/trips/trip-1?tab=packing');
     await screen.findByText('packing section');
     const before = api.listParticipants.mock.calls.length;
     api.listParticipants.mockResolvedValue([{ id: 'p1', displayName: 'Taylor' }, { id: 'p2', displayName: 'Sam' }]);
