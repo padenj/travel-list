@@ -78,6 +78,7 @@ export default defineConfig({
       'client/src/__tests__/cancelDraft.test.ts', // Cancel booking form model
       'client/src/__tests__/RebookModal.test.tsx', // Cancel + new booking in one step
       'client/src/__tests__/MarkBookedModal.test.tsx', // Planned -> booked
+      'client/src/__tests__/ActivityForm.test.tsx', // Activity form by kind, travelers and pricing
       'src/**/*.test.{ts,tsx}',           // Frontend unit tests
       'server/**/*.test.ts',              // Backend unit tests
       'tests/integration/**/*.test.ts',   // Integration tests
