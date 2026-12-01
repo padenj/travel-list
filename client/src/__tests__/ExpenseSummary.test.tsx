@@ -61,6 +61,7 @@ describe('ExpenseSummary', () => {
     renderWithMantine(<ExpenseSummary rows={rows} categories={categories} />);
     expect(screen.getByText('Total $191.37')).toBeTruthy();
     expect(screen.getByText('25,000 World of Hyatt')).toBeTruthy();
+    expect((screen.getByText('25,000 World of Hyatt').closest('.mantine-Badge-root') as HTMLElement).style.textTransform).toBe('none');
     const toggle = screen.getByRole('button', { name: 'Summary' });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(toggle);

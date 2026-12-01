@@ -17,13 +17,14 @@ interface ExpenseLedgerProps {
 const signedPoints = (r: TripTransaction) => (r.kind === 'refund' ? -r.amountPoints : r.amountPoints);
 const isTracked = (r: TripTransaction) => r.kind === 'withdrawal' && r.withdrawalMode === 'track';
 
-function Amount({ row }: { row: TripTransaction }) {
+function Amount({ row, stacked = false }: { row: TripTransaction; stacked?: boolean }) {
   const points = signedPoints(row);
   return (
-    <Stack gap={0} align="flex-end">
-      <Group gap={4} justify="flex-end" wrap="nowrap">
+    <Stack gap={0} align="flex-end" style={{ flexShrink: 0 }}>
+      {/* On phones the cash and points stack so the points badge is never squeezed into an ellipsis. */}
+      <Group gap={stacked ? 2 : 4} justify="flex-end" wrap="nowrap" style={stacked ? { flexDirection: 'column', alignItems: 'flex-end' } : undefined}>
         {(row.cost !== 0 || points === 0 || isTracked(row)) && <Text size="sm" fw={500}>{formatMoney(row.cost)}</Text>}
-        {points !== 0 && <Badge variant="light" size="sm" tt="none">{pointsLabel(points, row.loyaltyProgramName)}</Badge>}
+        {points !== 0 && <Badge variant="light" size="sm" tt="none" maw="none" style={{ flexShrink: 0 }}>{pointsLabel(points, row.loyaltyProgramName)}</Badge>}
       </Group>
       {isTracked(row) && (
         <Text size="xs" c="dimmed">
@@ -41,17 +42,17 @@ function ItemCell({ row, onOpenBooking }: { row: TripTransaction; onOpenBooking:
     if (row.elementId) onOpenBooking(row.elementId);
   };
   return (
-    <Stack gap={0}>
-      <Group gap={6} wrap="nowrap">
+    <Stack gap={0} style={{ minWidth: 0, flex: 1 }}>
+      <Group gap={6} wrap="wrap">
         {/* The row handles the click; the button makes it reachable by keyboard. */}
-        <Anchor component="button" type="button" size="sm" c="inherit" fw={500} ta="left">{row.label}</Anchor>
+        <Anchor component="button" type="button" size="sm" c="inherit" fw={500} ta="left" style={{ wordBreak: 'break-word' }}>{row.label}</Anchor>
         {row.bookingId && <span role="img" aria-label="Booking">🔗</span>}
         {row.kind === 'refund' && <Badge size="xs" color="teal" variant="light">Refund</Badge>}
         {row.bookingId && row.elementId && (
           <Button size="compact-xs" variant="subtle" onClick={openBooking}>Open booking</Button>
         )}
       </Group>
-      {line && <Text size="xs" c="dimmed">{line}</Text>}
+      {line && <Text size="xs" c="dimmed" style={{ wordBreak: 'break-word' }}>{line}</Text>}
     </Stack>
   );
 }
@@ -91,7 +92,7 @@ export function ExpenseLedger({ rows, onOpen, onOpenBooking }: ExpenseLedgerProp
                 <Card key={r.id} withBorder padding="xs" onClick={() => onOpen(r)} style={{ cursor: 'pointer' }} data-testid="expense-card">
                   <Group justify="space-between" wrap="nowrap" align="flex-start">
                     <ItemCell row={r} onOpenBooking={onOpenBooking} />
-                    <Amount row={r} />
+                    <Amount row={r} stacked />
                   </Group>
                   <Text size="xs" c="dimmed" lineClamp={2}>{meta.join(' · ')}</Text>
                 </Card>

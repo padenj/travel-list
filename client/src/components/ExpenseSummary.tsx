@@ -72,7 +72,7 @@ export function ExpenseSummary({ rows, categories }: ExpenseSummaryProps) {
         <Group gap={6}>
           <Text fw={700} size="sm">{`Total ${formatMoney(summary.total)}`}</Text>
           {points.map(p => (
-            <Badge key={p.programId ?? 'unknown'} variant="light" size="sm">{pointsLabel(p.points, p.name)}</Badge>
+            <Badge key={p.programId ?? 'unknown'} variant="light" size="sm" tt="none">{pointsLabel(p.points, p.name)}</Badge>
           ))}
         </Group>
         <Button
