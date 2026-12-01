@@ -1,6 +1,7 @@
 import { Booking, CancelPayload } from '../types/trip';
 import { formatPrice } from './flightRows';
 import { formatMoney } from './money';
+import { PickerValue, paymentMethodPayload } from './pickerValue';
 import { todayLocal } from './priceEntry';
 
 export interface CancelDraft {
@@ -10,7 +11,7 @@ export interface CancelDraft {
   refundPoints: string;
   /** Blank = the cancellation date. */
   refundDate: string;
-  paymentMethodId: string | null;
+  paymentMethod: PickerValue;
   notes: string;
 }
 
@@ -26,7 +27,7 @@ export function cancelDraftFor(booking: Booking, now: Date = new Date()): Cancel
     refundCash: cash ? String(cash) : '',
     refundPoints: points ? String(points) : '',
     refundDate: '',
-    paymentMethodId: null,
+    paymentMethod: null,
     notes: '',
   };
 }
@@ -51,7 +52,7 @@ export function cancelPayload(draft: CancelDraft): CancelPayload {
       amountCash: num(draft.refundCash),
       amountPoints: num(draft.refundPoints),
       transactionDate: draft.refundDate || draft.cancelledAt,
-      paymentMethodId: draft.paymentMethodId,
+      ...paymentMethodPayload(draft.paymentMethod),
       notes: draft.notes.trim() || null,
     },
   };

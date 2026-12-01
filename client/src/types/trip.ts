@@ -319,6 +319,7 @@ export interface AddBookingTransactionPayload {
   transactionDate?: string;
   notes?: string | null;
   paymentMethodId?: string | null;
+  paymentMethodName?: string;
 }
 
 export interface RefundPayload {
@@ -326,6 +327,7 @@ export interface RefundPayload {
   amountPoints?: number;
   transactionDate?: string;
   paymentMethodId?: string | null;
+  paymentMethodName?: string;
   notes?: string | null;
 }
 
@@ -347,6 +349,7 @@ export type MarkBookedPayload = Omit<LifecycleBookingPayload, 'travelerIds'>;
 export interface FirstTransactionPayload {
   transactionDate: string;
   paymentMethodId?: string | null;
+  paymentMethodName?: string;
   /** Only sent when the user typed an amount; otherwise the server records the due at booking. */
   amountCash?: number | null;
   amountPoints?: number | null;

@@ -2,6 +2,7 @@ import { BookingMoneyFields, FirstTransactionPayload } from '../types/trip';
 import { dueTotals } from './dues';
 import { formatPrice } from './flightRows';
 import { formatMoney } from './money';
+import { PickerValue, paymentMethodPayload } from './pickerValue';
 
 // "What you'll pay", typed the way the site or hotel states it. The total is due at booking + due at check-in.
 export interface PriceEntryValue {
@@ -97,7 +98,7 @@ export function todayLocal(now: Date = new Date()): string {
 export interface FirstPaymentDraft {
   enabled: boolean;
   transactionDate: string;
-  paymentMethodId: string | null;
+  paymentMethod: PickerValue;
   amountCash: string;
   amountPoints: string;
   /** False → the amounts follow the due at booking. */
@@ -111,7 +112,7 @@ export interface DueAtBooking {
 }
 
 export function emptyFirstPayment(now: Date = new Date()): FirstPaymentDraft {
-  return { enabled: true, transactionDate: todayLocal(now), paymentMethodId: null, amountCash: '', amountPoints: '', amountEdited: false };
+  return { enabled: true, transactionDate: todayLocal(now), paymentMethod: null, amountCash: '', amountPoints: '', amountEdited: false };
 }
 
 const shownDue = (n: number | null) => (n != null && n > 0 ? String(n) : '');
@@ -139,7 +140,7 @@ export function validateFirstPayment(first: FirstPaymentDraft): string | null {
 // (the server records the due at booking) and nothing is sent when nothing is due at booking.
 export function firstTransactionFor(first: FirstPaymentDraft, dues: DueAtBooking): FirstTransactionPayload | undefined {
   if (!first.enabled) return undefined;
-  const base = { transactionDate: first.transactionDate || todayLocal(), paymentMethodId: first.paymentMethodId };
+  const base = { transactionDate: first.transactionDate || todayLocal(), ...paymentMethodPayload(first.paymentMethod) };
   if (first.amountEdited) {
     if (validateFirstPayment(first)) return undefined;
     const amountCash = first.amountCash.trim() ? round2(Number(first.amountCash)) : 0;

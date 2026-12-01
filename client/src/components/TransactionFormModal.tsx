@@ -5,6 +5,7 @@ import { BookingTransaction, TransactionKind } from '../types/trip';
 import { tripApi } from '../api/tripApi';
 import { formatMoney } from '../utils/money';
 import { PaymentMethodSelect } from './PaymentMethodSelect';
+import { PickerValue, paymentMethodPayload, pickerFromId } from '../utils/pickerValue';
 import { useReportNestedModal } from '../contexts/NestedModalContext';
 
 interface TransactionFormModalProps {
@@ -24,10 +25,10 @@ interface TransactionForm {
   amountPoints: string;
   transactionDate: string;
   notes: string;
-  paymentMethodId: string | null;
+  paymentMethod: PickerValue;
 }
 
-const EMPTY_FORM: TransactionForm = { amountCash: '', amountPoints: '', transactionDate: '', notes: '', paymentMethodId: null };
+const EMPTY_FORM: TransactionForm = { amountCash: '', amountPoints: '', transactionDate: '', notes: '', paymentMethod: null };
 
 function formFromTransaction(t: BookingTransaction | null): TransactionForm {
   if (!t) return EMPTY_FORM;
@@ -36,7 +37,7 @@ function formFromTransaction(t: BookingTransaction | null): TransactionForm {
     amountPoints: t.amountPoints !== 0 ? String(t.amountPoints) : '',
     transactionDate: t.transactionDate,
     notes: t.notes ?? '',
-    paymentMethodId: t.paymentMethodId ?? null,
+    paymentMethod: pickerFromId(t.paymentMethodId),
   };
 }
 
@@ -106,7 +107,7 @@ export function TransactionFormModal({ opened, tripId, bookingId, transaction, k
           amountPoints: points ?? 0,
           ...(form.transactionDate ? { transactionDate: form.transactionDate } : {}),
           notes: form.notes.trim() || null,
-          paymentMethodId: form.paymentMethodId,
+          ...paymentMethodPayload(form.paymentMethod),
         });
       } else {
         await tripApi.addBookingTransaction(tripId, bookingId, {
@@ -115,7 +116,7 @@ export function TransactionFormModal({ opened, tripId, bookingId, transaction, k
           amountPoints: points,
           transactionDate: form.transactionDate || undefined,
           notes: form.notes.trim() || undefined,
-          paymentMethodId: form.paymentMethodId,
+          ...paymentMethodPayload(form.paymentMethod),
         });
       }
       onSaved();
@@ -142,7 +143,7 @@ export function TransactionFormModal({ opened, tripId, bookingId, transaction, k
         <TextInput id={`${uid}-cash`} label={`${amountLabel} (cash)`} type="number" step="0.01" value={form.amountCash} onChange={e => set('amountCash', e.currentTarget.value)} />
         <TextInput id={`${uid}-points`} label={`${amountLabel} (points)`} type="number" step="1" value={form.amountPoints} onChange={e => set('amountPoints', e.currentTarget.value)} />
         <TextInput id={`${uid}-date`} label="Date" type="date" value={form.transactionDate} onChange={e => set('transactionDate', e.currentTarget.value)} />
-        <PaymentMethodSelect value={form.paymentMethodId} onChange={id => set('paymentMethodId', id)} label={isRefund ? 'Refund to' : undefined} />
+        <PaymentMethodSelect value={form.paymentMethod} onChange={v => set('paymentMethod', v)} label={isRefund ? 'Refund to' : undefined} />
       </SimpleGrid>
       <Textarea id={`${uid}-notes`} mt="xs" label="Notes" rows={3} placeholder="Optional, e.g. paste the fee/tax breakdown" value={form.notes} onChange={e => set('notes', e.currentTarget.value)} />
       <Group mt="md" justify="flex-end" gap="xs">

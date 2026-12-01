@@ -37,7 +37,7 @@ export function FirstPaymentFields({ value, onChange, dues }: FirstPaymentFields
             <Group grow gap="xs" align="flex-start">
               <TextInput id={`${uid}-date`} label="Payment date" type="date" value={value.transactionDate}
                 onChange={e => onChange({ ...value, transactionDate: e.currentTarget.value })} />
-              <PaymentMethodSelect value={value.paymentMethodId} onChange={id => onChange({ ...value, paymentMethodId: id })} />
+              <PaymentMethodSelect value={value.paymentMethod} onChange={paymentMethod => onChange({ ...value, paymentMethod })} />
             </Group>
             {problem && <Text size="xs" c="red">{problem}</Text>}
           </>

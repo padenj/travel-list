@@ -1,91 +1,40 @@
-import { useEffect, useId, useState } from 'react';
-import { Button, Group, Stack, Text, TextInput } from '@mantine/core';
+// client/src/components/PaymentMethodSelect.tsx
+import { useEffect, useMemo, useState } from 'react';
 import { PaymentMethod } from '../types/trip';
 import { paymentMethodApi } from '../api/paymentMethodApi';
-import { ResponsiveSelect } from './ResponsiveSelect';
-
-const NEW_OPTION = '__new__';
+import { PickerValue } from '../utils/pickerValue';
+import { CreatableAutocomplete } from './CreatableAutocomplete';
 
 interface PaymentMethodSelectProps {
-  value: string | null;
-  onChange: (id: string | null) => void;
+  value: PickerValue;
+  onChange: (value: PickerValue) => void;
   label?: string;
+  /** Called once with the family's methods (archived included). */
+  onLoaded?: (methods: PaymentMethod[]) => void;
 }
 
-// Family payment methods by nickname, with a "+ New payment method…" option that adds one inline.
-export function PaymentMethodSelect({ value, onChange, label = 'Payment method' }: PaymentMethodSelectProps) {
-  const uid = useId();
+// Family payment methods by nickname; a typed nickname that matches none is created when the form is saved.
+export function PaymentMethodSelect({ value, onChange, label = 'Payment method', onLoaded }: PaymentMethodSelectProps) {
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
-  const [adding, setAdding] = useState(false);
-  const [nickname, setNickname] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
     paymentMethodApi.list(true)
-      .then(list => { if (alive) setMethods(list); })
+      .then(list => {
+        if (!alive) return;
+        setMethods(list);
+        onLoaded?.(list);
+      })
       .catch(() => { if (alive) setMethods([]); });
     return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const data = [
-    ...methods
-      .filter(m => !m.archived || m.id === value)
-      .map(m => ({ value: m.id, label: m.archived ? `${m.nickname} (archived)` : m.nickname })),
-    { value: NEW_OPTION, label: '+ New payment method…' },
-  ];
-
-  const pick = (next: string | null) => {
-    if (next === NEW_OPTION) {
-      setAdding(true);
-      setError(null);
-      return;
-    }
-    onChange(next);
-  };
-
-  const add = async () => {
-    try {
-      setSaving(true);
-      setError(null);
-      const created = await paymentMethodApi.create(nickname);
-      setMethods(prev => [...prev, created]);
-      onChange(created.id);
-      setAdding(false);
-      setNickname('');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to add payment method');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const cancel = () => {
-    setAdding(false);
-    setNickname('');
-    setError(null);
-  };
-
+  const options = useMemo(() => methods.map(m => ({ id: m.id, name: m.nickname, archived: m.archived })), [methods]);
   return (
-    <Stack gap={4}>
-      <ResponsiveSelect id={`${uid}-select`} label={label} placeholder="Optional" data={data} value={value} onChange={pick} searchable clearable />
-      {adding && (
-        <Group gap="xs" align="flex-end" wrap="nowrap">
-          <TextInput
-            id={`${uid}-new`}
-            style={{ flex: 1 }}
-            label="New payment method"
-            placeholder="e.g. Southwest CC - 1234"
-            description="A nickname only — never a full card number"
-            value={nickname}
-            onChange={e => setNickname(e.currentTarget.value)}
-          />
-          <Button size="xs" onClick={add} loading={saving} disabled={!nickname.trim()}>Add</Button>
-          <Button size="xs" variant="default" onClick={cancel}>Cancel</Button>
-        </Group>
-      )}
-      {error && <Text size="xs" c="red">{error}</Text>}
-    </Stack>
+    <CreatableAutocomplete
+      label={label} options={options} value={value} onChange={onChange}
+      newLabel={name => `New payment method "${name}" will be created on save`}
+    />
   );
 }
