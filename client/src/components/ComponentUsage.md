@@ -142,9 +142,9 @@ Compact flights table (CSS grid) that reflows to cards on mobile; shows legs, la
 
 ### ElementDialog
 **Used in:**
-  - `pages/TripDetailPage.tsx` (hosts the flight tabs and the lodging Details/Rooms/Payments tabs)
+  - `pages/TripDetailPage.tsx` (hosts the flight tabs, the lodging Details/Rooms/Payments tabs and the car Details/Payments tabs)
 
-Generic modal with swipeable tabs (Details/Bookings/Seats for flights, Details/Rooms/Payments for stays); `initialTab` picks the starting tab; full-screen on mobile. `keepMounted` keeps inactive tabs mounted (stays only) and `dirty` shows `DiscardChangesModal` before closing.
+Generic modal with swipeable tabs (Details/Bookings/Seats for flights, Details/Rooms/Payments for stays, Details/Payments for cars); `initialTab` picks the starting tab; full-screen on mobile. `keepMounted` keeps inactive tabs mounted (stays and cars) and `dirty` shows `DiscardChangesModal` before closing.
 
 ### FlightDetailsTab
 **Used in:**
@@ -174,7 +174,7 @@ Trip title, badge, dates and the `AddMenu` (floating on mobile).
 **Used in:**
   - `TripHeader`
 
-Header "+ Add" menu with Flight and Lodging items.
+Header "+ Add" menu with Flight, Lodging and Car rental items.
 
 ### LodgingSection
 **Used in:**
@@ -182,18 +182,31 @@ Header "+ Add" menu with Flight and Lodging items.
 
 Lodging rows on the trip page, with `Total …` and `Paid …` (`paidLabel`) in the header. The price column comes from `stayPriceLabel`: "$846.58 total · $746.58 at booking · $100.00 at check-in ($141.10/nt)" from the dues, else "Quote $747 ($111/nt)", else "Paid $X". The second line shows destination · cancel deadline · Paid · Remaining. Planned stays show a Planned badge and a dimmed price; cancelled and dismissed stays sit under a collapsed "Archived (n)" toggle.
 
+### CarRentalSection
+**Used in:**
+  - `pages/TripDetailPage.tsx`
+
+Car rows on the trip page (styles shared with `LodgingSection.module.css`), with `Total …` and `Paid …` in the header from `carTotals`. Name "Hertz · Midsize"; dates "Mar 1 → Mar 5 · 4 days"; price from `bookingPriceLabel` with `CAR_LABELS` ("$412.00 total · $350.00 at booking · $62.00 at pickup ($103.00/day)" or "Quote $380 ($95/day)"). The second line shows location ("MCO · On airport", one-way "MCO → TPA · Shuttle") · destination · cancel deadline · Paid · Remaining. Planned cars show a Planned badge and a dimmed price; cancelled and dismissed cars sit under "Archived (n)".
+
 ### LodgingStayForm
 **Used in:**
   - `AddLodgingDialog`
   - `LodgingDetailsTab`
 
-Stay fields shared by add and edit: hotel, check-in/out hours (`HourPicker`), booking references, the quote (total, nightly, rate options, coupons), `PriceEntry` (what you'll pay), cancellation, property amenities and notes. With `planned` the booking and cancellation sections and "What you'll pay" are hidden, so only the quote is shown. The booking, price and cancellation sections come from `StayBookingFields`. Drafts are validated with `validateStayDraft(draft, status?)` in `utils/stayDraft.ts`.
+Stay fields shared by add and edit: hotel, check-in/out hours (`HourPicker`), booking references, the quote (total, nightly, rate options, coupons), `PriceEntry` (what you'll pay), cancellation, property amenities and notes. With `planned` the booking and cancellation sections and "What you'll pay" are hidden, so only the quote is shown. The booking, price and cancellation sections come from `BookingFields`. Drafts are validated with `validateStayDraft(draft, status?)` in `utils/stayDraft.ts`.
+
+### CarRentalForm
+**Used in:**
+  - `AddCarRentalDialog`
+  - `CarDetailsTab`
+
+Car rental fields shared by add and edit: company, car class chips (including "Agent's choice"), example model, drivers (checkboxes with a primary driver radio and "+ New traveler"), destination, pickup and return date/time and location (on airport / shuttle / not airport, airport code, address, phone, "Return to the same location"), then the booking, price and cancellation sections from `BookingFields` with the car wording (`CAR_LABELS`), the actual car (`showActualCar`) and notes. With `planned` the booking and cancellation sections and "What you'll pay" are hidden. Drafts are validated with `validateCarDraft` in `utils/carDraft.ts`.
 
 ### PriceEntry
 **Used in:**
-  - `StayBookingFields` (`StayPriceSection`, booked stays only)
+  - `BookingFields` (`PriceSection`, booked stays and cars only)
 
-"What you'll pay": due at booking (cash/points), due at check-in (cash) and a check-in note, with a preview line ("Total … · At booking … · At check-in … (note)"). Nothing is derived from another field. Values convert to/from the stored dues with `utils/priceEntry.ts`.
+"What you'll pay": due at booking (cash/points), due at check-in or pickup (cash) and a note, with a preview line ("Total … · At booking … · At check-in … (note)"); the wording follows `labels` (`STAY_LABELS` by default, `CAR_LABELS` for cars). Nothing is derived from another field. Values convert to/from the stored dues with `utils/priceEntry.ts`.
 
 ### PaymentMethodSelect
 **Used in:**
@@ -205,6 +218,7 @@ Searchable family payment-method picker with an inline "+ New payment method…"
 ### FirstPaymentFields
 **Used in:**
   - `AddLodgingDialog` (booked stays)
+  - `AddCarRentalDialog` (booked cars)
   - `BookingForm` (create, booked only)
   - `NewBookingFields` (rebook and mark as booked)
 
@@ -222,11 +236,30 @@ Settings page to add, rename, archive/unarchive and delete (when unused) payment
 
 Creates a stay with its booking: a Planned | Booked toggle (Planned hides booking-only fields and the first payment), optionally its first payment, and asks before discarding typed values. The page then opens it on the Rooms tab.
 
+### AddCarRentalDialog
+**Used in:**
+  - `pages/TripDetailPage.tsx`
+
+Creates a car rental with its booking: a Planned | Booked toggle (Planned hides booking-only fields and the first payment), optionally its first payment, and asks before discarding typed values. Uses `CarRentalForm`.
+
 ### LodgingDetailsTab
 **Used in:**
   - `pages/TripDetailPage.tsx` (passed into `ElementDialog`)
 
-Stay read view (maps, phone, website, booking references, quote line "Quote $747 total · $111/nt · <rate options>", payment schedule titled "What you'll pay" (hidden for planned stays), cancellation, amenities, coupons) with edit and delete; reports dirty state. Shows the stay's status and its actions: Mark as booked / Not booking this (planned), Rebook / Cancel stay (booked), Undo cancel (cancelled), Restore (dismissed), and Duplicate. Edit is hidden for archived stays.
+Stay read view (maps, phone, website, booking references, quote line "Quote $747 total · $111/nt · <rate options>", payment schedule titled "What you'll pay" (hidden for planned stays), cancellation, amenities, coupons) with edit and delete; reports dirty state. Shows the stay's status and its actions through `ElementActions`: Mark as booked / Not booking this (planned), Rebook / Cancel stay (booked), Undo cancel (cancelled), Restore (dismissed), and Duplicate. Edit is hidden for archived stays.
+
+### CarDetailsTab
+**Used in:**
+  - `pages/TripDetailPage.tsx` (passed into `ElementDialog`)
+
+Car rental read view (dates and days, class and example model, drivers, destination, pickup and return with maps and phone links, "Same location", actual car, booking references, quote line "Quote $380 total · $95/day · <rate options>", payment schedule "What you'll pay" (hidden for planned cars), cancellation, coupons, notes) with edit (`CarRentalForm`, `showActualCar`) and delete; reports editing and dirty state. Shows the car's status and its actions through `ElementActions`: Mark as booked / Not booking this (planned), Rebook / Cancel rental (booked), Undo cancel (cancelled), Restore (dismissed), and Duplicate. Edit is hidden for archived cars.
+
+### ElementActions
+**Used in:**
+  - `LodgingDetailsTab`
+  - `CarDetailsTab`
+
+Status badge, lifecycle buttons (Mark as booked / Not booking this, Rebook / cancel, Undo cancel, Restore, Duplicate), the inline delete confirmation and the cancel, rebook and mark-booked dialogs of a single-booking element. Takes `noun` ("stay", "car rental") and `cancelLabel` for the wording; the parent shows errors and owns the delete confirmation. Reports an open dialog through `onDialogChange`.
 
 ### LodgingRoomsTab
 **Used in:**
@@ -247,11 +280,11 @@ Room summary (type, beds, travelers, description, room amenities) with edit and 
 
 Room form: type, beds, description, room amenities and travelers.
 
-### LodgingPaymentsTab
+### BookingPaymentsTab
 **Used in:**
   - `pages/TripDetailPage.tsx` (passed into `ElementDialog`)
 
-Due / paid / remaining summary for a booked stay (paid / refunded / cancelled line for a cancelled one), `BookingHistory`, and `BookingTransactionList` (refunds by default once cancelled).
+Due / paid / remaining summary for a booked stay or car (paid / refunded / cancelled line for a cancelled one), `BookingHistory`, and `BookingTransactionList` (refunds by default once cancelled). `labels` (default `STAY_LABELS`) and `noun` set the "at check-in" / "at pickup" wording.
 
 ### HourPicker
 **Used in:**
@@ -312,7 +345,7 @@ Read-mode booking: confirmation, status badge (when not booked), traveler chips,
 ### BookingHistory
 **Used in:**
   - `BookingBlock`
-  - `LodgingPaymentsTab`
+  - `BookingPaymentsTab`
 
 Savings line for a rebooked booking ("Rebooked 1× · Saved $40.00 (fees $20.00)") and a collapsed "Previous bookings (n)" list, each with its prices, paid / refunded / cancelled line and transactions.
 
@@ -320,7 +353,7 @@ Savings line for a rebooked booking ("Rebooked 1× · Saved $40.00 (fees $20.00)
 **Used in:**
   - `BookingBlock`
   - `BookingHistory` (previous bookings)
-  - `LodgingPaymentsTab`
+  - `BookingPaymentsTab`
 
 Lists/removes transactions (date, amount, payment method; refunds get a Refund badge and show negative) for a single booking; "+ Transaction" or "+ Refund" (`addKind`) and edit open `TransactionFormModal`. Reports its transaction count via `onCountChange` and whether the modal is open via `onEditingChange`.
 
@@ -419,12 +452,13 @@ Inline alert shown when a person is already in another destination, with a "Move
 
 Per-person price (points + cash) for each ticked flight, "Adjust per traveler" overrides (grids are kept in step with the ticked flights and travelers by `mergeGrid` in `utils/journeyPrices.ts`), a "Was …/person" hint when rebooking, and a live "Total (n travelers)" line.
 
-### StayBookingFields
+### BookingFields
 **Used in:**
   - `LodgingStayForm`
-  - `NewBookingFields` (stays)
+  - `CarRentalForm`
+  - `NewBookingFields` (stays and cars)
 
-Exports `FormSection`, `StayBookingSection` (site, itinerary, confirmation, loyalty), `StayPriceSection` (Quote: total and nightly cash/points, rate options, coupons; then `PriceEntry` unless `planned`) and `StayCancellationSection`.
+Exports `FormSection`, `BookingSection` (site, itinerary, confirmation, loyalty), `PriceSection` (Quote: total and per-night/per-day cash/points, rate options, coupons; then `PriceEntry` unless `planned`) and `CancellationSection`. Generic over `BookingDraft`; `labels` (default `STAY_LABELS`) sets the wording, e.g. "Rental confirmation #", "Daily (cash)", "Due at pickup (cash)".
 
 ### CancelFields
 **Used in:**
@@ -436,7 +470,7 @@ Cancellation date, "No refund yet", refund cash/points, refund date, refund-to p
 ### CancelBookingModal
 **Used in:**
   - `BookingBlock`
-  - `LodgingDetailsTab`
+  - `ElementActions`
 
 "Cancel booking X": `CancelFields` and a red "Cancel booking" button (`cancelBooking`).
 
@@ -445,19 +479,19 @@ Cancellation date, "No refund yet", refund cash/points, refund date, refund-to p
   - `RebookModal`
   - `MarkBookedModal`
 
-New-booking inputs: confirmation number plus `JourneyPriceGrid` for flights, or the stay booking sections for stays, plus "Also record payment" (always shown; its amounts follow `newBookingDues`). Takes a `previousTotal` prop (the "Was …" hint when rebooking) and falls back to `legacyTotalLabel` for bookings with only a legacy total. Drafts are built and validated by `utils/newBookingDraft.ts` (`validateNewBooking(..., { requirePrice })`; a flight price is required when rebooking, optional when marking booked).
+New-booking inputs: confirmation number plus `JourneyPriceGrid` for flights, or the booking sections for stays and cars (`CAR_LABELS` for cars), plus "Also record payment" (always shown; its amounts follow `newBookingDues`). Takes a `previousTotal` prop (the "Was …" hint when rebooking) and falls back to `legacyTotalLabel` for bookings with only a legacy total. Drafts are built and validated by `utils/newBookingDraft.ts` (`validateNewBooking(..., { requirePrice })`; a flight price is required when rebooking, optional when marking booked).
 
 ### RebookModal
 **Used in:**
   - `BookingBlock`
-  - `LodgingDetailsTab`
+  - `ElementActions`
 
 "Rebook X": cancel the current booking (`CancelFields`) and enter the new one (`NewBookingFields`, prices pre-filled), sent as one `rebookBooking` request.
 
 ### MarkBookedModal
 **Used in:**
   - `BookingBlock`
-  - `LodgingDetailsTab`
+  - `ElementActions`
 
 Turns a planned booking into a booked one, pre-filled from the estimate, with optional first payment (`markBooked`).
 

@@ -1,11 +1,13 @@
 import { Box, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { JourneyPrice, TripElement, TripParticipant } from '../types/trip';
 import { NewBookingDraft, newBookingDues } from '../utils/newBookingDraft';
+import { CarDraft } from '../utils/carDraft';
+import { CAR_LABELS } from '../utils/bookingLabels';
 import { StayDraft } from '../utils/stayDraft';
 import { sortFlightsByDate } from '../utils/bookingCoverage';
 import { FirstPaymentFields } from './FirstPaymentFields';
 import { JourneyPriceGrid } from './JourneyPriceGrid';
-import { StayBookingSection, StayCancellationSection, StayPriceSection } from './StayBookingFields';
+import { BookingSection, CancellationSection, PriceSection } from './BookingFields';
 
 interface NewBookingFieldsProps {
   value: NewBookingDraft;
@@ -28,9 +30,22 @@ export function NewBookingFields({ value, onChange, elements, participants, prev
     const setStay = (stay: StayDraft) => onChange({ ...current, stay });
     return (
       <Stack gap={0}>
-        <StayBookingSection draft={current.stay} onChange={setStay} />
-        <StayPriceSection draft={current.stay} onChange={setStay} />
-        <StayCancellationSection draft={current.stay} onChange={setStay} />
+        <BookingSection draft={current.stay} onChange={setStay} />
+        <PriceSection draft={current.stay} onChange={setStay} />
+        <CancellationSection draft={current.stay} onChange={setStay} />
+        <Box mt="sm">{payment}</Box>
+      </Stack>
+    );
+  }
+
+  if (value.kind === 'car') {
+    const current = value;
+    const setCar = (car: CarDraft) => onChange({ ...current, car });
+    return (
+      <Stack gap={0}>
+        <BookingSection draft={current.car} onChange={setCar} labels={CAR_LABELS} />
+        <PriceSection draft={current.car} onChange={setCar} labels={CAR_LABELS} />
+        <CancellationSection draft={current.car} onChange={setCar} labels={CAR_LABELS} />
         <Box mt="sm">{payment}</Box>
       </Stack>
     );

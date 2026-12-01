@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   PROPERTY_AMENITY_OPTIONS, ROOM_AMENITY_OPTIONS, HOUR_OPTIONS, CHECK_IN_QUICK, CHECK_OUT_QUICK, hourLabel,
-  nightlyPrice, paymentSummary, roomTitle, amenitiesLabel, formatQuoteMoney, formatQuotePrice,
+  unitPrice, paymentSummary, roomTitle, amenitiesLabel, formatQuoteMoney, formatQuotePrice,
   bedsLabel, formatTime, cancelDeadlineState, cancelLabel, couponsLabel, ROOM_TYPE_OPTIONS, BOOKING_SITES,
 } from '../utils/lodging';
 import { Booking } from '../types/trip';
@@ -78,18 +78,18 @@ describe('hours', () => {
   });
 });
 
-describe('nightlyPrice', () => {
+describe('unitPrice', () => {
   it('prefers the advertised nightly rate', () => {
-    expect(nightlyPrice(booking({ advertisedRateCash: 189, advertisedPriceCash: 900 }), 4)).toBe(189);
+    expect(unitPrice(booking({ advertisedRateCash: 189, advertisedPriceCash: 900 }), 4)).toBe(189);
   });
   it('falls back to total divided by nights', () => {
-    expect(nightlyPrice(booking({ advertisedPriceCash: 1612 }), 4)).toBe(403);
-    expect(nightlyPrice(booking({ advertisedPriceCash: 100 }), 3)).toBe(33.33);
+    expect(unitPrice(booking({ advertisedPriceCash: 1612 }), 4)).toBe(403);
+    expect(unitPrice(booking({ advertisedPriceCash: 100 }), 3)).toBe(33.33);
   });
   it('returns null without data', () => {
-    expect(nightlyPrice(booking(), 4)).toBeNull();
-    expect(nightlyPrice(booking({ advertisedPriceCash: 100 }), null)).toBeNull();
-    expect(nightlyPrice(null, 4)).toBeNull();
+    expect(unitPrice(booking(), 4)).toBeNull();
+    expect(unitPrice(booking({ advertisedPriceCash: 100 }), null)).toBeNull();
+    expect(unitPrice(null, 4)).toBeNull();
   });
 });
 
@@ -143,5 +143,12 @@ describe('quote formatting', () => {
     expect(formatQuotePrice(747, null)).toBe('$747');
     expect(formatQuotePrice(79.96, 40000)).toBe('40,000 pts + $79.96');
     expect(formatQuotePrice(null, null)).toBe('');
+  });
+});
+
+describe('paymentSummary for a car', () => {
+  it('says the rest is due at pickup', () => {
+    const s = paymentSummary(booking({ dueAtBookingCash: 100, dueLaterCash: 280, actualTotalCash: 100 }), 'pickup')!;
+    expect(s.label).toBe('Remaining $280.00 at pickup');
   });
 });

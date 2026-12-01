@@ -5,6 +5,7 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
 import { PriceEntry } from '../components/PriceEntry';
 import { PriceEntryValue, emptyPriceEntry } from '../utils/priceEntry';
+import { CAR_LABELS } from '../utils/bookingLabels';
 
 function Harness({ initial = emptyPriceEntry(), onValue }: { initial?: PriceEntryValue; onValue?: (v: PriceEntryValue) => void }) {
   const [value, setValue] = useState(initial);
@@ -52,5 +53,17 @@ describe('PriceEntry', () => {
     renderWithMantine(<Harness />);
     type('Due at booking (points)', '1.5');
     expect(screen.getByText('Points must be a whole number, 0 or more')).toBeTruthy();
+  });
+
+  it('uses the car wording', () => {
+    function CarHarness() {
+      const [value, setValue] = useState(emptyPriceEntry);
+      return <PriceEntry value={value} onChange={setValue} labels={CAR_LABELS} />;
+    }
+    renderWithMantine(<CarHarness />);
+    type('Due at pickup (cash)', '280');
+    type('Pickup note', 'Taxes at the counter');
+    expect(screen.getByText('Total $280.00 · At pickup $280.00 (Taxes at the counter)')).toBeTruthy();
+    expect(screen.queryByLabelText('Due at check-in (cash)')).toBeNull();
   });
 });

@@ -12,7 +12,8 @@ import { TripRepository } from './repositories/tripRepository';
 import { TripElementRepository } from './repositories/tripElementRepository';
 import { TripElementConfirmationRepository } from './repositories/tripElementConfirmationRepository';
 export type { Trip } from './repositories/tripRepository';
-export type { TripElement, FlightLeg, HotelDetails, CarRentalDetails, ActivityDetails } from './repositories/tripElementRepository';
+export type { TripElement, FlightLeg, HotelDetails, ActivityDetails } from './repositories/tripElementRepository';
+export type { CarRentalDetails } from './repositories/carRentalDetails';
 export type { TripElementConfirmation } from './repositories/tripElementConfirmationRepository';
 
 interface CreateUserData extends Omit<User, 'password_hash'> {

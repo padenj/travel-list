@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { getDb, closeDb } from '../db';
-import { TripElementRepository, TripElement, FlightLeg, HotelDetails, CarRentalDetails, ActivityDetails } from './tripElementRepository';
+import { TripElementRepository, TripElement, FlightLeg, HotelDetails, ActivityDetails } from './tripElementRepository';
 import { v4 as uuidv4 } from 'uuid';
 
 describe('TripElementRepository', () => {
@@ -122,21 +122,18 @@ describe('TripElementRepository', () => {
         totalPoints: 6000,
         sortPosition: 3,
         typeSpecificData: {
-          rentalCompany: 'Hertz',
-          carSize: 'Sedan',
-          pickupLocation: 'LAX',
-          pickupDatetime: '2026-06-01T12:00:00Z',
-          returnLocation: 'LAX',
-          returnDatetime: '2026-06-05T12:00:00Z',
-          prepaidPrice: 300,
-          atCounterPrice: 350
+          carClass: 'midsize',
+          pickupDate: '2026-06-01',
+          pickupLocationType: 'on_airport',
+          pickupAirportCode: 'LAX',
+          returnDate: '2026-06-05',
         }
       });
 
       expect(element.elementType).toBe('car_rental');
       expect(element.name).toBe('Car Rental - Hertz');
       expect((element as any).carRentalDetails).toBeTruthy();
-      expect((element as any).carRentalDetails.rentalCompany).toBe('Hertz');
+      expect((element as any).carRentalDetails).toMatchObject({ carClass: 'midsize', pickupAirportCode: 'LAX', returnSameAsPickup: true });
     });
 
     it('should create an activity element with details', async () => {
@@ -487,27 +484,38 @@ describe('TripElementRepository', () => {
     it('should hydrate car rental with all optional fields', async () => {
       const element = await repo.createElement(tripId, {
         elementType: 'car_rental',
-        name: 'Car Rental',
+        name: 'Hertz',
         typeSpecificData: {
-          rentalCompany: 'Hertz',
-          carSize: 'Sedan',
-          pickupLocation: 'LAX',
-          pickupDatetime: '2026-06-01T12:00:00Z',
-          returnLocation: 'SFO',
-          returnDatetime: '2026-06-05T12:00:00Z',
-          prepaidPrice: 300,
-          atCounterPrice: 350
+          carClass: 'suv_midsize',
+          exampleModel: 'Ford Explorer or similar',
+          pickupDate: '2026-06-01',
+          pickupTime: '12:00',
+          pickupLocationType: 'on_airport',
+          pickupAirportCode: 'LAX',
+          pickupAddress: '1 World Way',
+          pickupPhone: '+1 310',
+          returnSameAsPickup: false,
+          returnDate: '2026-06-05',
+          returnTime: '12:00',
+          returnLocationType: 'shuttle',
+          returnAirportCode: 'SFO',
+          returnAddress: '780 McDonnell Rd',
+          returnPhone: '+1 650',
+          actualMakeModel: 'Ford Explorer',
+          actualColor: 'White',
+          actualPlate: 'ABC 123',
         }
       });
 
       const retrieved = await repo.getElementById(element.id);
       const details = (retrieved as any).carRentalDetails;
 
-      expect(details.rentalCompany).toBe('Hertz');
-      expect(details.carSize).toBe('Sedan');
-      expect(details.pickupLocation).toBe('LAX');
-      expect(details.returnLocation).toBe('SFO');
-      expect(details.prepaidPrice).toBe(300);
+      expect(details).toMatchObject({
+        carClass: 'suv_midsize', exampleModel: 'Ford Explorer or similar',
+        pickupDate: '2026-06-01', pickupTime: '12:00', pickupLocationType: 'on_airport', pickupAirportCode: 'LAX',
+        returnSameAsPickup: false, returnDate: '2026-06-05', returnLocationType: 'shuttle', returnAirportCode: 'SFO',
+        actualMakeModel: 'Ford Explorer', actualColor: 'White', actualPlate: 'ABC 123', drivers: [],
+      });
     });
 
     it('should hydrate activity with all optional fields', async () => {

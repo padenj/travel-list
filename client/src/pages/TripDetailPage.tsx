@@ -19,7 +19,14 @@ import { LodgingSection } from '../components/LodgingSection';
 import { AddLodgingDialog } from '../components/AddLodgingDialog';
 import { LodgingDetailsTab } from '../components/LodgingDetailsTab';
 import { LodgingRoomsTab } from '../components/LodgingRoomsTab';
-import { LodgingPaymentsTab } from '../components/LodgingPaymentsTab';
+import { BookingPaymentsTab } from '../components/BookingPaymentsTab';
+import { CarRentalSection } from '../components/CarRentalSection';
+import { AddCarRentalDialog } from '../components/AddCarRentalDialog';
+import { CarDetailsTab } from '../components/CarDetailsTab';
+import { buildCarRows, carTotals } from '../utils/carRows';
+import { carTitle } from '../utils/carRental';
+import { singleBooking } from '../utils/bookingRows';
+import { CAR_LABELS } from '../utils/bookingLabels';
 import '../styles/trips.css';
 
 export function TripDetailPage() {
@@ -30,6 +37,7 @@ export function TripDetailPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [destinations, setDestinations] = useState<TripDestination[]>([]);
   const [addingLodging, setAddingLodging] = useState(false);
+  const [addingCar, setAddingCar] = useState(false);
   const [openRoomForm, setOpenRoomForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -106,7 +114,9 @@ export function TripDetailPage() {
   const totals = useMemo(() => flightTotals(elements, bookings), [elements, bookings]);
   const lodgingRows = useMemo(() => buildLodgingRows(elements, bookings, destinations), [elements, bookings, destinations]);
   const lodgingTotal = useMemo(() => lodgingTotals(elements, bookings), [elements, bookings]);
-  const hiddenCount = elements.filter(e => e.elementType !== 'flight' && e.elementType !== 'hotel').length;
+  const carRows = useMemo(() => buildCarRows(elements, bookings, destinations), [elements, bookings, destinations]);
+  const carTotal = useMemo(() => carTotals(elements, bookings), [elements, bookings]);
+  const hiddenCount = elements.filter(e => !['flight', 'hotel', 'car_rental'].includes(e.elementType)).length;
   const selected = elements.find(e => e.id === selectedId) ?? null;
   const selectedBookingCount = selected ? bookings.filter(b => b.elementIds.includes(selected.id)).length : 0;
 
@@ -231,7 +241,7 @@ export function TripDetailPage() {
         label: 'Payments',
         count: paymentCount,
         content: (
-          <LodgingPaymentsTab
+          <BookingPaymentsTab
             key={el.id}
             tripId={tripId}
             booking={booking}
@@ -247,9 +257,68 @@ export function TripDetailPage() {
     ];
   };
 
+  const carTabs = (el: TripElement): ElementDialogTab[] => {
+    const booking = singleBooking(el, bookings);
+    return [
+      {
+        value: 'details',
+        label: 'Details',
+        content: (
+          <CarDetailsTab
+            key={el.id}
+            tripId={tripId}
+            element={el}
+            booking={booking}
+            destinations={destinations}
+            participants={participants}
+            onParticipantsChanged={handleParticipantsFromBooking}
+            onChanged={reloadAll}
+            onDeleted={async () => {
+              openElement(null);
+              await reload();
+            }}
+            onDuplicated={async created => {
+              await reload();
+              openElement(created.id);
+            }}
+            onEditingChange={setEditingDetails}
+            onDirtyChange={setDetailsDirty}
+          />
+        ),
+      },
+      {
+        value: 'payments',
+        label: 'Payments',
+        count: paymentCount,
+        content: (
+          <BookingPaymentsTab
+            key={el.id}
+            tripId={tripId}
+            booking={booking}
+            bookings={bookings}
+            elements={elements}
+            refreshKey={bookingsVersion}
+            onChanged={reloadBookings}
+            onCountChange={setPaymentCount}
+            onEditingChange={setEditingPayments}
+            labels={CAR_LABELS}
+            noun="car rental"
+          />
+        ),
+      },
+    ];
+  };
+
+  const tabsFor = (el: TripElement): ElementDialogTab[] => {
+    if (el.elementType === 'hotel') return hotelTabs(el);
+    if (el.elementType === 'car_rental') return carTabs(el);
+    return flightTabs(el);
+  };
+  const singleBookingType = (el: TripElement) => el.elementType === 'hotel' || el.elementType === 'car_rental';
+
   return (
     <Container size="lg" py="md">
-      <TripHeader trip={trip} onAddFlight={() => setAdding(true)} onAddLodging={() => setAddingLodging(true)} />
+      <TripHeader trip={trip} onAddFlight={() => setAdding(true)} onAddLodging={() => setAddingLodging(true)} onAddCarRental={() => setAddingCar(true)} />
       <TripTravelersStrip
         tripId={tripId}
         participants={participants}
@@ -262,10 +331,11 @@ export function TripDetailPage() {
         <Alert color="red" mt="sm" withCloseButton onClose={() => setReloadError(null)}>{reloadError}</Alert>
       )}
 
-      {rows.length === 0 && lodgingRows.length === 0 ? (
+      {rows.length === 0 && lodgingRows.length === 0 && carRows.length === 0 ? (
         <Group mt="md" gap="xs">
           <Button variant="light" onClick={() => setAdding(true)}>Add a flight</Button>
           <Button variant="light" onClick={() => setAddingLodging(true)}>Add lodging</Button>
+          <Button variant="light" onClick={() => setAddingCar(true)}>Add car rental</Button>
         </Group>
       ) : (
         <>
@@ -274,6 +344,9 @@ export function TripDetailPage() {
           )}
           {lodgingRows.length > 0 && (
             <LodgingSection rows={lodgingRows} totalLabel={lodgingTotal.label} paidLabel={lodgingTotal.paidLabel} onOpen={id => openElement(id)} />
+          )}
+          {carRows.length > 0 && (
+            <CarRentalSection rows={carRows} totalLabel={carTotal.label} paidLabel={carTotal.paidLabel} onOpen={id => openElement(id)} />
           )}
         </>
       )}
@@ -298,6 +371,20 @@ export function TripDetailPage() {
         }}
       />
 
+      <AddCarRentalDialog
+        tripId={tripId}
+        opened={addingCar}
+        destinations={destinations}
+        participants={participants}
+        onParticipantsChanged={handleParticipantsFromBooking}
+        onClose={() => setAddingCar(false)}
+        onCreated={async created => {
+          setAddingCar(false);
+          await reload();
+          openElement(created.id);
+        }}
+      />
+
       <AddElementDialog
         tripId={tripId}
         opened={adding}
@@ -313,12 +400,12 @@ export function TripDetailPage() {
           key={selected.id}
           opened
           onClose={() => openElement(null)}
-          title={selected.name}
+          title={selected.elementType === 'car_rental' ? carTitle(selected) : selected.name}
           swipeEnabled={!editingDetails && !editingBookings && !editingPayments}
           initialTab={selected.elementType === 'hotel' && openRoomForm ? 'rooms' : undefined}
-          keepMounted={selected.elementType === 'hotel'}
-          dirty={selected.elementType === 'hotel' && (detailsDirty || roomsDirty || editingPayments)}
-          tabs={selected.elementType === 'hotel' ? hotelTabs(selected) : flightTabs(selected)}
+          keepMounted={singleBookingType(selected)}
+          dirty={singleBookingType(selected) && (detailsDirty || roomsDirty || editingPayments)}
+          tabs={tabsFor(selected)}
         />
       )}
     </Container>

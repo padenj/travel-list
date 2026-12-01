@@ -1,8 +1,9 @@
 import { ReactNode, useId } from 'react';
 import { Autocomplete, Group, SegmentedControl, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { Refundability } from '../types/trip';
-import { StayDraft } from '../utils/stayDraft';
-import { BOOKING_SITES, REFUNDABILITY_OPTIONS } from '../utils/lodging';
+import { BookingDraft } from '../utils/bookingDraft';
+import { REFUNDABILITY_OPTIONS } from '../utils/lodging';
+import { BookingLabels, STAY_LABELS } from '../utils/bookingLabels';
 import { HourPicker } from './HourPicker';
 import { CouponsEditor } from './CouponsEditor';
 import { PriceEntry } from './PriceEntry';
@@ -16,32 +17,35 @@ export function FormSection({ title, children }: { title: string; children: Reac
   );
 }
 
-interface StaySectionProps {
-  draft: StayDraft;
-  onChange: (draft: StayDraft) => void;
+// Shared by stays and car rentals: `draft` is the whole form draft, these sections only touch its booking fields.
+interface SectionProps<D extends BookingDraft> {
+  draft: D;
+  onChange: (draft: D) => void;
+  /** Stay wording by default. */
+  labels?: BookingLabels;
 }
 
-function useSetter({ draft, onChange }: StaySectionProps) {
-  return <K extends keyof StayDraft>(key: K, value: StayDraft[K]) => onChange({ ...draft, [key]: value });
+function useSetter<D extends BookingDraft>({ draft, onChange }: SectionProps<D>) {
+  return <K extends keyof BookingDraft>(key: K, value: BookingDraft[K]) => onChange({ ...draft, [key]: value });
 }
 
-export function StayBookingSection(props: StaySectionProps) {
-  const { draft } = props;
+export function BookingSection<D extends BookingDraft>(props: SectionProps<D>) {
+  const { draft, labels = STAY_LABELS } = props;
   const uid = useId();
   const set = useSetter(props);
   return (
     <FormSection title="Booking">
-      <Autocomplete id={`${uid}-site`} label="Booking site" data={BOOKING_SITES} value={draft.bookingSite} onChange={value => set('bookingSite', value)} />
+      <Autocomplete id={`${uid}-site`} label="Booking site" data={labels.sites} value={draft.bookingSite} onChange={value => set('bookingSite', value)} />
       <TextInput id={`${uid}-itin`} label="Site itinerary #" value={draft.siteItineraryNumber} onChange={e => set('siteItineraryNumber', e.currentTarget.value)} />
-      <TextInput id={`${uid}-conf`} label="Hotel confirmation #" value={draft.confirmationNumber} onChange={e => set('confirmationNumber', e.currentTarget.value)} />
+      <TextInput id={`${uid}-conf`} label={labels.confirmation} value={draft.confirmationNumber} onChange={e => set('confirmationNumber', e.currentTarget.value)} />
       <TextInput id={`${uid}-loyalty`} label="Loyalty program" value={draft.loyaltyProgram} onChange={e => set('loyaltyProgram', e.currentTarget.value)} />
     </FormSection>
   );
 }
 
-// The quote as the booking site shows it, then what is actually paid. A planned stay shows only the quote.
-export function StayPriceSection(props: StaySectionProps & { planned?: boolean }) {
-  const { draft, planned = false } = props;
+// The quote as the booking site shows it, then what is actually paid. A planned element shows only the quote.
+export function PriceSection<D extends BookingDraft>(props: SectionProps<D> & { planned?: boolean }) {
+  const { draft, planned = false, labels = STAY_LABELS } = props;
   const uid = useId();
   const set = useSetter(props);
   return (
@@ -52,20 +56,20 @@ export function StayPriceSection(props: StaySectionProps & { planned?: boolean }
         <TextInput id={`${uid}-points`} label="Total (points)" type="number" step="1" value={draft.pricePoints} onChange={e => set('pricePoints', e.currentTarget.value)} />
       </Group>
       <Group grow gap="xs" align="flex-start">
-        <TextInput id={`${uid}-rate-cash`} label="Nightly (cash)" type="number" step="0.01" value={draft.rateCash} onChange={e => set('rateCash', e.currentTarget.value)} />
-        <TextInput id={`${uid}-rate-points`} label="Nightly (points)" type="number" step="1" value={draft.ratePoints} onChange={e => set('ratePoints', e.currentTarget.value)} />
+        <TextInput id={`${uid}-rate-cash`} label={`${labels.rateUnit} (cash)`} type="number" step="0.01" value={draft.rateCash} onChange={e => set('rateCash', e.currentTarget.value)} />
+        <TextInput id={`${uid}-rate-points`} label={`${labels.rateUnit} (points)`} type="number" step="1" value={draft.ratePoints} onChange={e => set('ratePoints', e.currentTarget.value)} />
       </Group>
-      <Text size="xs" c="dimmed">Nightly is optional; shown as total ÷ nights when blank.</Text>
-      <TextInput id={`${uid}-rate-notes`} label="Rate options" placeholder="e.g. Breakfast buffet +$18/nt · Fully refundable · Pay now"
+      <Text size="xs" c="dimmed">{labels.rateHelp}</Text>
+      <TextInput id={`${uid}-rate-notes`} label="Rate options" placeholder={labels.rateNotesPlaceholder}
         value={draft.rateNotes} onChange={e => set('rateNotes', e.currentTarget.value)} />
       <Text size="sm" fw={600} mt={4}>Coupons</Text>
       <CouponsEditor coupons={draft.coupons} onChange={coupons => set('coupons', coupons)} />
-      {!planned && <PriceEntry value={draft.price} onChange={price => set('price', price)} />}
+      {!planned && <PriceEntry value={draft.price} onChange={price => set('price', price)} labels={labels} />}
     </FormSection>
   );
 }
 
-export function StayCancellationSection(props: StaySectionProps) {
+export function CancellationSection<D extends BookingDraft>(props: SectionProps<D>) {
   const { draft } = props;
   const uid = useId();
   const set = useSetter(props);
