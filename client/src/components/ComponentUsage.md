@@ -527,3 +527,10 @@ Turns a planned booking into a booked one, pre-filled from the estimate, with op
 
 ---
 **Note:** This file lists current supporting components only; deleted components were removed from the project and are not included here.
+### ResponsiveSelect
+**Used in:**
+  - `ActivityForm` (Source, Refundability)
+  - `CarRentalForm`, `LodgingStayForm` (Destination)
+  - `RoomForm` (Room type)
+
+A select that renders Mantine's `Select` on desktop and the native `<select>` picker below 48em. Mantine's dropdown scrolls the page to the selected option when it opens, which jumps the form on phones; the native picker opens as an OS sheet over the page. On mobile a blank option (the placeholder) replaces the clear button.

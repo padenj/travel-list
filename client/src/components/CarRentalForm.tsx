@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import {
-  Autocomplete, Button, Checkbox, Chip, Group, Radio, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput, Textarea,
+  Autocomplete, Button, Checkbox, Chip, Group, Radio, SegmentedControl, SimpleGrid, Stack, Text, TextInput, Textarea,
 } from '@mantine/core';
 import { CarClass, CarLocationType, TripDestination, TripParticipant } from '../types/trip';
 import { tripApi } from '../api/tripApi';
@@ -8,6 +8,7 @@ import { CarDraft, setPrimaryDriver, toggleDriver, withPickupDate, withReturnSam
 import { CAR_CLASS_OPTIONS, CAR_LOCATION_TYPE_OPTIONS, RENTAL_COMPANIES } from '../utils/carRental';
 import { CAR_LABELS } from '../utils/bookingLabels';
 import { BookingSection, CancellationSection, FormSection as Section, PriceSection } from './BookingFields';
+import { ResponsiveSelect } from './ResponsiveSelect';
 
 interface CarRentalFormProps {
   tripId: string;
@@ -134,7 +135,7 @@ export function CarRentalForm({
               {driverError && <Text size="xs" c="red" mt={4}>{driverError}</Text>}
             </div>
             {destinations.length > 0 && (
-              <Select
+              <ResponsiveSelect
                 id={`${uid}-destination`} label="Destination" placeholder="None" clearable
                 data={destinations.map(d => ({ value: d.id, label: d.name }))}
                 value={draft.destinationId} onChange={value => set('destinationId', value)}

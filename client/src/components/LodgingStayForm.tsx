@@ -1,9 +1,10 @@
 import { useId } from 'react';
-import { Chip, Group, Select, SimpleGrid, TextInput, Textarea } from '@mantine/core';
+import { Chip, Group, SimpleGrid, TextInput, Textarea } from '@mantine/core';
 import { PropertyAmenity, TripDestination } from '../types/trip';
 import { StayDraft, addDays } from '../utils/stayDraft';
 import { CHECK_IN_QUICK, CHECK_OUT_QUICK, PROPERTY_AMENITY_OPTIONS } from '../utils/lodging';
 import { HourPicker } from './HourPicker';
+import { ResponsiveSelect } from './ResponsiveSelect';
 import { FormSection as Section, BookingSection, CancellationSection, PriceSection } from './BookingFields';
 
 interface LodgingStayFormProps {
@@ -38,7 +39,7 @@ export function LodgingStayForm({ draft, onChange, destinations, planned = false
             <TextInput id={`${uid}-out-date`} label="Check-out date" type="date" value={draft.checkOutDate} onChange={e => set('checkOutDate', e.currentTarget.value)} />
             <HourPicker label="Check-out time" value={draft.checkOutTime || null} onChange={v => set('checkOutTime', v ?? '')} quick={CHECK_OUT_QUICK} />
             {destinations.length > 0 && (
-              <Select
+              <ResponsiveSelect
                 id={`${uid}-destination`}
                 label="Destination"
                 placeholder="None"

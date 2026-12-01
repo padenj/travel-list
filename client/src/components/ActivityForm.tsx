@@ -1,6 +1,6 @@
 // client/src/components/ActivityForm.tsx
 import { useState } from 'react';
-import { Button, Checkbox, Group, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core';
+import { Button, Checkbox, Group, SegmentedControl, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { ActivityKind, ActivitySourceType, DurationUnit, Refundability, TripParticipant } from '../types/trip';
 import { ActivityDraft, ActivityPricing, setActivityKind, setActivityTravelers, usesPerPerson } from '../utils/activityDraft';
 import {
@@ -9,6 +9,7 @@ import {
 import { REFUNDABILITY_OPTIONS } from '../utils/lodging';
 import { PriceEntryValue } from '../utils/priceEntry';
 import { JourneyPriceGrid } from './JourneyPriceGrid';
+import { ResponsiveSelect } from './ResponsiveSelect';
 
 interface ActivityFormProps {
   draft: ActivityDraft;
@@ -92,7 +93,7 @@ export function ActivityForm({ draft, onChange, participants, planned }: Activit
 
       <Heading>Bought</Heading>
       <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs">
-        <Select label="Source" placeholder="Choose" clearable data={ACTIVITY_SOURCE_OPTIONS} value={draft.sourceType}
+        <ResponsiveSelect label="Source" placeholder="Choose" clearable data={ACTIVITY_SOURCE_OPTIONS} value={draft.sourceType}
           onChange={v => set({ sourceType: (v as ActivitySourceType | null) ?? null })} />
         <TextInput label="Seller" placeholder="Ticketmaster, Viator, box office…" value={draft.bookingSite}
           onChange={e => set({ bookingSite: e.currentTarget.value })} />
@@ -151,7 +152,7 @@ export function ActivityForm({ draft, onChange, participants, planned }: Activit
       {!planned && (
         <>
           <Heading>Cancellation</Heading>
-          <Select label="Refundability" placeholder="Choose" clearable data={REFUNDABILITY_OPTIONS} value={draft.refundability}
+          <ResponsiveSelect label="Refundability" placeholder="Choose" clearable data={REFUNDABILITY_OPTIONS} value={draft.refundability}
             onChange={v => set({ refundability: (v as Refundability | null) ?? null })} />
           <SimpleGrid cols={2} spacing="xs">
             <TextInput label="Cancel by date" type="date" value={draft.cancelDate} onChange={e => set({ cancelDate: e.currentTarget.value })} />
