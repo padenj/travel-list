@@ -10,6 +10,8 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     include: [
       'client/src/__tests__/TransactionFormModal.test.tsx', // Add/edit transaction modal
+      'client/src/__tests__/ExpenseLedger.test.tsx', // Expenses ledger table and mobile cards
+      'client/src/__tests__/ExpenseSummary.test.tsx', // Expenses summary blocks
       'client/src/__tests__/ResponsiveSelect.test.tsx', // Native picker on mobile
       'client/src/__tests__/ExpenseCategorySelect.test.tsx', // Category picker
       'client/src/__tests__/SplitRailLayout.settings.test.tsx', // Settings nav per role
