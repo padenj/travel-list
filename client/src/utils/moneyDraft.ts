@@ -56,7 +56,8 @@ export function clearForeign(m: MoneyDraft): MoneyDraft {
 
 export function moneyError(m: MoneyDraft): string | null {
   const { foreign, rate } = m.triad;
-  if ((m.currency || foreign.trim() || rate.trim()) && !(m.currency && Number(foreign) > 0 && Number(rate) > 0)) {
+  // A currency alone (e.g. auto-filled when the panel opened) is no foreign data; moneyPayload drops it.
+  if ((foreign.trim() || rate.trim()) && !(m.currency && Number(foreign) > 0 && Number(rate) > 0)) {
     return 'Enter the currency, foreign amount and rate, or clear them';
   }
   if ([m.fxFee, m.otherFees].some(fee => fee.trim() !== '' && !(Number(fee) >= 0))) return 'Fees must be 0 or more';

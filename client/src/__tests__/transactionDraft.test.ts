@@ -44,7 +44,8 @@ describe('transactionDraft', () => {
     expect(transactionDraftError(withUsd(newTransactionDraft('payment'), '-5'))).toBeNull();
 
     const e = withUsd({ ...newTransactionDraft('expense'), item: 'Lunch', categoryId: 'food' }, '13.53');
-    expect(transactionDraftError({ ...e, money: { ...e.money, currency: 'EUR' } }))
+    expect(transactionDraftError({ ...e, money: { ...e.money, currency: 'EUR' } })).toBeNull();
+    expect(transactionDraftError({ ...e, money: { ...e.money, currency: 'EUR', triad: { ...e.money.triad, foreign: '12.5' } } }))
       .toBe('Enter the currency, foreign amount and rate, or clear them');
     expect(transactionDraftError({ ...e, money: { ...e.money, fxFee: '-1' } })).toBe('Fees must be 0 or more');
   });
@@ -91,5 +92,29 @@ describe('transactionDraft', () => {
     expect(cleared.triad.usd).toBe('13.53');
     expect(moneyError(cleared)).toBeNull();
     expect(moneyPayload(cleared)).toMatchObject({ amountCash: 13.53, foreignCurrency: null, fxFeeCash: 0, otherFeesCash: 0 });
+  });
+
+  describe('a currency without foreign amount or rate', () => {
+    const base = () => draftFromTransaction(makeTransaction({ amountCash: 0, amountPoints: 0 })).money;
+
+    it('is not an error and is not sent', () => {
+      const m = { ...base(), currency: 'EUR', open: true };
+      expect(moneyError(m)).toBeNull();
+      expect(moneyPayload(m)).toMatchObject({ foreignCurrency: null, foreignAmount: null, exchangeRate: null });
+    });
+
+    it('keeps a lone fee and lets the draft save', () => {
+      const m = { ...base(), currency: 'EUR', otherFees: '3', open: true };
+      expect(moneyError(m)).toBeNull();
+      expect(moneyPayload(m)).toMatchObject({ amountCash: 0, foreignCurrency: null, foreignAmount: null, exchangeRate: null, otherFeesCash: 3 });
+      const w = { ...newTransactionDraft('withdrawal'), item: 'ATM', money: { ...m, triad: { ...m.triad, usd: '100' } } };
+      expect(transactionDraftError(w)).toBeNull();
+    });
+
+    it('still errors when a foreign amount or rate is entered without the full set', () => {
+      expect(moneyError({ ...base(), currency: 'EUR', triad: { ...base().triad, foreign: '12.5' } })).not.toBeNull();
+      expect(moneyError({ ...base(), currency: 'EUR', triad: { ...base().triad, rate: '1.08' } })).not.toBeNull();
+      expect(moneyError({ ...base(), currency: '', triad: { ...base().triad, foreign: '12.5', rate: '1.08' } })).not.toBeNull();
+    });
   });
 });
