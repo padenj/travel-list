@@ -69,14 +69,19 @@ export function ExpenseSummary({ rows, categories }: ExpenseSummaryProps) {
   return (
     <Card withBorder padding="sm">
       <Group justify="space-between" wrap="nowrap" align="flex-start">
-        <Group gap={6}>
+        <Group gap={6} style={{ flex: 1, minWidth: 0 }}>
           <Text fw={700} size="sm">{`Total ${formatMoney(summary.total)}`}</Text>
           {points.map(p => (
-            <Badge key={p.programId ?? 'unknown'} variant="light" size="sm" tt="none">{pointsLabel(p.points, p.name)}</Badge>
+            <Badge
+              key={p.programId ?? 'unknown'} variant="light" size="sm" tt="none" h="auto" py={2}
+              styles={{ label: { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}
+            >
+              {pointsLabel(p.points, p.name)}
+            </Badge>
           ))}
         </Group>
         <Button
-          size="compact-sm" variant="subtle" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}
+          size="compact-sm" variant="subtle" style={{ flexShrink: 0 }} aria-expanded={expanded} onClick={() => setExpanded(v => !v)}
           rightSection={expanded ? <IconChevronUp size={14} /> : <IconChevronDown size={14} />}
         >
           Summary

@@ -24,7 +24,14 @@ function Amount({ row, stacked = false }: { row: TripTransaction; stacked?: bool
       {/* On phones the cash and points stack so the points badge is never squeezed into an ellipsis. */}
       <Group gap={stacked ? 2 : 4} justify="flex-end" wrap="nowrap" style={stacked ? { flexDirection: 'column', alignItems: 'flex-end' } : undefined}>
         {(row.cost !== 0 || points === 0 || isTracked(row)) && <Text size="sm" fw={500}>{formatMoney(row.cost)}</Text>}
-        {points !== 0 && <Badge variant="light" size="sm" tt="none" maw="none" style={{ flexShrink: 0 }}>{pointsLabel(points, row.loyaltyProgramName)}</Badge>}
+        {points !== 0 && (
+          <Badge
+            variant="light" size="sm" tt="none" style={{ flexShrink: 0 }}
+            {...(stacked ? { maw: 140, h: 'auto', styles: { label: { whiteSpace: 'normal', textAlign: 'right', overflowWrap: 'anywhere' } } } : { maw: 'none' })}
+          >
+            {pointsLabel(points, row.loyaltyProgramName)}
+          </Badge>
+        )}
       </Group>
       {isTracked(row) && (
         <Text size="xs" c="dimmed">
@@ -49,7 +56,7 @@ function ItemCell({ row, onOpenBooking }: { row: TripTransaction; onOpenBooking:
         {row.bookingId && <span role="img" aria-label="Booking">🔗</span>}
         {row.kind === 'refund' && <Badge size="xs" color="teal" variant="light">Refund</Badge>}
         {row.bookingId && row.elementId && (
-          <Button size="compact-xs" variant="subtle" onClick={openBooking}>Open booking</Button>
+          <Button size="compact-xs" variant="subtle" onClick={openBooking} style={{ flexShrink: 0 }}>Open booking</Button>
         )}
       </Group>
       {line && <Text size="xs" c="dimmed" style={{ wordBreak: 'break-word' }}>{line}</Text>}
