@@ -102,14 +102,15 @@ function textOrNull(v: unknown, message: string): string | null {
 
 interface BookingContext { label: string; categoryId: string | null; elementId: string | null }
 
-// Label, category and first element of every booking on the trip (spec §2.1).
+// Label, category and first element of every booking on the trip (spec §2.1). Soft-deleted elements still
+// supply the category and (when no live element remains) the label; only `elementId` ignores them.
 async function bookingContexts(db: any, tripId: string, categories: ExpenseCategory[]): Promise<Map<string, BookingContext>> {
   const bookings = await db.all(
     `SELECT id, confirmation_number AS conf, category_id AS categoryId FROM bookings WHERE trip_id = ?`, [tripId]);
   const links = await db.all(
-    `SELECT bl.booking_id AS bookingId, e.id, e.name, e.element_type AS type
+    `SELECT bl.booking_id AS bookingId, e.id, e.name, e.element_type AS type, e.deleted_at IS NOT NULL AS deleted
      FROM booking_links bl JOIN trip_elements e ON e.id = bl.element_id
-     WHERE e.trip_id = ? AND e.deleted_at IS NULL
+     WHERE e.trip_id = ?
      ORDER BY e.sort_position IS NULL, e.sort_position, e.created_at, e.rowid`,
     [tripId]
   );
@@ -117,14 +118,16 @@ async function bookingContexts(db: any, tripId: string, categories: ExpenseCateg
   const out = new Map<string, BookingContext>();
   for (const b of bookings) {
     const elements = links.filter((l: Row) => l.bookingId === b.id);
+    const live = elements.filter((e: Row) => !e.deleted);
+    const named = live.length > 0 ? live : elements;
     const types = new Set(elements.map((e: Row) => e.type));
     const categoryId = types.has('flight') ? system('flight')
       : types.has('hotel') ? system('lodging')
         : types.has('car_rental') ? system('transit')
           : b.categoryId ?? null;
-    const names = elements.map((e: Row) => (e.name ?? '').trim() || ELEMENT_NOUN[e.type] || 'Booking');
+    const names = named.map((e: Row) => (e.name ?? '').trim() || ELEMENT_NOUN[e.type] || 'Booking');
     const label = names.length > 0 ? names.join(' + ') : b.conf ? `Booking ${b.conf}` : 'Booking';
-    out.set(b.id, { label, categoryId, elementId: elements[0]?.id ?? null });
+    out.set(b.id, { label, categoryId, elementId: live[0]?.id ?? null });
   }
   return out;
 }

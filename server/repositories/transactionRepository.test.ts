@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { getDb, closeDb } from '../db';
 import { TransactionRepository } from './transactionRepository';
 import { BookingRepository } from './bookingRepository';
+import { TripElementRepository } from './tripElementRepository';
 import { TripParticipantRepository } from './tripParticipantRepository';
 import { ExpenseCategoryRepository } from './expenseCategoryRepository';
 import { LoyaltyProgramRepository } from './loyaltyProgramRepository';
@@ -254,6 +255,34 @@ describe('TransactionRepository — trip ledger', () => {
     expect(await names(tour)).toEqual(['Snorkel', 'Food', 'booking']);
     expect(await names(bare)).toEqual(['Museum', 'Uncategorized', 'booking']);
     expect(await names(empty)).toEqual(['Booking ZZ9', 'Uncategorized', 'booking']);
+  });
+
+  it('keeps the category and name of payments whose elements were deleted', async () => {
+    const elements = new TripElementRepository();
+    const stay = await element('hotel', 'Old Inn');
+    const stayBooking = await booking([stay]);
+    const flightId = await element('flight', 'SEA → SJD');
+    const flightBooking = await booking([flightId]);
+    const tour = await element('activity', 'Snorkel');
+    const tourBooking = await booking([tour]);
+    await (await getDb()).run(`UPDATE bookings SET category_id = ? WHERE id = ?`, [food, tourBooking]);
+    for (const id of [stayBooking, flightBooking, tourBooking]) await repo.addTransaction(id, { amountCash: 5 });
+    for (const id of [stay, flightId, tour]) await elements.deleteElement(id);
+
+    const rows = (await repo.getTransactionsForTrip(tripId)).filter(t => [stayBooking, flightBooking, tourBooking].includes(t.bookingId!));
+    const byBooking = (id: string) => rows.find(t => t.bookingId === id)!;
+    expect(byBooking(stayBooking)).toMatchObject({ label: 'Old Inn', categoryName: 'Lodging', categorySource: 'booking', elementId: null, cost: 5 });
+    expect(byBooking(flightBooking)).toMatchObject({ label: 'SEA → SJD', categoryName: 'Flight', elementId: null });
+    expect(byBooking(tourBooking)).toMatchObject({ label: 'Snorkel', categoryName: 'Food', elementId: null });
+  });
+
+  it('prefers live element names and links when a booking has deleted and live elements', async () => {
+    const dead = await element('flight', 'Dead leg');
+    const live = await element('flight', 'Live leg');
+    const id = await booking([dead, live]);
+    await new TripElementRepository().deleteElement(dead);
+    const t = await repo.addTransaction(id, { amountCash: 1 });
+    expect(t).toMatchObject({ label: 'Live leg', categoryName: 'Flight', elementId: live });
   });
 
   it("gives booking points the booking's loyalty program, else none", async () => {

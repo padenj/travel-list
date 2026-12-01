@@ -171,7 +171,7 @@ Response shape (`TripTransaction`):
   categoryId: string | null,     // resolved category (booking rows included); null only for an uncategorized activity booking
   categoryName: string,          // family category name, or 'Uncategorized'
   categorySource: 'booking' | 'custom',   // 'booking' = fixed by booking kind or set on the activity booking
-  elementId: string | null,      // first linked element, for "Open booking"
+  elementId: string | null,      // first live linked element, for "Open booking"
   amountCash: number, amountPoints: number,          // refunds positive, as today
   loyaltyProgramId: string | null, loyaltyProgramName: string | null,
   transactionDate: string, notes: string | null,
@@ -198,6 +198,8 @@ Booking category, by `bookingKind`:
 - A null activity category shows as **Uncategorized** and groups under that label in the summary.
 
 Booking label: the linked element names joined with " + "; if none, `Booking <confirmation number>`; if no confirmation number, `Booking`.
+
+Soft-deleted elements still count for the category and, when no live element remains, the label (the money was spent); `elementId` ignores them, so it is null when every linked element is deleted.
 
 The booking transaction endpoints return the same shape.
 
