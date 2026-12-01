@@ -6,6 +6,7 @@ import { TripElementRepository } from '../repositories/tripElementRepository';
 import { BookingService } from './bookingService';
 import { CancelInput } from '../utils/cancelInput';
 import { FirstTransaction } from '../utils/firstTransaction';
+import { isSingleBookingType } from './singleBookingElementService';
 
 export class BookingStateError extends Error {
   constructor(message: string, public status: 400 | 404 | 409 = 400) {
@@ -60,8 +61,9 @@ export class BookingLifecycleService {
       for (const elementId of booking.elementIds) {
         const element = await this.elements.getElementById(elementId);
         const type = element?.elementType;
-        if ((type === 'hotel' || type === 'activity') && (await this.bookings.getBookingIdForElement(elementId))) {
-          throw new BookingStateError(`This ${type === 'hotel' ? 'stay' : 'activity'} already has a booking`, 409);
+        if ((isSingleBookingType(type) || type === 'activity') && (await this.bookings.getBookingIdForElement(elementId))) {
+          const noun = type === 'hotel' ? 'stay' : type === 'car_rental' ? 'car rental' : 'activity';
+          throw new BookingStateError(`This ${noun} already has a booking`, 409);
         }
       }
       await this.bookings.assertNoTravelerConflicts(booking.tripId, booking.elementIds, booking.travelerIds, id);

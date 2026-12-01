@@ -4,7 +4,7 @@ import { PropertyAmenity, TripDestination } from '../types/trip';
 import { StayDraft, addDays } from '../utils/stayDraft';
 import { CHECK_IN_QUICK, CHECK_OUT_QUICK, PROPERTY_AMENITY_OPTIONS } from '../utils/lodging';
 import { HourPicker } from './HourPicker';
-import { FormSection as Section, StayBookingSection, StayCancellationSection, StayPriceSection } from './StayBookingFields';
+import { FormSection as Section, BookingSection, CancellationSection, PriceSection } from './BookingFields';
 
 interface LodgingStayFormProps {
   draft: StayDraft;
@@ -50,12 +50,12 @@ export function LodgingStayForm({ draft, onChange, destinations, planned = false
             )}
           </Section>
 
-          {!planned && <StayBookingSection draft={draft} onChange={onChange} />}
+          {!planned && <BookingSection draft={draft} onChange={onChange} />}
         </div>
 
         <div>
-          <StayPriceSection draft={draft} onChange={onChange} planned={planned} />
-          {!planned && <StayCancellationSection draft={draft} onChange={onChange} />}
+          <PriceSection draft={draft} onChange={onChange} planned={planned} />
+          {!planned && <CancellationSection draft={draft} onChange={onChange} />}
         </div>
       </SimpleGrid>
 

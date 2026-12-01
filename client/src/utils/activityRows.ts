@@ -5,7 +5,7 @@ import { formatMoney } from './money';
 import { dueTotals } from './dues';
 import { ElementStatus, bookingStatus, elementStatus } from './elementStatus';
 import { DeadlineState, cancelDeadlineState, cancelLabel, formatQuotePrice, formatTime, paymentSummary } from './lodging';
-import { elementTotals, stayBooking } from './lodgingRows';
+import { singleBooking, singleBookingTotals } from './bookingRows';
 import { duesLine } from './priceEntry';
 import { DUE_LATER_LABEL, DUE_LATER_SHORT } from './activityLabels';
 
@@ -115,7 +115,7 @@ export function buildActivityRows(
     .map(element => {
       const a = element.activityDetails;
       const kind = a?.kind ?? 'ticket';
-      const b = stayBooking(element, bookings);
+      const b = singleBooking(element, bookings);
       const booked = b !== null && bookingStatus(b) === 'booked';
       const priceLabel = activityPriceLabel(b, kind);
       const paidCash = Math.max(0, b?.actualTotalCash ?? 0);
@@ -154,5 +154,5 @@ export function buildActivityRows(
 }
 
 export function activityTotals(elements: TripElement[], bookings: Booking[]): FlightTotals {
-  return elementTotals(elements, bookings, 'activity');
+  return singleBookingTotals(elements, bookings, 'activity');
 }

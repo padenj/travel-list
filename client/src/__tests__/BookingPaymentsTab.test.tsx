@@ -2,7 +2,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, screen } from '@testing-library/react';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
-import { LodgingPaymentsTab } from '../components/LodgingPaymentsTab';
+import { BookingPaymentsTab } from '../components/BookingPaymentsTab';
+import { CAR_LABELS } from '../utils/bookingLabels';
 import { Booking } from '../types/trip';
 
 vi.mock('../components/BookingTransactionList', () => ({
@@ -19,13 +20,13 @@ function booking(overrides: Partial<Booking> = {}): Booking {
   };
 }
 
-function renderTab(b: Booking | null, extra: Partial<React.ComponentProps<typeof LodgingPaymentsTab>> = {}) {
+function renderTab(b: Booking | null, extra: Partial<React.ComponentProps<typeof BookingPaymentsTab>> = {}) {
   return renderWithMantine(
-    <LodgingPaymentsTab tripId="t1" booking={b} refreshKey={0} onChanged={() => {}} onCountChange={() => {}} onEditingChange={() => {}} {...extra} />,
+    <BookingPaymentsTab tripId="t1" booking={b} refreshKey={0} onChanged={() => {}} onCountChange={() => {}} onEditingChange={() => {}} {...extra} />,
   );
 }
 
-describe('LodgingPaymentsTab', () => {
+describe('BookingPaymentsTab', () => {
   afterEach(() => cleanup());
 
   it('summarises dues, paid and remaining', () => {
@@ -68,6 +69,15 @@ describe('LodgingPaymentsTab', () => {
     expect(screen.getByText('Rebooked 1× · Saved $30.00 (fees $20.00)')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Previous bookings (1)' })).toBeTruthy();
   });
+
+  it('uses the car wording', () => {
+    renderTab(booking({ dueAtBookingCash: 100, dueLaterCash: 280, actualTotalCash: 100 }), { labels: CAR_LABELS, noun: 'car rental' });
+    expect(screen.getByText('Remaining $280.00 at pickup')).toBeTruthy();
+    cleanup();
+    renderTab(null, { labels: CAR_LABELS, noun: 'car rental' });
+    expect(screen.getByText('Save the car rental details to start recording payments.')).toBeTruthy();
+  });
+
   it('shows custom text when there is no booking', () => {
     renderTab(null, { emptyText: 'Save the activity to start recording payments.' });
     expect(screen.getByText('Save the activity to start recording payments.')).toBeTruthy();

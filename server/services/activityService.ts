@@ -26,7 +26,7 @@ function withElementId<T extends { journeyPrices?: JourneyPriceInput[] }>(bookin
   };
 }
 
-// An activity owns at most one active booking; both are written in one transaction (like StayService).
+// An activity owns at most one active booking; both are written in one transaction (like SingleBookingElementService, but travelers and per-person prices are allowed).
 export class ActivityService {
   private elements = new TripElementRepository();
   private bookings = new BookingRepository();

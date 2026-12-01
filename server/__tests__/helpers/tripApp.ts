@@ -39,6 +39,16 @@ export async function makeTripApp() {
       });
       return res;
     },
+    async car(booking: Record<string, unknown> = {}, details: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) {
+      return t.post('/elements', {
+        elementType: 'car_rental', name: 'Hertz',
+        typeSpecificData: {
+          pickupDate: '2027-01-01', pickupTime: '10:30', returnDate: '2027-01-04', returnTime: '09:00',
+          pickupLocationType: 'on_airport', pickupAirportCode: 'MCO', ...details,
+        },
+        booking, ...extra,
+      });
+    },
     async activity(typeSpecificData: Record<string, unknown> = {}, booking: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) {
       return t.post('/elements', {
         elementType: 'activity', name: 'Hamilton',

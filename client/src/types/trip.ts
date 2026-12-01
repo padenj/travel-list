@@ -32,7 +32,7 @@ export interface TripElement {
   rooms?: LodgingRoom[];
   bookingId?: string | null;
   dismissedAt?: string | null;
-  carRentalDetails?: CarRentalDetails;
+  carRentalDetails?: CarRentalDetails | null;
   activityDetails?: ActivityDetails | null;
 }
 
@@ -101,18 +101,39 @@ export interface BookingCoupon {
   notes: string | null;
 }
 
+export type CarClass =
+  | 'economy' | 'compact' | 'midsize' | 'standard' | 'fullsize' | 'premium' | 'luxury'
+  | 'suv_compact' | 'suv_midsize' | 'suv_standard' | 'suv_fullsize' | 'minivan' | 'pickup' | 'convertible' | 'mystery' | 'other';
+
+export type CarLocationType = 'on_airport' | 'shuttle' | 'non_airport';
+
+export interface CarDriver {
+  participantId: string;
+  isPrimary: boolean;
+}
+
 export interface CarRentalDetails {
-  elementId: string;
-  rentalCompany?: string;
-  carSize?: string;
-  pickupLocation?: string;
-  pickupDatetime?: string;
-  returnLocation?: string;
-  returnDatetime?: string;
-  prepaidPrice?: number;
-  atCounterPrice?: number;
-  createdAt: string;
-  updatedAt: string;
+  carClass: CarClass | null;
+  exampleModel: string | null;
+  pickupDate: string | null;
+  pickupTime: string | null;
+  pickupLocationType: CarLocationType | null;
+  pickupAirportCode: string | null;
+  pickupAddress: string | null;
+  pickupPhone: string | null;
+  returnSameAsPickup: boolean;
+  returnDate: string | null;
+  returnTime: string | null;
+  returnLocationType: CarLocationType | null;
+  returnAirportCode: string | null;
+  returnAddress: string | null;
+  returnPhone: string | null;
+  actualMakeModel: string | null;
+  actualColor: string | null;
+  actualPlate: string | null;
+  destinationId: string | null;
+  destinationName?: string | null;
+  drivers: CarDriver[];
 }
 
 export type ActivityKind = 'ticket' | 'reservation' | 'tour';

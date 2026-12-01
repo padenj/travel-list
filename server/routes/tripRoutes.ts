@@ -1,11 +1,11 @@
 import { Router, Request, Response } from 'express';
 import { TripRepository } from '../repositories/tripRepository';
-import { TripElementRepository } from '../repositories/tripElementRepository';
+import { TripElementRepository, type TripElement } from '../repositories/tripElementRepository';
 import { TripElementConfirmationRepository } from '../repositories/tripElementConfirmationRepository';
 import { TripParticipantRepository } from '../repositories/tripParticipantRepository';
 import { Booking, BookingRepository, BookingConflictError, pickBookingInput } from '../repositories/bookingRepository';
 import { LodgingRoomRepository, RoomConflictError } from '../repositories/lodgingRoomRepository';
-import { StayService } from '../services/stayService';
+import { SingleBookingElementService, SingleBookingType, isSingleBookingType } from '../services/singleBookingElementService';
 import { ActivityService, ACTIVITY_SELF } from '../services/activityService';
 import { validateActivity } from '../utils/activityValidation';
 import { BookingLifecycleService, BookingStateError } from '../services/bookingLifecycleService';
@@ -38,6 +38,7 @@ import {
 } from '../services/tripListService';
 import { withTransaction } from '../utils/transaction';
 import { validateStay, validateRoom, validateBookingFields } from '../utils/lodgingValidation';
+import { validateCarRental, driverIds } from '../utils/carRentalValidation';
 
 export const tripRouter = Router();
 
@@ -50,7 +51,7 @@ const bookingTransactionRepository = new BookingTransactionRepository();
 const paymentMethodRepository = new PaymentMethodRepository();
 const flightTravelerSeatRepository = new FlightTravelerSeatRepository();
 const lodgingRoomRepository = new LodgingRoomRepository();
-const stayService = new StayService();
+const singleBookingService = new SingleBookingElementService();
 const activityService = new ActivityService();
 const bookingService = new BookingService();
 const bookingLifecycleService = new BookingLifecycleService();
@@ -210,9 +211,19 @@ tripRouter.post('/:tripId/flight-autofill', authMiddleware, tripAccessMiddleware
   }
 });
 
-const BOOKING_KIND_ERROR = 'A booking covers flights only, one stay, or one activity';
+const BOOKING_KIND_ERROR = 'A booking covers flights only, exactly one stay, exactly one car rental or exactly one activity';
 
-async function bookingKind(elementIds: string[]): Promise<'flight' | 'hotel' | 'activity' | 'invalid'> {
+// Element types that own at most one active booking: stays, car rentals and activities.
+type OneBookingType = SingleBookingType | 'activity';
+
+const ELEMENT_NOUN: Record<OneBookingType, string> = { hotel: 'stay', car_rental: 'car rental', activity: 'activity' };
+
+const SINGLE_BOOKING_TRAVELERS_ERROR: Record<SingleBookingType, string> = {
+  hotel: 'Stay travelers are set on rooms',
+  car_rental: 'Car drivers are set on the car rental',
+};
+
+async function bookingKind(elementIds: string[]): Promise<'flight' | OneBookingType | 'invalid'> {
   const types: string[] = [];
   for (const id of new Set(elementIds)) {
     const el = await tripElementRepository.getElementById(id);
@@ -220,9 +231,27 @@ async function bookingKind(elementIds: string[]): Promise<'flight' | 'hotel' | '
     types.push(el.elementType);
   }
   if (types.length > 0 && types.every(t => t === 'flight')) return 'flight';
-  if (types.length === 1 && types[0] === 'hotel') return 'hotel';
-  if (types.length === 1 && types[0] === 'activity') return 'activity';
+  const only = types[0];
+  if (types.length === 1 && (isSingleBookingType(only) || only === 'activity')) return only;
   return 'invalid';
+}
+
+// Validates a stay's or car rental's own fields. On a partial update, `element` supplies the stored dates.
+function singleElementError(
+  type: SingleBookingType, data: any, opts: { partial: boolean; element?: TripElement },
+): string | null {
+  if (type === 'hotel') {
+    const h = (opts.element as any)?.hotelDetails;
+    return validateStay(data, {
+      partial: opts.partial,
+      existing: opts.partial ? { checkInDate: h?.checkInDate ?? null, checkOutDate: h?.checkOutDate ?? null } : undefined,
+    });
+  }
+  const c = opts.element?.carRentalDetails;
+  return validateCarRental(data, {
+    partial: opts.partial,
+    existing: c ? { pickupDate: c.pickupDate, pickupTime: c.pickupTime, returnDate: c.returnDate, returnTime: c.returnTime } : undefined,
+  });
 }
 
 async function checkStayDestination(tripId: string, destinationId: unknown): Promise<boolean> {
@@ -235,13 +264,10 @@ async function checkStayDestination(tripId: string, destinationId: unknown): Pro
   return Boolean(row);
 }
 
-const STAY_HAS_BOOKING = 'This stay already has a booking';
-const ACTIVITY_HAS_BOOKING = 'This activity already has a booking';
-
-// Stays and activities own one active booking; returns an error if `elementId` is already booked by another booking.
-async function stayBookingError(elementId: string, bookingId: string | null, message = STAY_HAS_BOOKING): Promise<string | null> {
+// Stays, car rentals and activities own one active booking; returns an error if `elementId` already has another one.
+async function singleBookingError(elementId: string, bookingId: string | null, type: OneBookingType): Promise<string | null> {
   const existing = await bookingRepository.getBookingIdForElement(elementId);
-  return existing && existing !== bookingId ? message : null;
+  return existing && existing !== bookingId ? `This ${ELEMENT_NOUN[type]} already has a booking` : null;
 }
 
 async function foreignTravelerError(tripId: string, travelerIds: unknown): Promise<string | null> {
@@ -277,12 +303,14 @@ tripRouter.post('/:tripId/elements', authMiddleware, tripAccessMiddleware, async
     if (!elementType || (!name && elementType !== 'flight' && elementType !== 'activity')) {
       return res.status(400).json({ error: 'Missing required fields: elementType, name' });
     }
-    if (elementType === 'hotel') {
-      const stayError = validateStay({ name, ...(typeSpecificData ?? {}) }, { partial: false });
-      if (stayError) return res.status(400).json({ error: stayError });
+    if (isSingleBookingType(elementType)) {
+      const elementError = singleElementError(elementType, { name, ...(typeSpecificData ?? {}) }, { partial: false });
+      if (elementError) return res.status(400).json({ error: elementError });
       if (!(await checkStayDestination(req.trip!.id, typeSpecificData?.destinationId))) {
         return res.status(404).json({ error: 'Destination not found' });
       }
+      const driverError = await foreignTravelerError(req.trip!.id, driverIds(typeSpecificData?.drivers));
+      if (driverError) return res.status(404).json({ error: driverError });
       const bookingError = validateBookingFields(req.body.booking ?? {});
       if (bookingError) return res.status(400).json({ error: bookingError });
       const { status, error: statusError } = parseCreateStatus({ ...(req.body.booking ?? {}), firstTransaction: req.body.firstTransaction });
@@ -293,10 +321,10 @@ tripRouter.post('/:tripId/elements', authMiddleware, tripAccessMiddleware, async
         const methodError = await paymentMethodError(req.trip!.family_id, first.value.paymentMethodId);
         if (methodError) return res.status(400).json({ error: methodError });
       }
-      const stay = await stayService.createStay(req.trip!.id, {
+      const created = await singleBookingService.create(req.trip!.id, elementType, {
         name, notes, typeSpecificData, booking: { ...pickBookingInput(req.body.booking ?? {}), status }, firstTransaction: first.value,
       });
-      return res.status(201).json(stay);
+      return res.status(201).json(created);
     }
     if (elementType === 'activity') {
       const activityError = validateActivity({ name, ...(typeSpecificData ?? {}) }, { partial: false });
@@ -363,21 +391,20 @@ tripRouter.put('/:tripId/elements/:elementId', authMiddleware, tripAccessMiddlew
     if (!element || element.tripId !== req.trip!.id) {
       return res.status(404).json({ error: 'Element not found' });
     }
-    if (element.elementType === 'hotel') {
+    if (isSingleBookingType(element.elementType)) {
       const { name, typeSpecificData, booking } = req.body ?? {};
       if (name !== undefined || typeSpecificData !== undefined) {
-        const existing = {
-          checkInDate: (element as any).hotelDetails?.checkInDate ?? null,
-          checkOutDate: (element as any).hotelDetails?.checkOutDate ?? null,
-        };
-        const stayError = validateStay(
+        const elementError = singleElementError(
+          element.elementType,
           { ...(name !== undefined ? { name } : {}), ...(typeSpecificData ?? {}) },
-          { partial: true, existing }
+          { partial: true, element },
         );
-        if (stayError) return res.status(400).json({ error: stayError });
+        if (elementError) return res.status(400).json({ error: elementError });
         if (typeSpecificData && !(await checkStayDestination(req.trip!.id, typeSpecificData.destinationId))) {
           return res.status(404).json({ error: 'Destination not found' });
         }
+        const driverError = await foreignTravelerError(req.trip!.id, driverIds(typeSpecificData?.drivers));
+        if (driverError) return res.status(404).json({ error: driverError });
       }
       if (booking !== undefined) {
         const current = element.bookingId ? await bookingRepository.getBookingById(element.bookingId) : null;
@@ -386,7 +413,7 @@ tripRouter.put('/:tripId/elements/:elementId', authMiddleware, tripAccessMiddlew
         if (bookingError) return res.status(400).json({ error: bookingError });
       }
       const { booking: _ignored, firstTransaction: _notOnUpdate, ...elementUpdates } = req.body ?? {};
-      const updated = await stayService.updateStay(req.trip!.id, element.id, {
+      const updated = await singleBookingService.update(req.trip!.id, element.id, {
         ...elementUpdates, ...(booking !== undefined ? { booking: pickBookingInput(booking) } : {}),
       });
       return res.json(updated);
@@ -562,10 +589,10 @@ tripRouter.post('/:tripId/elements/:elementId/duplicate', authMiddleware, tripAc
   try {
     const element = await findTripElement(req.trip!.id, req.params.elementId);
     if (!element) return res.status(404).json({ error: 'Element not found' });
-    if (element.elementType !== 'hotel') return res.status(400).json({ error: 'Only stays can be duplicated' });
-    res.status(201).json(await stayService.duplicateStay(req.trip!.id, element.id));
+    if (!isSingleBookingType(element.elementType)) return res.status(400).json({ error: 'Only stays and car rentals can be duplicated' });
+    res.status(201).json(await singleBookingService.duplicate(req.trip!.id, element.id));
   } catch (error) {
-    sendRoomError(res, error, 'Failed to duplicate stay');
+    sendRoomError(res, error, 'Failed to duplicate element');
   }
 });
 
@@ -769,13 +796,13 @@ tripRouter.post('/:tripId/bookings', authMiddleware, tripAccessMiddleware, async
     if (kind === 'flight' && (!travelerIds || travelerIds.length === 0)) {
       return res.status(400).json({ error: 'At least one travelerId is required' });
     }
-    if (kind === 'hotel') {
-      if (travelerIds?.length) return res.status(400).json({ error: 'Stay travelers are set on rooms' });
-      const stayError = await stayBookingError(elementIds[0], null);
-      if (stayError) return res.status(400).json({ error: stayError });
+    if (isSingleBookingType(kind)) {
+      if (travelerIds?.length) return res.status(400).json({ error: SINGLE_BOOKING_TRAVELERS_ERROR[kind] });
+      const singleError = await singleBookingError(elementIds[0], null, kind);
+      if (singleError) return res.status(400).json({ error: singleError });
     }
     if (kind === 'activity') {
-      const activityError = await stayBookingError(elementIds[0], null, ACTIVITY_HAS_BOOKING);
+      const activityError = await singleBookingError(elementIds[0], null, 'activity');
       if (activityError) return res.status(400).json({ error: activityError });
     }
     const fieldsError = validateBookingFields(req.body);
@@ -844,15 +871,15 @@ tripRouter.patch('/:tripId/bookings/:id', authMiddleware, tripAccessMiddleware, 
     if (kind === 'flight' && travelerIds !== undefined && travelerIds.length === 0) {
       return res.status(400).json({ error: 'At least one travelerId is required' });
     }
-    if (kind === 'hotel') {
-      if (travelerIds?.length) return res.status(400).json({ error: 'Stay travelers are set on rooms' });
+    if (isSingleBookingType(kind)) {
+      if (travelerIds?.length) return res.status(400).json({ error: SINGLE_BOOKING_TRAVELERS_ERROR[kind] });
       if (elementIds !== undefined) {
-        const stayError = await stayBookingError(elementIds[0], booking.id);
-        if (stayError) return res.status(400).json({ error: stayError });
+        const singleError = await singleBookingError(elementIds[0], booking.id, kind);
+        if (singleError) return res.status(400).json({ error: singleError });
       }
     }
     if (kind === 'activity' && elementIds !== undefined) {
-      const activityError = await stayBookingError(elementIds[0], booking.id, ACTIVITY_HAS_BOOKING);
+      const activityError = await singleBookingError(elementIds[0], booking.id, 'activity');
       if (activityError) return res.status(400).json({ error: activityError });
     }
     const fieldsError = validateBookingFields(req.body ?? {});
@@ -901,10 +928,9 @@ tripRouter.post('/:tripId/bookings/:id/elements', authMiddleware, tripAccessMidd
     if ((await bookingKind([...booking.elementIds, elementId])) === 'invalid') {
       return res.status(400).json({ error: BOOKING_KIND_ERROR });
     }
-    if (element.elementType === 'hotel' || element.elementType === 'activity') {
-      const message = element.elementType === 'hotel' ? STAY_HAS_BOOKING : ACTIVITY_HAS_BOOKING;
-      const ownError = await stayBookingError(elementId, booking.id, message);
-      if (ownError) return res.status(400).json({ error: ownError });
+    if (isSingleBookingType(element.elementType) || element.elementType === 'activity') {
+      const singleError = await singleBookingError(elementId, booking.id, element.elementType);
+      if (singleError) return res.status(400).json({ error: singleError });
     }
     await bookingRepository.linkElement(req.params.id, elementId);
     res.json(await bookingRepository.getBookingById(req.params.id));
@@ -1022,10 +1048,10 @@ async function lifecycleBookingError(
   tripId: string, familyId: string, kind: string, body: any, elementIds: string[], travelerIds: string[], current: Booking | null,
 ): Promise<{ error?: string; first?: ReturnType<typeof parseFirstTransaction>['value'] }> {
   if (body.status !== undefined) return { error: 'Use the booking actions to change status' };
-  if (body.elementIds !== undefined) return { error: 'A rebooked booking keeps the same flights or stay' };
+  if (body.elementIds !== undefined) return { error: 'A rebooked booking keeps the same flights, stay, car rental or activity' };
   if (body.travelerIds !== undefined) {
     if (!Array.isArray(body.travelerIds)) return { error: 'travelerIds must be an array' };
-    if (kind === 'hotel') return { error: 'Stay travelers are set on rooms' };
+    if (isSingleBookingType(kind)) return { error: SINGLE_BOOKING_TRAVELERS_ERROR[kind] };
     if (kind === 'flight' && body.travelerIds.length === 0) return { error: 'At least one travelerId is required' };
     if (body.travelerIds.some((id: unknown) => typeof id !== 'string')) return { error: 'travelerIds must be strings' };
     if (new Set(body.travelerIds).size !== body.travelerIds.length) return { error: 'travelerIds must not repeat' };

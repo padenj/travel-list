@@ -4,6 +4,7 @@ import { withTransaction } from '../utils/transaction';
 import { flightTitle } from '../utils/flightTitle';
 import type { PropertyAmenity } from './bookingRepository';
 import { listRoomsForElement, type LodgingRoom } from './lodgingRoomRepository';
+import { readCarDetails, writeCarDetails, type CarRentalDetails } from './carRentalDetails';
 
 export interface TripElement {
   id: string;
@@ -26,6 +27,7 @@ export interface TripElement {
   rooms?: LodgingRoom[];
   bookingId?: string | null;
   activityDetails?: ActivityDetails | null;
+  carRentalDetails?: CarRentalDetails | null;
 }
 
 function parseAmenities(v: string | null | undefined): any[] {
@@ -34,17 +36,6 @@ function parseAmenities(v: string | null | undefined): any[] {
 }
 
 // The element's active booking, else its last cancelled one (an archived stay or activity).
-async function bookingIdForElement(db: any, elementId: string): Promise<string | null> {
-  const link = await db.get(
-    `SELECT bl.booking_id AS bookingId FROM booking_links bl JOIN bookings b ON b.id = bl.booking_id
-      WHERE bl.element_id = ?
-      ORDER BY (b.status = 'cancelled'),
-               CASE WHEN b.status = 'cancelled' THEN b.created_at END DESC,
-               CASE WHEN b.status = 'cancelled' THEN b.rowid END DESC,
-               b.created_at, b.id LIMIT 1`, [elementId]);
-  return link?.bookingId ?? null;
-}
-
 export interface FlightLegInput {
   id?: string;
   departureAirport: string;
@@ -96,20 +87,6 @@ export interface HotelDetails {
   otherAmenities: string | null;
 }
 
-export interface CarRentalDetails {
-  elementId: string;
-  rentalCompany?: string;
-  carSize?: string;
-  pickupLocation?: string;
-  pickupDatetime?: string;
-  returnLocation?: string;
-  returnDatetime?: string;
-  prepaidPrice?: number;
-  atCounterPrice?: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export type ActivityKind = 'ticket' | 'reservation' | 'tour';
 
 export interface ActivityDetails {
@@ -139,6 +116,18 @@ function activityDetailsFrom(row: Record<string, unknown> | undefined): Activity
   for (const [key, column] of Object.entries(ACTIVITY_COLUMNS)) out[key] = row?.[column] ?? null;
   out.kind = row?.kind ?? 'ticket';
   return out as unknown as ActivityDetails;
+}
+
+// The element's live booking or, when all of its bookings are cancelled, the most recently cancelled one.
+async function activeBookingId(db: any, elementId: string): Promise<string | null> {
+  const link = await db.get(
+    `SELECT bl.booking_id AS bookingId FROM booking_links bl JOIN bookings b ON b.id = bl.booking_id
+      WHERE bl.element_id = ?
+      ORDER BY (b.status = 'cancelled'),
+               CASE WHEN b.status = 'cancelled' THEN b.created_at END DESC,
+               CASE WHEN b.status = 'cancelled' THEN b.rowid END DESC,
+               b.created_at, b.id LIMIT 1`, [elementId]);
+  return link?.bookingId ?? null;
 }
 
 export class TripElementRepository {
@@ -208,15 +197,8 @@ export class TripElementRepository {
          h.checkOutDate || null, h.checkOutTime || null, h.destinationId || null,
          JSON.stringify(Array.isArray(h.amenities) ? h.amenities : []), h.otherAmenities?.trim() || null]
       );
-    } else if (element.elementType === 'car_rental' && element.typeSpecificData) {
-      await db.run(
-        `INSERT INTO car_rental_element_details (element_id, rental_company, car_size, pickup_location, pickup_datetime, dropoff_location, dropoff_datetime, prepaid_price, at_counter_price, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`,
-        [id, element.typeSpecificData.rentalCompany || null, element.typeSpecificData.carSize || null,
-         element.typeSpecificData.pickupLocation || null, element.typeSpecificData.pickupDatetime || null,
-         element.typeSpecificData.returnLocation || null, element.typeSpecificData.returnDatetime || null,
-         element.typeSpecificData.prepaidPrice || null, element.typeSpecificData.atCounterPrice || null]
-      );
+    } else if (element.elementType === 'car_rental') {
+      await writeCarDetails(db, id, element.typeSpecificData ?? {});
     } else if (element.elementType === 'activity') {
       await db.run('INSERT INTO activity_element_details (element_id) VALUES (?)', [id]);
       await this.updateActivityDetails(db, id, (element.typeSpecificData ?? {}) as Partial<ActivityDetails>);
@@ -267,22 +249,14 @@ export class TripElementRepository {
         amenities: parseAmenities(h.amenities), otherAmenities: h.other_amenities ?? null,
       } : null;
       (row as any).rooms = await listRoomsForElement(db, elementId);
-      (row as any).bookingId = await bookingIdForElement(db, elementId);
+      (row as any).bookingId = await activeBookingId(db, elementId);
     } else if (row.elementType === 'car_rental') {
-      const details = await db.get(
-        `SELECT element_id as elementId, rental_company as rentalCompany, car_size as carSize,
-                pickup_location as pickupLocation, pickup_datetime as pickupDatetime,
-                dropoff_location as returnLocation, dropoff_datetime as returnDatetime,
-                prepaid_price as prepaidPrice, at_counter_price as atCounterPrice,
-                created_at as createdAt, updated_at as updatedAt
-         FROM car_rental_element_details WHERE element_id = ?`,
-        [elementId]
-      );
-      (row as any).carRentalDetails = details;
+      (row as any).carRentalDetails = await readCarDetails(db, elementId);
+      (row as any).bookingId = await activeBookingId(db, elementId);
     } else if (row.elementType === 'activity') {
       const details = await db.get('SELECT * FROM activity_element_details WHERE element_id = ?', [elementId]);
       (row as any).activityDetails = activityDetailsFrom(details);
-      (row as any).bookingId = await bookingIdForElement(db, elementId);
+      (row as any).bookingId = await activeBookingId(db, elementId);
     }
 
     return row as TripElement;
@@ -349,6 +323,8 @@ export class TripElementRepository {
         await this.updateHotelDetails(db, elementId, updates.typeSpecificData);
       } else if (existing?.elementType === 'activity') {
         await this.updateActivityDetails(db, elementId, updates.typeSpecificData);
+      } else if (existing?.elementType === 'car_rental') {
+        await writeCarDetails(db, elementId, updates.typeSpecificData);
       }
     }
 

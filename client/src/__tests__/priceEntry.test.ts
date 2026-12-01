@@ -128,3 +128,10 @@ describe('first payment', () => {
     expect(firstTransactionFor({ ...first, transactionDate: '' }, due(10))?.transactionDate).toBe(todayLocal());
   });
 });
+
+describe('duesLine for a car', () => {
+  it('says At pickup', () => {
+    expect(duesLine({ dueAtBookingCash: 100, dueLaterCash: 280, dueLaterNotes: 'Taxes' }, { withTotal: true, later: 'pickup' }))
+      .toBe('Total $380.00 · At booking $100.00 · At pickup $280.00 (Taxes)');
+  });
+});

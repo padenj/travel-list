@@ -513,17 +513,39 @@ const SCHEMAS = {
 
     CREATE TABLE IF NOT EXISTS car_rental_element_details (
       element_id TEXT PRIMARY KEY,
-      rental_company TEXT,
-      car_size TEXT,
-      pickup_location TEXT,
-      pickup_datetime TEXT,
-      dropoff_location TEXT,
-      dropoff_datetime TEXT,
-      prepaid_price DECIMAL,
-      at_counter_price DECIMAL,
+      car_class TEXT,
+      example_model TEXT,
+      pickup_date TEXT,
+      pickup_time TEXT,
+      pickup_location_type TEXT,
+      pickup_airport_code TEXT,
+      pickup_address TEXT,
+      pickup_phone TEXT,
+      return_same_as_pickup INTEGER NOT NULL DEFAULT 1,
+      return_date TEXT,
+      return_time TEXT,
+      return_location_type TEXT,
+      return_airport_code TEXT,
+      return_address TEXT,
+      return_phone TEXT,
+      actual_make_model TEXT,
+      actual_color TEXT,
+      actual_plate TEXT,
+      destination_id TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-      FOREIGN KEY (element_id) REFERENCES trip_elements(id) ON DELETE CASCADE
+      FOREIGN KEY (element_id) REFERENCES trip_elements(id) ON DELETE CASCADE,
+      FOREIGN KEY (destination_id) REFERENCES trip_destinations(id) ON DELETE SET NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS car_rental_drivers (
+      element_id TEXT NOT NULL,
+      participant_id TEXT NOT NULL,
+      is_primary INTEGER NOT NULL DEFAULT 0,
+      position INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (element_id, participant_id),
+      FOREIGN KEY (element_id) REFERENCES trip_elements(id) ON DELETE CASCADE,
+      FOREIGN KEY (participant_id) REFERENCES trip_participants(id) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS activity_element_details (

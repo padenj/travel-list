@@ -13,14 +13,14 @@ interface RebookModalProps {
   opened: boolean;
   tripId: string;
   booking: Booking;
-  /** The booking's flights (or its stay); extra elements are ignored. */
+  /** The booking's flights (or its stay or car); extra elements are ignored. */
   elements: TripElement[];
   participants: TripParticipant[];
   onClose: () => void;
   onRebooked: (created: Booking) => void;
 }
 
-// Cancel the current booking (with refund) and book the same flights/stay again, in one step.
+// Cancel the current booking (with refund) and book the same flights, stay or car again, in one step.
 export function RebookModal({ opened, tripId, booking, elements, participants, onClose, onRebooked }: RebookModalProps) {
   const isMobile = Boolean(useMediaQuery('(max-width: 48em)'));
   const [cancel, setCancel] = useState<CancelDraft>(() => cancelDraftFor(booking));

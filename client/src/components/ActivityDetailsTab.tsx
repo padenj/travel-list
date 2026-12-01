@@ -21,7 +21,7 @@ import { previousBookingLine } from '../utils/bookingChain';
 interface ActivityDetailsTabProps {
   tripId: string;
   element: TripElement;
-  /** The activity's active booking, or its last cancelled one (see `stayBooking`). */
+  /** The activity's active booking, or its last cancelled one (see `singleBooking`). */
   booking: Booking | null;
   participants: TripParticipant[];
   onChanged: () => Promise<void> | void;

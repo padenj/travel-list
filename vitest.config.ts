@@ -53,17 +53,20 @@ export default defineConfig({
       'client/src/__tests__/lodging.test.ts', // Lodging labels, per-night and cancel deadline helpers
       'client/src/__tests__/lodgingDrafts.test.ts', // Stay and room form drafts
       'client/src/__tests__/lodgingRows.test.ts', // Lodging row model and totals
+      'client/src/__tests__/bookingRows.test.ts', // Price label, booking lookup and totals shared by stays and cars
       'client/src/__tests__/activityRows.test.ts', // Activity row model, labels and totals
       'client/src/__tests__/activityDraft.test.ts', // Activity form draft and payload
       'client/src/__tests__/AddActivityDialog.test.tsx', // Add activity dialog payloads
-      'client/src/__tests__/AddMenu.test.tsx', // Add menu (Flight / Lodging)
+      'client/src/__tests__/AddMenu.test.tsx', // Add menu (Flight / Lodging / Car rental / Activity)
       'client/src/__tests__/AddLodgingDialog.test.tsx', // Add lodging dialog
       'client/src/__tests__/LodgingStayForm.test.tsx', // Stay form, booked vs planned
       'client/src/__tests__/StayBookingFields.test.tsx', // Stay price section: quote + what you'll pay
+      'client/src/__tests__/BookingFields.test.tsx', // Shared booking/price/cancellation sections, stay and car wording
+      'client/src/__tests__/ElementActions.test.tsx', // Lifecycle buttons, delete confirm and booking modals (stays and cars)
       'client/src/__tests__/LodgingDetailsTab.test.tsx', // Stay details tab
       'client/src/__tests__/RoomForm.test.tsx', // Room form (beds, amenities, coupons)
       'client/src/__tests__/LodgingRoomsTab.test.tsx', // Rooms tab and room blocks
-      'client/src/__tests__/LodgingPaymentsTab.test.tsx', // Payments tab summary
+      'client/src/__tests__/BookingPaymentsTab.test.tsx', // Payments tab summary (stays and cars)
       'client/src/__tests__/LodgingSection.test.tsx', // Lodging section rows
       'client/src/__tests__/ActivitiesSection.test.tsx', // Activities section rows
       'client/src/__tests__/HourPicker.test.tsx', // Hour chips + other select
@@ -80,6 +83,16 @@ export default defineConfig({
       'client/src/__tests__/cancelDraft.test.ts', // Cancel booking form model
       'client/src/__tests__/RebookModal.test.tsx', // Cancel + new booking in one step
       'client/src/__tests__/MarkBookedModal.test.tsx', // Planned -> booked
+      'client/src/__tests__/bookingLabels.test.ts', // Stay vs car booking wording
+      'client/src/__tests__/bookingDraft.test.ts', // Booking half of the stay and car forms
+      'client/src/__tests__/carRental.test.ts', // Car class/location options, rental days and labels
+      'client/src/__tests__/carDraft.test.ts', // Car form draft, validation and payload
+      'client/src/__tests__/carRows.test.ts', // Trip page car rows and totals
+      'client/src/__tests__/CarRentalForm.test.tsx', // Car form: class, drivers, locations, one-way, planned
+      'client/src/__tests__/AddCarRentalDialog.test.tsx', // Add car rental: booked/planned, payload, discard guard
+      'client/src/__tests__/CarDetailsTab.test.tsx', // Car details read view, edit, delete and lifecycle actions
+      'client/src/__tests__/CarRentalSection.test.tsx', // Trip page Cars section
+      'client/src/__tests__/NewBookingFields.car.test.tsx', // Mark booked / rebook a car: car wording and payload
       'client/src/__tests__/ActivityForm.test.tsx', // Activity form by kind, travelers and pricing
       'client/src/__tests__/ActivityDetailsTab.test.tsx', // Activity details tab and actions
       'src/**/*.test.{ts,tsx}',           // Frontend unit tests

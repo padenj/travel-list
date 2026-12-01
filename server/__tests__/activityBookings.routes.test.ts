@@ -40,7 +40,7 @@ describe('activity bookings', () => {
     const dad = await t.traveler('Dad');
     const res = await t.post('/bookings', { elementIds: [id, flight], travelerIds: [dad] });
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('A booking covers flights only, one stay, or one activity');
+    expect(res.body.error).toBe('A booking covers flights only, exactly one stay, exactly one car rental or exactly one activity');
   });
 
   it('rejects a second booking for the same activity', async () => {
@@ -64,7 +64,7 @@ describe('activity bookings', () => {
     const other = await legacyActivity();
     const link = await t.post(`/bookings/${res.body.bookingId}/elements`, { elementId: other });
     expect(link.status).toBe(400);
-    expect(link.body.error).toBe('A booking covers flights only, one stay, or one activity');
+    expect(link.body.error).toBe('A booking covers flights only, exactly one stay, exactly one car rental or exactly one activity');
   });
 
   it('marks a planned activity booked with a first payment', async () => {
