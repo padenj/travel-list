@@ -21,7 +21,7 @@ function inverseRateHint(rate: string, currency: string): string | null {
   return `1 USD = ${Number((1 / n).toFixed(4))} ${currency}`;
 }
 
-// Collapsible "Foreign currency & fees" panel under Notes. Collapsing keeps what was entered.
+// Collapsible "Foreign currency & fees" panel under Notes. Collapsing keeps what was entered, except a currency with no foreign amount or rate.
 export function ForeignCurrencyFields({ value, onChange, defaultCurrency }: ForeignCurrencyFieldsProps) {
   const uid = useId();
   const computed = computedField(value.triad);
@@ -30,7 +30,10 @@ export function ForeignCurrencyFields({ value, onChange, defaultCurrency }: Fore
 
   const toggle = () => {
     const open = !value.open;
-    set(open && !value.currency && defaultCurrency ? { open, currency: defaultCurrency } : { open });
+    if (open) return set(!value.currency && defaultCurrency ? { open, currency: defaultCurrency } : { open });
+    // A currency with no foreign amount or rate is incomplete and would block saving a plain USD transaction.
+    const incomplete = !value.triad.foreign.trim() && !value.triad.rate.trim();
+    set(incomplete ? { open, currency: '' } : { open });
   };
 
   const computedProps = (field: TriadField) => (computed === field

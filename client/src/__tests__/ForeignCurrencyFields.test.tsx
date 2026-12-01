@@ -4,7 +4,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { cleanup, screen, fireEvent } from '@testing-library/react';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
 import { ForeignCurrencyFields } from '../components/ForeignCurrencyFields';
-import { MoneyDraft, emptyMoney } from '../utils/moneyDraft';
+import { MoneyDraft, emptyMoney, hasForeignData, moneyError } from '../utils/moneyDraft';
 import { startTriad } from '../utils/transactionMath';
 
 let latest: MoneyDraft;
@@ -76,5 +76,39 @@ describe('ForeignCurrencyFields', () => {
     expect(latest).toMatchObject({ currency: '', fxFee: '', otherFees: '', otherFeesLabel: '', open: true });
     expect(latest.triad).toMatchObject({ usd: '216.20', foreign: '', rate: '' });
     expect(screen.queryByRole('button', { name: 'Clear foreign details' })).toBeNull();
+  });
+
+  it('leaves no currency behind when an empty panel is collapsed', () => {
+    renderFields(emptyMoney(), 'EUR');
+    const toggle = screen.getByRole('button', { name: /Foreign currency & fees/ });
+    fireEvent.click(toggle);
+    expect(latest.currency).toBe('EUR');
+    fireEvent.click(toggle);
+    expect(latest.open).toBe(false);
+    expect(latest.currency).toBe('');
+    expect(hasForeignData(latest)).toBe(false);
+    expect(moneyError(latest)).toBeNull();
+  });
+
+  it('keeps the entered data when a panel with a foreign amount is collapsed', () => {
+    renderFields(emptyMoney(), 'EUR');
+    const toggle = screen.getByRole('button', { name: /Foreign currency & fees/ });
+    fireEvent.click(toggle);
+    type('Foreign amount', '12.50');
+    fireEvent.click(toggle);
+    expect(latest.currency).toBe('EUR');
+    expect(latest.triad.foreign).toBe('12.50');
+    expect(hasForeignData(latest)).toBe(true);
+  });
+
+  it('keeps a fee but drops the currency when no foreign amount or rate was entered', () => {
+    renderFields(emptyMoney(), 'EUR');
+    const toggle = screen.getByRole('button', { name: /Foreign currency & fees/ });
+    fireEvent.click(toggle);
+    type('Other fees (USD)', '3');
+    fireEvent.click(toggle);
+    expect(latest.currency).toBe('');
+    expect(latest.otherFees).toBe('3');
+    expect(moneyError(latest)).toBeNull();
   });
 });
