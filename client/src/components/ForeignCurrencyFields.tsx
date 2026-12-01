@@ -11,6 +11,9 @@ interface ForeignCurrencyFieldsProps {
   onChange: (next: MoneyDraft) => void;
   /** Currency picked when the panel opens empty (most recent foreign currency on the trip). */
   defaultCurrency?: string | null;
+  /** Rate offered (not applied) while the rate is empty, e.g. from a cash withdrawal. */
+  suggestedRate?: number | null;
+  suggestedRateLabel?: string;
 }
 
 const COMPUTED_STYLE = { input: { backgroundColor: 'var(--mantine-color-gray-1)' } };
@@ -22,7 +25,7 @@ function inverseRateHint(rate: string, currency: string): string | null {
 }
 
 // Collapsible "Foreign currency & fees" panel under Notes. Collapsing keeps what was entered, except a currency with no foreign amount or rate.
-export function ForeignCurrencyFields({ value, onChange, defaultCurrency }: ForeignCurrencyFieldsProps) {
+export function ForeignCurrencyFields({ value, onChange, defaultCurrency, suggestedRate, suggestedRateLabel }: ForeignCurrencyFieldsProps) {
   const uid = useId();
   const computed = computedField(value.triad);
   const set = (patch: Partial<MoneyDraft>) => onChange({ ...value, ...patch });
@@ -66,6 +69,8 @@ export function ForeignCurrencyFields({ value, onChange, defaultCurrency }: Fore
               {...computedProps('rate')}
               {...(computed !== 'rate' && inverseRateHint(value.triad.rate, value.currency)
                 ? { description: inverseRateHint(value.triad.rate, value.currency) } : {})}
+              {...(suggestedRate != null && !value.triad.rate.trim()
+                ? { placeholder: String(suggestedRate), description: `Rate ${suggestedRate} ${suggestedRateLabel ?? ''}`.trim() } : {})}
             />
           </SimpleGrid>
           <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs">

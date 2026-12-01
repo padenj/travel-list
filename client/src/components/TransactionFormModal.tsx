@@ -1,5 +1,5 @@
 // client/src/components/TransactionFormModal.tsx
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   Alert, Button, Group, Modal, Radio, SegmentedControl, SimpleGrid, Stack, Text, TextInput, Textarea,
 } from '@mantine/core';
@@ -80,6 +80,12 @@ function totalCostLine(d: TransactionDraft): string | null {
   return `Total cost ${formatMoney(round2(base + fx + other))} = ${parts.join(' + ')}`;
 }
 
+// Identifies the Cash payment method when it is the one selected; null otherwise.
+function payingCashKey(d: TransactionDraft, cashMethodId: string | null): string | null {
+  const pm = d.paymentMethod;
+  return cashMethodId && pm && 'id' in pm && pm.id === cashMethodId ? pm.id : null;
+}
+
 export function TransactionFormModal({
   opened, tripId, mode, bookingId, transaction, kind, tripTransactions = NO_ROWS, onClose, onSaved,
 }: TransactionFormModalProps) {
@@ -101,14 +107,28 @@ export function TransactionFormModal({
     }
   }, [opened, transaction, newKind]);
 
-  // Cash spent in a currency withdrawn on this trip defaults to that withdrawal's rate.
-  const payingCash = Boolean(cashMethodId && draft.paymentMethod && 'id' in draft.paymentMethod && draft.paymentMethod.id === cashMethodId);
+  // Cash spent in a currency withdrawn on this trip suggests that withdrawal's rate. It never creates foreign data itself:
+  // it fills the rate only once a foreign amount is typed (and USD is not), and once per currency and payment method.
+  const cashMethodKey = payingCashKey(draft, cashMethodId);
+  const suggestedCashRate = cashMethodKey && draft.kind !== 'withdrawal' ? cashWithdrawalRate(tripTransactions, draft.money.currency) : null;
+  const appliedCashRates = useRef(new Set<string>());
   useEffect(() => {
-    if (!payingCash || draft.kind === 'withdrawal' || draft.money.triad.rate.trim()) return;
-    const rate = cashWithdrawalRate(tripTransactions, draft.money.currency);
-    if (rate === null) return;
-    setDraft(prev => ({ ...prev, money: { ...prev.money, triad: editTriad(prev.money.triad, 'rate', String(rate)) } }));
-  }, [payingCash, draft.kind, draft.money.currency, draft.money.triad.rate, tripTransactions]);
+    if (opened) appliedCashRates.current.clear();
+  }, [opened, transaction]);
+  useEffect(() => {
+    const { triad, currency } = draft.money;
+    if (!triad.foreign.trim()) {
+      appliedCashRates.current.clear();
+      return;
+    }
+    if (!cashMethodKey || suggestedCashRate === null) return;
+    const key = `${currency}|${cashMethodKey}`;
+    if (appliedCashRates.current.has(key)) return;
+    if (!triad.sources.includes('foreign')) return;
+    appliedCashRates.current.add(key);
+    if (triad.rate.trim() || triad.sources.includes('usd')) return;
+    setDraft(prev => ({ ...prev, money: { ...prev.money, triad: editTriad(prev.money.triad, 'rate', String(suggestedCashRate)) } }));
+  }, [cashMethodKey, suggestedCashRate, draft.money]);
 
   const set = (patch: Partial<TransactionDraft>) => setDraft(prev => ({ ...prev, ...patch }));
   const setUsd = (value: string) => setDraft(prev => ({ ...prev, money: { ...prev.money, triad: editTriad(prev.money.triad, 'usd', value) } }));
@@ -229,6 +249,7 @@ export function TransactionFormModal({
           value={draft.notes} onChange={e => set({ notes: e.currentTarget.value })} />
         <ForeignCurrencyFields
           value={draft.money} onChange={money => set({ money })} defaultCurrency={defaultForeignCurrency(tripTransactions)}
+          suggestedRate={suggestedCashRate} suggestedRateLabel="from your cash withdrawal"
         />
         {costLine && <Text size="sm" fw={500}>{costLine}</Text>}
       </Stack>

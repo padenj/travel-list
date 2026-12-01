@@ -323,13 +323,70 @@ describe('TransactionFormModal — foreign currency & fees', () => {
     })));
   });
 
-  it('uses the tracked withdrawal rate for cash spent in that currency', async () => {
-    renderModal({ mode: 'trip', bookingId: undefined, tripTransactions: [eurLunch, eurWithdrawal] });
+  const cashTrip = [eurLunch, eurWithdrawal];
+  const rateInput = () => screen.getByLabelText('Rate (USD per EUR)') as HTMLInputElement;
+  const usdInput = () => screen.getByLabelText('Amount (USD)') as HTMLInputElement;
+
+  it('fills the tracked withdrawal rate once a foreign amount is typed for cash', async () => {
+    renderModal({ mode: 'trip', bookingId: undefined, tripTransactions: cashTrip });
     await pickOption('Payment method', 'Cash');
     openPanel();
-    expect((screen.getByLabelText('Rate (USD per EUR)') as HTMLInputElement).value).toBe('1.081');
+    expect(rateInput().value).toBe('');
+    expect(rateInput().placeholder).toBe('1.081');
+    expect(screen.getByText('Rate 1.081 from your cash withdrawal')).toBeTruthy();
+    expect(usdInput().value).toBe('');
     fireEvent.change(screen.getByLabelText('Foreign amount'), { target: { value: '30' } });
-    expect((screen.getByLabelText('Amount (USD)') as HTMLInputElement).value).toBe('32.43');
+    expect(rateInput().value).toBe('1.081');
+    expect(usdInput().value).toBe('32.43');
+  });
+
+  it('keeps an emptied cash rate empty so another can be typed', async () => {
+    renderModal({ mode: 'trip', bookingId: undefined, tripTransactions: cashTrip });
+    await pickOption('Payment method', 'Cash');
+    openPanel();
+    fireEvent.change(screen.getByLabelText('Foreign amount'), { target: { value: '30' } });
+    expect(rateInput().value).toBe('1.081');
+    fireEvent.change(rateInput(), { target: { value: '' } });
+    expect(rateInput().value).toBe('');
+    fireEvent.change(rateInput(), { target: { value: '1.1' } });
+    expect(rateInput().value).toBe('1.1');
+    expect(usdInput().value).toBe('33.00');
+  });
+
+  it('does not turn a USD cash expense into a foreign one by opening the panel', async () => {
+    (tripApi.createTripTransaction as any).mockResolvedValue({});
+    renderModal({ mode: 'trip', bookingId: undefined, tripTransactions: cashTrip });
+    fireEvent.change(await screen.findByLabelText(/Item \/ merchant/), { target: { value: 'Market' } });
+    await pickOption('Category', 'Food');
+    await pickOption('Payment method', 'Cash');
+    fireEvent.change(usdInput(), { target: { value: '20' } });
+    openPanel();
+    expect(rateInput().value).toBe('');
+    expect((screen.getByLabelText('Foreign amount') as HTMLInputElement).value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+    await waitFor(() => expect(tripApi.createTripTransaction).toHaveBeenCalledWith('trip-1', expect.objectContaining({
+      amountCash: 20, foreignCurrency: null, foreignAmount: null, exchangeRate: null,
+    })));
+  });
+
+  it('leaves the rate empty when the panel is opened and collapsed before USD is typed', async () => {
+    renderModal({ mode: 'trip', bookingId: undefined, tripTransactions: cashTrip });
+    await pickOption('Payment method', 'Cash');
+    openPanel();
+    openPanel();
+    fireEvent.change(usdInput(), { target: { value: '20' } });
+    openPanel();
+    expect(rateInput().value).toBe('');
+    expect((screen.getByLabelText('Foreign amount') as HTMLInputElement).value).toBe('');
+  });
+
+  it('does not fill the rate for a non-cash payment method', async () => {
+    renderModal({ mode: 'trip', bookingId: undefined, tripTransactions: cashTrip });
+    await pickOption('Payment method', 'Southwest CC 1234');
+    openPanel();
+    fireEvent.change(screen.getByLabelText('Foreign amount'), { target: { value: '30' } });
+    expect(rateInput().value).toBe('');
+    expect(usdInput().value).toBe('');
   });
 
   it('shows the withdrawal fee as the total cost of tracked cash', async () => {
