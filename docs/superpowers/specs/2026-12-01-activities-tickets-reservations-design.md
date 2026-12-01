@@ -141,7 +141,8 @@ On a partial update, the date and time rules compare against the stored values f
 
 - `bookingKind` adds `'activity'`: exactly one activity element and nothing else. `BOOKING_KIND_ERROR` becomes `A booking covers flights only, one stay, or one activity`.
 - An activity booking may have zero travelers. The "at least one traveler" rule stays for flights only.
-- `checkJourneyPrices` accepts the `flight` and `activity` kinds.
+- `checkJourneyPrices` accepts the `flight` and `activity` kinds; its error becomes `Prices per person are only for flights and activities`. For an activity, an empty `journeyPrices` array (switching back to a single total) implies no dues, so the dues come from the request body instead.
+- `BookingRepository.recomputeDues` (runs after per-person prices are written) keeps flight behavior. For a booking linked to an activity it (a) leaves `due_later_cash` alone, so "due on tour" survives, and (b) does nothing when the activity has no per-person prices, so typed totals are kept.
 - The "one active booking per element" rule (`stayBookingError`, `STAY_HAS_BOOKING`, the `uncancel` check in `bookingLifecycleService`) applies to activities too. The message for activities is `This activity already has a booking`.
 - `lifecycleBookingError` allows changing activity travelers, like flights. The hotel-only check stays hotel-only.
 - Cancel, uncancel, mark booked, and dismiss/restore work unchanged.
@@ -174,7 +175,7 @@ When        Start date   Start time (optional)
             End date (optional)   End time (optional)
             Duration (optional)   [hours|days]
 Where       Location   Address (optional)
-Who         Travelers (multi-select of trip travelers; add new inline as in BookingForm)
+Who         Travelers (multi-select of the trip's existing travelers; new travelers are added in the travelers strip)
             Quantity — label by kind: "Tickets" / "Party size" / "People"
 Bought      Source [Direct | Website | App | Phone | Other]   Seller   Website
             Confirmation #   Itinerary # (optional)
@@ -182,7 +183,7 @@ Price       Quote: Total (cash) Total (points) Price notes
             What you'll pay (booked only):
               Per person (JourneyPriceGrid with one row, the activity) — shown when travelers are selected
               or Due at booking (cash/points)
-              Due at the activity (cash) + note   — label by kind: "Due at venue" / "Due at restaurant / on arrival" / "Due on tour"
+              Due at the activity (cash) + note   — label by kind: "Due at venue" / "Due on arrival" / "Due on tour"
             Cancellation: refundability, cancel by, policy (existing fields)
 Notes
 ```
@@ -193,7 +194,8 @@ Notes
   - **ticket**: quantity defaults to the number of selected travelers until the user edits it.
 - When per-person prices are entered, the due-at-booking inputs are hidden and the preview shows the derived total, as on the flight booking form.
 - `JourneyPriceGrid` gets an optional `rowLabel?: (elementId: string) => string` prop. Activities pass `() => 'Per person'`. Flights keep the default `flightOptionLabel`.
-- Mark booked and Cancel reuse `MarkBookedModal` and `CancelBookingModal`. Where these modals render stay-specific fields, they get a `kind: 'stay' | 'activity'` prop, so activities show `ActivityForm`'s price section in place of the stay price section.
+- **Mark as booked** does not use `MarkBookedModal`, which only knows flights and stays. It opens `ActivityForm` in the Details tab with the status set to booked, plus "Also record payment". Saving sends `PUT /elements/:id` (details and booking fields), then `POST /bookings/:id/book` with the optional first payment.
+- **Cancel** reuses `CancelBookingModal` unchanged.
 - `FirstPaymentFields` ("Also record payment") is shown when a booked activity is created. Hidden for planned activities.
 
 ### 5.4 Add and edit
@@ -201,7 +203,7 @@ Notes
 - `AddActivityDialog.tsx`: a modal with `ActivityForm`. It saves through `tripApi.createElement`, then the page reloads and opens the new activity.
 - Opening an activity shows `ElementDialog` with two tabs:
   - **Details** (`ActivityDetailsTab.tsx`): a read view with Edit, Delete, Mark booked (planned), Cancel booking / Undo cancel, and Not booking / Restore (dismiss). These reuse `CancelBookingModal` and the existing lifecycle API calls. Editing switches the tab to `ActivityForm` and supports the dirty-state discard prompt.
-  - **Payments**: the existing `LodgingPaymentsTab`, renamed `BookingPaymentsTab`, with an `emptyText` prop. Lodging passes its current text; activities pass "Save the activity to start recording payments."
+  - **Payments**: the existing `LodgingPaymentsTab` with a new optional `emptyText` prop. The default is the current stay text; activities pass "Save the activity to start recording payments."
 - `TripHeader` gets an "Add activity" action. The empty-trip state adds an "Add an activity" button.
 - `hiddenCount` on the trip page no longer counts activities.
 
@@ -223,7 +225,7 @@ Rows are sorted by start date, then by start time (rows without a time first), t
 | Date + time | `Sat, May 8 · 7:30 PM` |
 | + end time same day | `Sat, May 8 · 10:00 AM–12:00 PM` |
 | + end date | `May 10 → May 13 · 4 days` (days inclusive) |
-| + duration only | `Sat, May 8 · 9:00 AM · 3 hrs` / `May 10 · 4 days` |
+| + duration only | `Sat, May 8 · 9:00 AM · 3 hrs` / `Mon, May 10 · 4 days` |
 
 "Who" label: traveler names when 1–3 travelers are set, `N travelers` otherwise, then ` · N tickets` (or `party of N`, `N people`) when a quantity is set.
 
@@ -231,20 +233,20 @@ Price label (`activityPriceLabel(booking)`):
 
 | Booking | Label |
 |---|---|
-| Per-person prices | `$1,500.00 total ($750.00/person)`, plus ` · $100.00 due on tour` when due later is set |
+| Per-person prices (no overrides) | `$1,500.00 total ($750.00/person)`, plus ` · $100.00 on tour` when due later is set |
 | Due at booking and due later | `$180.00 total · $120.00 at booking · $60.00 at venue` |
 | Due at booking only | `$120.00 total` |
-| Due later only | `$60.00 at venue` |
+| Due later only | `$60.00 at venue` (`on arrival` for reservations, `on tour` for tours) |
 | Planned, or no dues and a quote | `Quote $120` |
 | Booked, nothing set (typical reservation) | `No prepayment` |
 | No booking (old rows) | `—` |
 
-Section header: `Activities` · `Total $X · Paid $Y`, using the same rules as `lodgingTotals`: booked bookings only for Total, all linked bookings for Paid, and each booking counted once.
+Section header: `Activities` · `Total $X · Paid $Y`, using the same rules as `lodgingTotals` (shared through a new `elementTotals(elements, bookings, elementType)`): booked bookings only for Total, all linked bookings for Paid, and each booking counted once.
 
 ## 6. Docs
 
 - `client/src/APIUsage.md`: note that `createElement`/`updateElement` are now also used by the activity components.
-- `client/src/components/ComponentUsage.md`: add `ActivitiesSection`, `AddActivityDialog`, `ActivityForm` and `ActivityDetailsTab`, and record the rename to `BookingPaymentsTab`.
+- `client/src/components/ComponentUsage.md`: add `ActivitiesSection`, `AddActivityDialog`, `ActivityForm` and `ActivityDetailsTab`, and note that `LodgingPaymentsTab` is also used for activities.
 - `docs/ServerAPIUsage.md`: activity `typeSpecificData`, the booking payload, `"__self__"`, and the new booking kind.
 
 ## 7. Out of scope
