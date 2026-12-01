@@ -34,7 +34,7 @@ export function PaymentMethodSelect({ value, onChange, label = 'Payment method',
   return (
     <CreatableAutocomplete
       label={label} options={options} value={value} onChange={onChange}
-      newLabel={name => `New payment method "${name}" will be created on save`}
+      newLabel={name => `New payment method "${name}" will be created on save — a nickname only, never a full card number`}
     />
   );
 }

@@ -45,6 +45,13 @@ describe('PaymentMethodSelect', () => {
     expect(paymentMethodApi.create).not.toHaveBeenCalled();
   });
 
+  it('reminds users a new method is a nickname only', () => {
+    renderWithMantine(<PaymentMethodSelect value={{ name: 'Southwest CC - 9876' }} onChange={() => {}} />);
+    const hint = screen.getByText(/will be created on save/);
+    expect(hint.textContent).toContain('"Southwest CC - 9876"');
+    expect(hint.textContent).toContain('never a full card number');
+  });
+
   it('reports the loaded list', async () => {
     const onLoaded = vi.fn();
     renderWithMantine(<PaymentMethodSelect value={null} onChange={() => {}} onLoaded={onLoaded} />);
