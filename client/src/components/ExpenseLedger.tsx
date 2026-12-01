@@ -17,17 +17,17 @@ interface ExpenseLedgerProps {
 const signedPoints = (r: TripTransaction) => (r.kind === 'refund' ? -r.amountPoints : r.amountPoints);
 const isTracked = (r: TripTransaction) => r.kind === 'withdrawal' && r.withdrawalMode === 'track';
 
-function Amount({ row, stacked = false }: { row: TripTransaction; stacked?: boolean }) {
+function Amount({ row, maw = 140 }: { row: TripTransaction; maw?: number }) {
   const points = signedPoints(row);
   return (
     <Stack gap={0} align="flex-end" style={{ flexShrink: 0 }}>
-      {/* On phones the cash and points stack so the points badge is never squeezed into an ellipsis. */}
-      <Group gap={stacked ? 2 : 4} justify="flex-end" wrap="nowrap" style={stacked ? { flexDirection: 'column', alignItems: 'flex-end' } : undefined}>
+      {/* Cash and points always stack so the points badge wraps instead of truncating or crowding its neighbours. */}
+      <Group gap={2} justify="flex-end" wrap="nowrap" style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
         {(row.cost !== 0 || points === 0 || isTracked(row)) && <Text size="sm" fw={500}>{formatMoney(row.cost)}</Text>}
         {points !== 0 && (
           <Badge
-            variant="light" size="sm" tt="none" style={{ flexShrink: 0 }}
-            {...(stacked ? { maw: 140, h: 'auto', styles: { label: { whiteSpace: 'normal', textAlign: 'right', overflowWrap: 'anywhere' } } } : { maw: 'none' })}
+            variant="light" size="sm" tt="none" maw={maw} h="auto" style={{ flexShrink: 0 }}
+            styles={{ label: { whiteSpace: 'normal', textAlign: 'right', overflowWrap: 'anywhere' } }}
           >
             {pointsLabel(points, row.loyaltyProgramName)}
           </Badge>
@@ -99,7 +99,7 @@ export function ExpenseLedger({ rows, onOpen, onOpenBooking }: ExpenseLedgerProp
                 <Card key={r.id} withBorder padding="xs" onClick={() => onOpen(r)} style={{ cursor: 'pointer' }} data-testid="expense-card">
                   <Group justify="space-between" wrap="nowrap" align="flex-start">
                     <ItemCell row={r} onOpenBooking={onOpenBooking} />
-                    <Amount row={r} stacked />
+                    <Amount row={r} />
                   </Group>
                   <Text size="xs" c="dimmed" lineClamp={2}>{meta.join(' · ')}</Text>
                 </Card>
@@ -130,7 +130,7 @@ export function ExpenseLedger({ rows, onOpen, onOpenBooking }: ExpenseLedgerProp
             <Table.Td>{shortDate(r.transactionDate)}</Table.Td>
             <Table.Td><ItemCell row={r} onOpenBooking={onOpenBooking} /></Table.Td>
             <Table.Td>{r.categoryName}</Table.Td>
-            <Table.Td ta="right"><Amount row={r} /></Table.Td>
+            <Table.Td ta="right"><Amount row={r} maw={180} /></Table.Td>
             <Table.Td c="dimmed">{r.paymentMethodNickname ?? ''}</Table.Td>
             <Table.Td c="dimmed"><Text size="sm" lineClamp={2} style={{ whiteSpace: 'pre-wrap' }}>{r.notes ?? ''}</Text></Table.Td>
           </Table.Tr>
