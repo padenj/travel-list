@@ -31,6 +31,7 @@ import { buildCarRows, carTotals } from '../utils/carRows';
 import { carTitle } from '../utils/carRental';
 import { singleBooking } from '../utils/bookingRows';
 import { CAR_LABELS } from '../utils/bookingLabels';
+import { activityBookingLabels } from '../utils/activityLabels';
 import '../styles/trips.css';
 
 export function TripDetailPage() {
@@ -355,6 +356,7 @@ export function TripDetailPage() {
             onCountChange={setPaymentCount}
             onEditingChange={setEditingPayments}
             noun="activity"
+            labels={activityBookingLabels(el)}
             emptyText="Save the activity to start recording payments."
           />
         ),

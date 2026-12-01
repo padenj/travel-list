@@ -1,5 +1,6 @@
 // client/src/utils/activityLabels.ts
-import { ActivityKind, ActivitySourceType, DurationUnit } from '../types/trip';
+import { ActivityKind, ActivitySourceType, DurationUnit, TripElement } from '../types/trip';
+import { BookingLabels, STAY_LABELS } from './bookingLabels';
 
 export const ACTIVITY_KIND_OPTIONS: { value: ActivityKind; label: string }[] = [
   { value: 'ticket', label: 'Ticket' },
@@ -34,4 +35,11 @@ export const DUE_LATER_SHORT: Record<ActivityKind, string> = { ticket: 'at venue
 
 export function sourceLabel(value: ActivitySourceType | null | undefined): string {
   return ACTIVITY_SOURCE_OPTIONS.find(o => o.value === value)?.label ?? '';
+}
+
+// Payments tab wording: "Remaining $X at the venue". Only `later` differs from the stay wording there.
+const DUE_LATER_AT: Record<ActivityKind, string> = { ticket: 'the venue', reservation: 'arrival', tour: 'the tour' };
+
+export function activityBookingLabels(element: TripElement): BookingLabels {
+  return { ...STAY_LABELS, later: DUE_LATER_AT[element.activityDetails?.kind ?? 'ticket'] };
 }

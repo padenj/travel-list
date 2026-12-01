@@ -309,9 +309,9 @@ Room form: type, beds, description, room amenities and travelers.
 
 ### BookingPaymentsTab
 **Used in:**
-  - `pages/TripDetailPage.tsx` (passed into `ElementDialog` for stays, cars and activities; activities pass `emptyText`)
+  - `pages/TripDetailPage.tsx` (passed into `ElementDialog` for stays, cars and activities; activities pass `emptyText` and `activityBookingLabels`)
 
-Due / paid / remaining summary for a booked stay, car or activity (paid / refunded / cancelled line for a cancelled one), `BookingHistory`, and `BookingTransactionList` (refunds by default once cancelled). `labels` (default `STAY_LABELS`) and `noun` set the "at check-in" / "at pickup" wording; `emptyText` overrides the no-booking text.
+Due / paid / remaining summary for a booked stay, car or activity (paid / refunded / cancelled line for a cancelled one), `BookingHistory`, and `BookingTransactionList` (refunds by default once cancelled). `labels` (default `STAY_LABELS`) and `noun` set the "at check-in" / "at pickup" / "at the venue" wording; `emptyText` overrides the no-booking text.
 
 ### HourPicker
 **Used in:**
