@@ -91,7 +91,7 @@ export function activityPriceLabel(b: Booking | null, kind: ActivityKind): strin
     const prices = b.journeyPrices ?? [];
     const single = prices.length === 1 && prices[0].travelerPrices.length === 0 ? prices[0] : null;
     const each = single ? formatPrice(single.priceCash, single.pricePoints) : '';
-    if (each && atBooking) return `${atBooking} total (${each}/person)${dueLater ? ` · ${dueLater} ${later}` : ''}`;
+    if (each && atBooking) return `${formatPrice(totals.cash, totals.points)} total (${each}/person)${dueLater ? ` · ${dueLater} ${later}` : ''}`;
     if (atBooking && dueLater) return `${formatPrice(totals.cash, totals.points)} total · ${atBooking} at booking · ${dueLater} ${later}`;
     if (dueLater) return `${dueLater} ${later}`;
     return `${formatPrice(totals.cash, totals.points)} total`;

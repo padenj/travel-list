@@ -530,7 +530,7 @@ export class BookingRepository {
        WHERE bl.booking_id = ? AND e.deleted_at IS NULL`,
       [row.id]
     );
-    const travelerRows = await db.all(`SELECT participant_id as participantId FROM booking_travelers WHERE booking_id = ?`, [row.id]);
+    const travelerRows = await db.all(`SELECT participant_id as participantId FROM booking_travelers WHERE booking_id = ? ORDER BY rowid`, [row.id]);
     const totals = await db.get(
       `SELECT COALESCE(SUM(amount_cash), 0) AS netCash, COALESCE(SUM(amount_points), 0) AS netPoints,
               COALESCE(SUM(CASE WHEN kind = 'refund' THEN -amount_cash ELSE 0 END), 0) AS refundedCash,

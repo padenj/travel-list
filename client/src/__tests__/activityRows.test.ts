@@ -57,7 +57,7 @@ describe('activityPriceLabel', () => {
     ['per person', booking({ dueAtBookingCash: 1500, journeyPrices: [{ elementId: 'a1', priceCash: 750, pricePoints: null, travelerPrices: [] }] }), 'tour',
       '$1,500.00 total ($750.00/person)'],
     ['per person + later', booking({ dueAtBookingCash: 1500, dueLaterCash: 100, journeyPrices: [{ elementId: 'a1', priceCash: 750, pricePoints: null, travelerPrices: [] }] }), 'tour',
-      '$1,500.00 total ($750.00/person) · $100.00 on tour'],
+      '$1,600.00 total ($750.00/person) · $100.00 on tour'],
     ['both', booking({ dueAtBookingCash: 120, dueLaterCash: 60 }), 'ticket', '$180.00 total · $120.00 at booking · $60.00 at venue'],
     ['at booking', booking({ dueAtBookingCash: 120 }), 'ticket', '$120.00 total'],
     ['later only', booking({ dueLaterCash: 60 }), 'reservation', '$60.00 on arrival'],
@@ -109,7 +109,7 @@ describe('buildActivityRows and activityTotals', () => {
       remaining: 'Remaining $60.00 on arrival',
     });
     expect(trek).toMatchObject({
-      whenLabel: 'Mon, May 10', location: 'Cusco', confirmation: 'AE-1', priceLabel: '$1,500.00 total ($750.00/person) · $100.00 on tour',
+      whenLabel: 'Mon, May 10', location: 'Cusco', confirmation: 'AE-1', priceLabel: '$1,600.00 total ($750.00/person) · $100.00 on tour',
       paid: 'Paid $500.00', remaining: 'Remaining $1,100.00 (incl. $1,000.00 due at booking)',
     });
     expect(trek.deadline?.state).toBe('ok');
