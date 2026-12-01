@@ -85,4 +85,36 @@ describe('SettingsExpenseCategories', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(await screen.findByText('A category with that name already exists')).toBeTruthy();
   });
+
+  it('disables actions while a request is in flight', async () => {
+    let resolveUpdate!: (c: ExpenseCategory) => void;
+    api.update.mockReturnValueOnce(new Promise<ExpenseCategory>(r => { resolveUpdate = r; }));
+    renderWithMantine(<SettingsExpenseCategories />);
+    await screen.findByText('Food');
+    const up = screen.getByRole('button', { name: 'Move Tips up' }) as HTMLButtonElement;
+    await userEvent.click(up);
+    await waitFor(() => expect(up.disabled).toBe(true));
+    expect((screen.getByRole('button', { name: 'Move Food down' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Archive Tips' }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(up);
+    expect(api.update).toHaveBeenCalledTimes(1);
+    expect(api.update).toHaveBeenCalledWith('c-tips', { position: 1 });
+
+    resolveUpdate(category('c-tips', 'Tips', 1));
+    await waitFor(() => expect(up.disabled).toBe(false));
+    expect(api.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('treats a created category as success when the reload fails', async () => {
+    api.create.mockResolvedValue(category('c-new', 'Laundry', 4));
+    renderWithMantine(<SettingsExpenseCategories />);
+    await screen.findByText('Food');
+    api.list.mockRejectedValueOnce(new Error('network down'));
+    const input = screen.getByLabelText('New category') as HTMLInputElement;
+    await userEvent.type(input, 'Laundry');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(await screen.findByText("Couldn't reload categories")).toBeTruthy();
+    expect(api.create).toHaveBeenCalledTimes(1);
+    expect(input.value).toBe('');
+  });
 });

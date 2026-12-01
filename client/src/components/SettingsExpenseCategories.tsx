@@ -1,5 +1,5 @@
 // client/src/components/SettingsExpenseCategories.tsx
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActionIcon, Alert, Badge, Button, Card, Group, Stack, Table, Text, TextInput } from '@mantine/core';
 import { IconArchive, IconArchiveOff, IconArrowDown, IconArrowUp, IconLock, IconPencil, IconTrash } from '@tabler/icons-react';
 import { ExpenseCategory } from '../types/trip';
@@ -14,6 +14,8 @@ export default function SettingsExpenseCategories(): React.ReactElement {
   const [renameValue, setRenameValue] = useState('');
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
 
   const load = useCallback(async () => {
     setCategories(await expenseCategoryApi.list(true));
@@ -23,15 +25,28 @@ export default function SettingsExpenseCategories(): React.ReactElement {
     load().catch(err => setError(err instanceof Error ? err.message : 'Failed to load categories'));
   }, [load]);
 
+  // Serialises actions: busy covers the action and the reload, so indexes never go stale mid-request.
   const run = async (action: () => Promise<unknown>) => {
+    if (busyRef.current) return false;
+    busyRef.current = true;
+    setBusy(true);
     try {
       setError(null);
-      await action();
-      await load();
+      try {
+        await action();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Something went wrong');
+        return false;
+      }
+      try {
+        await load();
+      } catch {
+        setError("Couldn't reload categories");
+      }
       return true;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong');
-      return false;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
     }
   };
 
@@ -61,7 +76,7 @@ export default function SettingsExpenseCategories(): React.ReactElement {
         <Group gap="xs" align="flex-end">
           <TextInput style={{ flex: 1 }} label="New category" placeholder="e.g. Laundry" value={name}
             onChange={e => setName(e.currentTarget.value)} />
-          <Button onClick={add} disabled={!name.trim()}>Add</Button>
+          <Button onClick={add} disabled={!name.trim() || busy}>Add</Button>
         </Group>
 
         <Table verticalSpacing="xs">
@@ -70,10 +85,10 @@ export default function SettingsExpenseCategories(): React.ReactElement {
               <Table.Tr key={c.id} style={c.archived ? { opacity: 0.6 } : undefined}>
                 <Table.Td w={64}>
                   <Group gap={2} wrap="nowrap">
-                    <ActionIcon variant="subtle" size="sm" aria-label={`Move ${c.name} up`} disabled={i === 0} onClick={() => move(c, i, -1)}>
+                    <ActionIcon variant="subtle" size="sm" aria-label={`Move ${c.name} up`} disabled={busy || i === 0} onClick={() => move(c, i, -1)}>
                       <IconArrowUp size={14} />
                     </ActionIcon>
-                    <ActionIcon variant="subtle" size="sm" aria-label={`Move ${c.name} down`} disabled={i === categories.length - 1}
+                    <ActionIcon variant="subtle" size="sm" aria-label={`Move ${c.name} down`} disabled={busy || i === categories.length - 1}
                       onClick={() => move(c, i, 1)}>
                       <IconArrowDown size={14} />
                     </ActionIcon>
@@ -83,7 +98,7 @@ export default function SettingsExpenseCategories(): React.ReactElement {
                   {renamingId === c.id ? (
                     <Group gap="xs" wrap="nowrap">
                       <TextInput size="xs" aria-label={`Name for ${c.name}`} value={renameValue} onChange={e => setRenameValue(e.currentTarget.value)} />
-                      <Button size="compact-xs" onClick={() => saveRename(c.id)}>Save</Button>
+                      <Button size="compact-xs" disabled={busy} onClick={() => saveRename(c.id)}>Save</Button>
                       <Button size="compact-xs" variant="default" onClick={() => setRenamingId(null)}>Cancel</Button>
                     </Group>
                   ) : (
@@ -99,7 +114,7 @@ export default function SettingsExpenseCategories(): React.ReactElement {
                   {c.systemKey ? null : confirmingId === c.id ? (
                     <Group gap={4} justify="flex-end" wrap="nowrap">
                       <Text size="xs">Delete?</Text>
-                      <Button size="compact-xs" color="red" onClick={async () => { await run(() => expenseCategoryApi.remove(c.id)); setConfirmingId(null); }}>Confirm</Button>
+                      <Button size="compact-xs" color="red" disabled={busy} onClick={async () => { await run(() => expenseCategoryApi.remove(c.id)); setConfirmingId(null); }}>Confirm</Button>
                       <Button size="compact-xs" variant="default" onClick={() => setConfirmingId(null)}>Cancel</Button>
                     </Group>
                   ) : (
@@ -109,12 +124,12 @@ export default function SettingsExpenseCategories(): React.ReactElement {
                         <IconPencil size={14} />
                       </ActionIcon>
                       {c.archived ? (
-                        <ActionIcon variant="subtle" size="sm" aria-label={`Unarchive ${c.name}`}
+                        <ActionIcon variant="subtle" size="sm" aria-label={`Unarchive ${c.name}`} disabled={busy}
                           onClick={() => run(() => expenseCategoryApi.update(c.id, { archived: false }))}>
                           <IconArchiveOff size={14} />
                         </ActionIcon>
                       ) : (
-                        <ActionIcon variant="subtle" size="sm" aria-label={`Archive ${c.name}`}
+                        <ActionIcon variant="subtle" size="sm" aria-label={`Archive ${c.name}`} disabled={busy}
                           onClick={() => run(() => expenseCategoryApi.update(c.id, { archived: true }))}>
                           <IconArchive size={14} />
                         </ActionIcon>
