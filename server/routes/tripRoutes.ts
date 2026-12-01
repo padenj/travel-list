@@ -851,6 +851,10 @@ tripRouter.patch('/:tripId/bookings/:id', authMiddleware, tripAccessMiddleware, 
         if (stayError) return res.status(400).json({ error: stayError });
       }
     }
+    if (kind === 'activity' && elementIds !== undefined) {
+      const activityError = await stayBookingError(elementIds[0], booking.id, ACTIVITY_HAS_BOOKING);
+      if (activityError) return res.status(400).json({ error: activityError });
+    }
     const fieldsError = validateBookingFields(req.body ?? {});
     if (fieldsError) return res.status(400).json({ error: fieldsError });
     const prices = checkJourneyPrices(req.body?.journeyPrices, kind, elementIds ?? booking.elementIds, travelerIds ?? booking.travelerIds);

@@ -50,6 +50,15 @@ describe('activity bookings', () => {
     expect(second.body.error).toBe('This activity already has a booking');
   });
 
+  it('rejects repointing a booking at an activity that already has one', async () => {
+    const first = await t.activity();
+    const second = await t.activity();
+    const booking = await t.stayBooking(first.body.id);
+    const res = await t.patch(`/bookings/${booking.id}`, { elementIds: [second.body.id] });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('This activity already has a booking');
+  });
+
   it('rejects adding a second activity to an activity booking', async () => {
     const res = await t.activity();
     const other = await legacyActivity();
