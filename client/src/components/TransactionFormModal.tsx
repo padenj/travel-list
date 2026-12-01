@@ -1,50 +1,34 @@
+// client/src/components/TransactionFormModal.tsx
 import { useEffect, useId, useState } from 'react';
-import { Alert, Button, Group, Modal, SimpleGrid, Text, TextInput, Textarea } from '@mantine/core';
+import {
+  Alert, Button, Group, Modal, Radio, SegmentedControl, SimpleGrid, Stack, Text, TextInput, Textarea,
+} from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { BookingTransaction, TransactionKind } from '../types/trip';
+import { TransactionKind, TripTransaction, WithdrawalMode } from '../types/trip';
 import { tripApi } from '../api/tripApi';
 import { formatMoney } from '../utils/money';
+import { editTriad } from '../utils/transactionMath';
+import {
+  TransactionDraft, draftFromTransaction, isBookingKind, newTransactionDraft, setDraftKind, transactionDraftError, transactionPayload,
+} from '../utils/transactionDraft';
 import { PaymentMethodSelect } from './PaymentMethodSelect';
-import { PickerValue, paymentMethodPayload, pickerFromId } from '../utils/pickerValue';
+import { LoyaltyProgramSelect } from './LoyaltyProgramSelect';
+import { ExpenseCategorySelect } from './ExpenseCategorySelect';
 import { useReportNestedModal } from '../contexts/NestedModalContext';
 
 interface TransactionFormModalProps {
   opened: boolean;
   tripId: string;
-  bookingId: string;
+  /** 'booking': payments/refunds of one booking. 'trip': manual expenses and cash withdrawals. */
+  mode: 'booking' | 'trip';
+  /** Booking mode; defaults to the edited transaction's booking. */
+  bookingId?: string;
   /** null = add a new transaction */
-  transaction: BookingTransaction | null;
-  /** Kind for a new transaction; an edited one keeps its own. */
+  transaction: TripTransaction | null;
+  /** Kind for a new transaction; an edited one keeps its own. Defaults: payment (booking), expense (trip). */
   kind?: TransactionKind;
   onClose: () => void;
   onSaved: () => void;
-}
-
-interface TransactionForm {
-  amountCash: string;
-  amountPoints: string;
-  transactionDate: string;
-  notes: string;
-  paymentMethod: PickerValue;
-}
-
-const EMPTY_FORM: TransactionForm = { amountCash: '', amountPoints: '', transactionDate: '', notes: '', paymentMethod: null };
-
-function formFromTransaction(t: BookingTransaction | null): TransactionForm {
-  if (!t) return EMPTY_FORM;
-  return {
-    amountCash: t.amountCash !== 0 ? String(t.amountCash) : '',
-    amountPoints: t.amountPoints !== 0 ? String(t.amountPoints) : '',
-    transactionDate: t.transactionDate,
-    notes: t.notes ?? '',
-    paymentMethod: pickerFromId(t.paymentMethodId),
-  };
-}
-
-function parseAmount(value: string): number | undefined {
-  if (!value.trim()) return undefined;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : undefined;
 }
 
 function formatTransactionDate(ymd: string): string {
@@ -54,7 +38,7 @@ function formatTransactionDate(ymd: string): string {
 }
 
 // Refund amounts come back positive; they are shown negative.
-export function transactionSummary(t: BookingTransaction): string {
+export function transactionSummary(t: TripTransaction): string {
   const sign = t.kind === 'refund' ? -1 : 1;
   const amounts: string[] = [];
   if (t.amountCash !== 0) amounts.push(formatMoney(sign * t.amountCash));
@@ -66,58 +50,61 @@ export function transactionSummary(t: BookingTransaction): string {
   return parts.join(' · ');
 }
 
-export function TransactionFormModal({ opened, tripId, bookingId, transaction, kind = 'payment', onClose, onSaved }: TransactionFormModalProps) {
+const TITLES: Record<TransactionKind, string> = {
+  payment: 'transaction', refund: 'refund', expense: 'expense', withdrawal: 'cash withdrawal',
+};
+
+const KIND_OPTIONS = [
+  { label: 'Expense', value: 'expense' },
+  { label: 'Cash withdrawal', value: 'withdrawal' },
+];
+
+export function TransactionFormModal({ opened, tripId, mode, bookingId, transaction, kind, onClose, onSaved }: TransactionFormModalProps) {
   const isMobile = Boolean(useMediaQuery('(max-width: 48em)'));
-  const [form, setForm] = useState<TransactionForm>(() => formFromTransaction(transaction));
+  const newKind = kind ?? (mode === 'trip' ? 'expense' : 'payment');
+  const [draft, setDraft] = useState<TransactionDraft>(() => (transaction ? draftFromTransaction(transaction) : newTransactionDraft(newKind)));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const uid = useId();
   useReportNestedModal(opened);
 
-  const isRefund = (transaction ? transaction.kind : kind) === 'refund';
-  const noun = isRefund ? 'refund' : 'transaction';
-  const amountLabel = isRefund ? 'Refund' : 'Amount';
-
   useEffect(() => {
     if (opened) {
-      setForm(formFromTransaction(transaction));
+      setDraft(transaction ? draftFromTransaction(transaction) : newTransactionDraft(newKind));
       setError(null);
+      setConfirmingDelete(false);
     }
-  }, [opened, transaction]);
+  }, [opened, transaction, newKind]);
 
-  const set = <K extends keyof TransactionForm>(key: K, value: TransactionForm[K]) => setForm(prev => ({ ...prev, [key]: value }));
+  const set = (patch: Partial<TransactionDraft>) => setDraft(prev => ({ ...prev, ...patch }));
+  const setUsd = (value: string) => setDraft(prev => ({ ...prev, money: { ...prev.money, triad: editTriad(prev.money.triad, 'usd', value) } }));
+
+  const booking = isBookingKind(draft.kind);
+  const isRefund = draft.kind === 'refund';
+  const noun = TITLES[draft.kind];
+  const title = `${transaction ? 'Edit' : 'Add'} ${noun}`;
+  const showLoyalty = draft.kind !== 'withdrawal' && Number(draft.points || 0) !== 0;
+  const targetBookingId = bookingId ?? transaction?.bookingId ?? undefined;
 
   const submit = async () => {
-    const cash = parseAmount(form.amountCash);
-    const points = parseAmount(form.amountPoints);
-    if ((cash === undefined || cash === 0) && (points === undefined || points === 0)) {
-      setError('Please enter a cash or points amount');
+    const invalid = transactionDraftError(draft);
+    if (invalid) {
+      setError(invalid);
       return;
     }
-    if (isRefund && ((cash ?? 0) < 0 || (points ?? 0) < 0)) {
-      setError('Refund amounts must be 0 or more');
-      return;
-    }
+    const payload = transactionPayload(draft, Boolean(transaction));
     try {
       setSaving(true);
       setError(null);
-      if (transaction) {
-        await tripApi.updateBookingTransaction(tripId, bookingId, transaction.id, {
-          amountCash: cash ?? 0,
-          amountPoints: points ?? 0,
-          ...(form.transactionDate ? { transactionDate: form.transactionDate } : {}),
-          notes: form.notes.trim() || null,
-          ...paymentMethodPayload(form.paymentMethod),
-        });
+      if (mode === 'booking') {
+        if (!targetBookingId) throw new Error('Missing booking');
+        if (transaction) await tripApi.updateBookingTransaction(tripId, targetBookingId, transaction.id, payload);
+        else await tripApi.addBookingTransaction(tripId, targetBookingId, payload);
+      } else if (transaction) {
+        await tripApi.updateTripTransaction(tripId, transaction.id, payload);
       } else {
-        await tripApi.addBookingTransaction(tripId, bookingId, {
-          kind,
-          amountCash: cash,
-          amountPoints: points,
-          transactionDate: form.transactionDate || undefined,
-          notes: form.notes.trim() || undefined,
-          ...paymentMethodPayload(form.paymentMethod),
-        });
+        await tripApi.createTripTransaction(tripId, payload);
       }
       onSaved();
     } catch (err) {
@@ -127,28 +114,95 @@ export function TransactionFormModal({ opened, tripId, bookingId, transaction, k
     }
   };
 
+  const remove = async () => {
+    if (!transaction) return;
+    try {
+      setSaving(true);
+      setError(null);
+      await tripApi.deleteTripTransaction(tripId, transaction.id);
+      onSaved();
+    } catch (err) {
+      setConfirmingDelete(false);
+      setError(err instanceof Error ? err.message : `Failed to delete ${noun}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
-    <Modal
-      opened={opened}
-      onClose={onClose}
-      title={transaction ? `Edit ${noun}` : `Add ${noun}`}
-      size="md"
-      zIndex={300}
-      fullScreen={isMobile}
-      centered={!isMobile}
-    >
-      {transaction && <Text size="sm" c="dimmed" mb="sm">{transactionSummary(transaction)}</Text>}
+    <Modal opened={opened} onClose={onClose} title={title} size="md" zIndex={300} fullScreen={isMobile} centered={!isMobile}>
+      {transaction?.bookingId && <Text size="sm" fw={500}>{`${transaction.label} · ${transaction.categoryName}`}</Text>}
+      {transaction && booking && <Text size="sm" c="dimmed" mb="sm">{transactionSummary(transaction)}</Text>}
       {error && <Alert color="red" mb="sm">{error}</Alert>}
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-        <TextInput id={`${uid}-cash`} label={`${amountLabel} (cash)`} type="number" step="0.01" value={form.amountCash} onChange={e => set('amountCash', e.currentTarget.value)} />
-        <TextInput id={`${uid}-points`} label={`${amountLabel} (points)`} type="number" step="1" value={form.amountPoints} onChange={e => set('amountPoints', e.currentTarget.value)} />
-        <TextInput id={`${uid}-date`} label="Date" type="date" value={form.transactionDate} onChange={e => set('transactionDate', e.currentTarget.value)} />
-        <PaymentMethodSelect value={form.paymentMethod} onChange={v => set('paymentMethod', v)} label={isRefund ? 'Refund to' : undefined} />
-      </SimpleGrid>
-      <Textarea id={`${uid}-notes`} mt="xs" label="Notes" rows={3} placeholder="Optional, e.g. paste the fee/tax breakdown" value={form.notes} onChange={e => set('notes', e.currentTarget.value)} />
-      <Group mt="md" justify="flex-end" gap="xs">
-        <Button variant="default" onClick={onClose}>Cancel</Button>
-        <Button onClick={submit} loading={saving}>{transaction ? 'Save' : `Add ${noun}`}</Button>
+      <Stack gap="xs">
+        {mode === 'trip' && !transaction && (
+          <SegmentedControl
+            aria-label="Type" fullWidth data={KIND_OPTIONS} value={draft.kind}
+            onChange={v => setDraft(prev => setDraftKind(prev, v as 'expense' | 'withdrawal'))}
+          />
+        )}
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+          <TextInput id={`${uid}-date`} label="Date" type="date" value={draft.transactionDate}
+            onChange={e => set({ transactionDate: e.currentTarget.value })} />
+          {draft.kind === 'expense' && (
+            <ExpenseCategorySelect required value={draft.categoryId} onChange={categoryId => set({ categoryId })} />
+          )}
+        </SimpleGrid>
+        {!booking && (
+          <TextInput id={`${uid}-item`} label="Item / merchant" required value={draft.item}
+            placeholder={draft.kind === 'withdrawal' ? undefined : 'e.g. Café de Flore'}
+            onChange={e => set({ item: e.currentTarget.value })} />
+        )}
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+          <TextInput id={`${uid}-cash`} label={booking ? `${isRefund ? 'Refund' : 'Amount'} (cash)` : 'Amount (USD)'}
+            type="number" step="0.01" value={draft.money.triad.usd} onChange={e => setUsd(e.currentTarget.value)} />
+          {draft.kind !== 'withdrawal' && (
+            <TextInput id={`${uid}-points`} label={booking ? `${isRefund ? 'Refund' : 'Amount'} (points)` : 'Points'}
+              type="number" step="1" value={draft.points} onChange={e => set({ points: e.currentTarget.value })} />
+          )}
+        </SimpleGrid>
+        {showLoyalty && (
+          <LoyaltyProgramSelect value={draft.loyaltyProgram} onChange={loyaltyProgram => set({ loyaltyProgram })} />
+        )}
+        {showLoyalty && booking && !draft.loyaltyProgram && (
+          <Text size="xs" c="dimmed">Leave empty to use the booking's program.</Text>
+        )}
+        <PaymentMethodSelect
+          value={draft.paymentMethod} onChange={paymentMethod => set({ paymentMethod })}
+          label={isRefund ? 'Refund to' : draft.kind === 'withdrawal' ? 'Withdrawn from' : undefined}
+        />
+        {draft.kind === 'withdrawal' && (
+          <Radio.Group label="This cash" value={draft.withdrawalMode} onChange={v => set({ withdrawalMode: v as WithdrawalMode })}>
+            <Stack gap={4} mt={4}>
+              <Radio value="track" label="Track cash purchases" />
+              <Radio value="spend" label="Count as spending" />
+            </Stack>
+            <Text size="xs" c="dimmed" mt={4}>
+              {draft.withdrawalMode === 'track'
+                ? 'Only the fees count now. Record what you buy with payment method Cash.'
+                : "Don't also record purchases made with this cash."}
+            </Text>
+          </Radio.Group>
+        )}
+        <Textarea id={`${uid}-notes`} label="Notes" rows={3} placeholder="Optional, e.g. paste the fee/tax breakdown"
+          value={draft.notes} onChange={e => set({ notes: e.currentTarget.value })} />
+      </Stack>
+      <Group mt="md" justify="space-between" gap="xs">
+        <div>
+          {transaction && mode === 'trip' && (confirmingDelete ? (
+            <Group gap={4}>
+              <Text size="sm">{`Delete this ${noun}?`}</Text>
+              <Button size="compact-sm" color="red" onClick={remove} loading={saving}>Confirm</Button>
+              <Button size="compact-sm" variant="default" onClick={() => setConfirmingDelete(false)}>Keep</Button>
+            </Group>
+          ) : (
+            <Button variant="subtle" color="red" onClick={() => setConfirmingDelete(true)}>Delete</Button>
+          ))}
+        </div>
+        <Group gap="xs">
+          <Button variant="default" onClick={onClose}>Cancel</Button>
+          <Button onClick={submit} loading={saving}>{transaction ? 'Save' : title}</Button>
+        </Group>
       </Group>
     </Modal>
   );
