@@ -91,4 +91,10 @@ describe('JourneyPriceGrid', () => {
     renderWithMantine(<JourneyPriceGrid value={{ journeys: [], perTraveler: false }} onChange={() => {}} flights={flights} travelers={people} />);
     expect(screen.getByText('Tick a flight to enter its price')).toBeTruthy();
   });
+  it('uses rowLabel for rows that are not flights', () => {
+    const value = gridFromBooking(null, ['__self__'], ['dad']);
+    renderWithMantine(<JourneyPriceGrid value={value} onChange={() => {}} flights={[]} travelers={[people[0]]} rowLabel={() => 'Per person'} />);
+    expect(screen.getByText('Per person')).toBeTruthy();
+    expect(screen.getByLabelText('Per person cash')).toBeTruthy();
+  });
 });

@@ -68,4 +68,8 @@ describe('LodgingPaymentsTab', () => {
     expect(screen.getByText('Rebooked 1× · Saved $30.00 (fees $20.00)')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Previous bookings (1)' })).toBeTruthy();
   });
+  it('shows custom text when there is no booking', () => {
+    renderTab(null, { emptyText: 'Save the activity to start recording payments.' });
+    expect(screen.getByText('Save the activity to start recording payments.')).toBeTruthy();
+  });
 });

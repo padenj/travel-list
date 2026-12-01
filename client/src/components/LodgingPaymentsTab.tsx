@@ -18,13 +18,16 @@ interface LodgingPaymentsTabProps {
   onChanged: () => void;
   onCountChange: (count: number) => void;
   onEditingChange: (editing: boolean) => void;
+  /** Shown when there is no booking yet. */
+  emptyText?: string;
 }
 
 export function LodgingPaymentsTab({
   tripId, booking, bookings = [], elements = [], refreshKey, onChanged, onCountChange, onEditingChange,
+  emptyText = 'Save the stay details to start recording payments.',
 }: LodgingPaymentsTabProps) {
   if (!booking) {
-    return <Text size="sm" c="dimmed">Save the stay details to start recording payments.</Text>;
+    return <Text size="sm" c="dimmed">{emptyText}</Text>;
   }
 
   const status = bookingStatus(booking);
