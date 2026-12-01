@@ -87,7 +87,7 @@ export class BookingLifecycleService {
         travelerIds: input.travelerIds ?? old.travelerIds,
         status: 'booked',
         replacesBookingId: id,
-      }, first);
+      }, first, old.loyaltyProgramId);
       return created.id;
     });
     return this.load(newId);

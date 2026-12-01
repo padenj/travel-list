@@ -85,4 +85,19 @@ describe('booking loyalty programs', () => {
     expect(copied.loyaltyProgramId).toBe(source.loyaltyProgramId);
     expect(copied.status).toBe('planned');
   });
+
+  it('rebooks a booking whose loyalty program is archived', async () => {
+    const created = await t.stay({ loyaltyProgramName: 'Hyatt' });
+    expect(created.status).toBe(201);
+    const old = await t.stayBooking(created.body.id);
+    const archived = await t.api.patch(`/loyalty-programs/${old.loyaltyProgramId}`, { archived: true });
+    expect(archived.status).toBe(200);
+
+    const res = await t.post(`/bookings/${old.id}/rebook`, {
+      cancel: { cancelledAt: '2027-01-05' },
+      booking: { loyaltyProgramId: old.loyaltyProgramId },
+    });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ status: 'booked', replacesBookingId: old.id, loyaltyProgramId: old.loyaltyProgramId });
+  });
 });

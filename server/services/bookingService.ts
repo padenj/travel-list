@@ -9,10 +9,10 @@ export class BookingService {
   private bookings = new BookingRepository();
   private transactions = new TransactionRepository();
 
-  async createBooking(tripId: string, input: CreateBookingInput, first: FirstTransaction | null = null): Promise<Booking> {
+  async createBooking(tripId: string, input: CreateBookingInput, first: FirstTransaction | null = null, keepLoyaltyProgramId: string | null = null): Promise<Booking> {
     const db = await getDb();
     const id = await withTransaction(db, async () => {
-      const booking = await this.bookings.createBooking(tripId, input);
+      const booking = await this.bookings.createBooking(tripId, input, keepLoyaltyProgramId);
       if (first) {
         await this.transactions.addTransaction(booking.id, {
           amountCash: first.amountCash,
