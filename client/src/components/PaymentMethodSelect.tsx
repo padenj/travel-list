@@ -1,7 +1,8 @@
 import { useEffect, useId, useState } from 'react';
-import { Button, Group, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Group, Stack, Text, TextInput } from '@mantine/core';
 import { PaymentMethod } from '../types/trip';
 import { paymentMethodApi } from '../api/paymentMethodApi';
+import { ResponsiveSelect } from './ResponsiveSelect';
 
 const NEW_OPTION = '__new__';
 
@@ -68,7 +69,7 @@ export function PaymentMethodSelect({ value, onChange, label = 'Payment method' 
 
   return (
     <Stack gap={4}>
-      <Select id={`${uid}-select`} label={label} placeholder="Optional" data={data} value={value} onChange={pick} searchable clearable />
+      <ResponsiveSelect id={`${uid}-select`} label={label} placeholder="Optional" data={data} value={value} onChange={pick} searchable clearable />
       {adding && (
         <Group gap="xs" align="flex-end" wrap="nowrap">
           <TextInput

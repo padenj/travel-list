@@ -21,16 +21,18 @@ interface BookingPaymentsTabProps {
   onEditingChange: (editing: boolean) => void;
   /** Stay wording by default ("Remaining $X at check-in"). */
   labels?: BookingLabels;
-  /** "stay" or "car rental". */
+  /** "stay", "car rental" or "activity". */
   noun?: string;
+  /** Shown when there is no booking yet; defaults to "Save the {noun} details to start recording payments." */
+  emptyText?: string;
 }
 
 export function BookingPaymentsTab({
   tripId, booking, bookings = [], elements = [], refreshKey, onChanged, onCountChange, onEditingChange,
-  labels = STAY_LABELS, noun = 'stay',
+  labels = STAY_LABELS, noun = 'stay', emptyText,
 }: BookingPaymentsTabProps) {
   if (!booking) {
-    return <Text size="sm" c="dimmed">{`Save the ${noun} details to start recording payments.`}</Text>;
+    return <Text size="sm" c="dimmed">{emptyText ?? `Save the ${noun} details to start recording payments.`}</Text>;
   }
 
   const status = bookingStatus(booking);

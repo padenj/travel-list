@@ -1,7 +1,7 @@
 import {
   Trip, TripElement, TripElementConfirmation, FlightAutofillLookupInput, FlightAutofillDetails,
   TripParticipant, Booking, CreateBookingPayload, BookingTransaction, AddBookingTransactionPayload, FlightTravelerSeat,
-  FlightLeg, FlightLegPayload, RoomPayload, LodgingRoom, StayBookingPayload, FirstTransactionPayload,
+  FlightLeg, FlightLegPayload, RoomPayload, LodgingRoom, ActivityBookingPayload, FirstTransactionPayload,
   TripDestination, DestinationWritePayload, SplitListPayload, SplitResult, CopyTripPayload, CopyTripResult,
   CancelPayload, RebookPayload, MarkBookedPayload,
 } from '../types/trip';
@@ -12,7 +12,7 @@ const API_BASE = '/api/trips';
 export type TripElementWritePayload = Omit<Partial<TripElement>, 'notes'> & {
   notes?: string | null;
   typeSpecificData?: Record<string, unknown>;
-  booking?: StayBookingPayload;
+  booking?: ActivityBookingPayload;
   firstTransaction?: FirstTransactionPayload;
 };
 

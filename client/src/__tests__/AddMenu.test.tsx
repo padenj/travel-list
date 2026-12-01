@@ -8,11 +8,14 @@ import { AddMenu } from '../components/AddMenu';
 describe('AddMenu', () => {
   afterEach(() => cleanup());
 
-  it('opens a menu with Flight, Lodging and Car rental', async () => {
+  it('opens a menu with Flight, Lodging, Car rental and Activity', async () => {
     const onAddFlight = vi.fn();
     const onAddLodging = vi.fn();
     const onAddCarRental = vi.fn();
-    renderWithMantine(<AddMenu onAddFlight={onAddFlight} onAddLodging={onAddLodging} onAddCarRental={onAddCarRental} />);
+    const onAddActivity = vi.fn();
+    renderWithMantine(
+      <AddMenu onAddFlight={onAddFlight} onAddLodging={onAddLodging} onAddCarRental={onAddCarRental} onAddActivity={onAddActivity} />,
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Lodging' }));
     expect(onAddLodging).toHaveBeenCalled();
@@ -22,5 +25,8 @@ describe('AddMenu', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Car rental' }));
     expect(onAddCarRental).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Activity' }));
+    expect(onAddActivity).toHaveBeenCalled();
   });
 });

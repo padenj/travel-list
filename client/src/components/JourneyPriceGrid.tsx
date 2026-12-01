@@ -17,6 +17,8 @@ interface JourneyPriceGridProps {
   extraTravelers?: number;
   /** Prices on the booking being replaced ("Was …/person"). */
   previous?: JourneyPrice[];
+  /** Row label for an element; defaults to the flight's label. */
+  rowLabel?: (elementId: string) => string;
 }
 
 function PriceInputs({ label, value, onChange }: { label: string; value: PriceDraft; onChange: (v: PriceDraft) => void }) {
@@ -41,7 +43,7 @@ function wasText(j: JourneyPrice): string {
 }
 
 // "Price per person": one row per ticked flight; optionally one row per traveler under each.
-export function JourneyPriceGrid({ value, onChange, flights, travelers, extraTravelers = 0, previous }: JourneyPriceGridProps) {
+export function JourneyPriceGrid({ value, onChange, flights, travelers, extraTravelers = 0, previous, rowLabel }: JourneyPriceGridProps) {
   const ids = travelers.map(t => t.id);
   const countIds = [...ids, ...Array.from({ length: extraTravelers }, (_, i) => `__new${i}`)];
   const total = gridTotals(value, countIds);
@@ -53,7 +55,7 @@ export function JourneyPriceGrid({ value, onChange, flights, travelers, extraTra
       {value.journeys.length === 0 && <Text size="sm" c="dimmed">Tick a flight to enter its price</Text>}
       {value.journeys.map(row => {
         const flight = flights.find(f => f.id === row.elementId);
-        const label = flight ? flightOptionLabel(flight) : 'Flight';
+        const label = rowLabel ? rowLabel(row.elementId) : flight ? flightOptionLabel(flight) : 'Flight';
         const was = previous?.find(p => p.elementId === row.elementId);
         const wasLabel = was ? wasText(was) : '';
         return (

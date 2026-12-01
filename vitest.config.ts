@@ -10,6 +10,7 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     include: [
       'client/src/__tests__/TransactionFormModal.test.tsx', // Add/edit transaction modal
+      'client/src/__tests__/ResponsiveSelect.test.tsx', // Native picker on mobile
       'client/src/__tests__/SplitRailLayout.settings.test.tsx', // Settings nav per role
       'client/src/__tests__/AddDestinationDialog.test.tsx', // Destination create/edit with member moves
       'client/src/__tests__/TripPackingSection.test.tsx', // Trip page packing cards
@@ -54,7 +55,10 @@ export default defineConfig({
       'client/src/__tests__/lodgingDrafts.test.ts', // Stay and room form drafts
       'client/src/__tests__/lodgingRows.test.ts', // Lodging row model and totals
       'client/src/__tests__/bookingRows.test.ts', // Price label, booking lookup and totals shared by stays and cars
-      'client/src/__tests__/AddMenu.test.tsx', // Add menu (Flight / Lodging)
+      'client/src/__tests__/activityRows.test.ts', // Activity row model, labels and totals
+      'client/src/__tests__/activityDraft.test.ts', // Activity form draft and payload
+      'client/src/__tests__/AddActivityDialog.test.tsx', // Add activity dialog payloads
+      'client/src/__tests__/AddMenu.test.tsx', // Add menu (Flight / Lodging / Car rental / Activity)
       'client/src/__tests__/AddLodgingDialog.test.tsx', // Add lodging dialog
       'client/src/__tests__/LodgingStayForm.test.tsx', // Stay form, booked vs planned
       'client/src/__tests__/StayBookingFields.test.tsx', // Stay price section: quote + what you'll pay
@@ -65,6 +69,7 @@ export default defineConfig({
       'client/src/__tests__/LodgingRoomsTab.test.tsx', // Rooms tab and room blocks
       'client/src/__tests__/BookingPaymentsTab.test.tsx', // Payments tab summary (stays and cars)
       'client/src/__tests__/LodgingSection.test.tsx', // Lodging section rows
+      'client/src/__tests__/ActivitiesSection.test.tsx', // Activities section rows
       'client/src/__tests__/HourPicker.test.tsx', // Hour chips + other select
       'client/src/__tests__/priceEntry.test.ts', // Due at booking / at check-in + first payment helpers
       'client/src/__tests__/PaymentMethodSelect.test.tsx', // Payment method picker with inline add
@@ -89,6 +94,8 @@ export default defineConfig({
       'client/src/__tests__/CarDetailsTab.test.tsx', // Car details read view, edit, delete and lifecycle actions
       'client/src/__tests__/CarRentalSection.test.tsx', // Trip page Cars section
       'client/src/__tests__/NewBookingFields.car.test.tsx', // Mark booked / rebook a car: car wording and payload
+      'client/src/__tests__/ActivityForm.test.tsx', // Activity form by kind, travelers and pricing
+      'client/src/__tests__/ActivityDetailsTab.test.tsx', // Activity details tab and actions
       'src/**/*.test.{ts,tsx}',           // Frontend unit tests
       'server/**/*.test.ts',              // Backend unit tests
       'tests/integration/**/*.test.ts',   // Integration tests

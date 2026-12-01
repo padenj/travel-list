@@ -36,7 +36,7 @@ export function bookingPriceLabel(b: Booking | null, units: number | null, label
   return '—';
 }
 
-// A stay's or car's booking: by bookingId (the server's active booking), else the non-cancelled one linking only
+// A stay's, car's or activity's booking: by bookingId (the server's active booking), else the non-cancelled one linking only
 // this element, else the last cancelled one (an archived element).
 export function singleBooking(element: TripElement, bookings: Booking[]): Booking | null {
   if (element.bookingId) {

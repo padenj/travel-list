@@ -140,22 +140,19 @@ describe('TripElementRepository', () => {
       const element = await repo.createElement(tripId, {
         elementType: 'activity',
         name: 'Disneyland',
-        bookingReference: 'ACT123',
-        bookingUrl: 'https://booking.com/activity',
-        priceCash: 120,
-        pricePoints: 2000,
         sortPosition: 4,
         typeSpecificData: {
-          venue: 'Disneyland Park',
-          activityDatetime: '2026-06-02T10:00:00Z',
-          numTickets: 2
-        }
+          kind: 'ticket', locationName: 'Disneyland Park', startDate: '2026-06-02', startTime: '10:00', quantity: 2,
+        },
       });
 
       expect(element.elementType).toBe('activity');
       expect(element.name).toBe('Disneyland');
-      expect((element as any).activityDetails).toBeTruthy();
-      expect((element as any).activityDetails.numTickets).toBe(2);
+      expect((element as any).activityDetails).toEqual({
+        kind: 'ticket', locationName: 'Disneyland Park', address: null, startDate: '2026-06-02', startTime: '10:00',
+        endDate: null, endTime: null, durationValue: null, durationUnit: null, quantity: 2, sourceType: null, website: null,
+      });
+      expect(element.bookingId).toBeNull();
     });
 
     it('should create element with no type-specific data', async () => {
@@ -521,20 +518,39 @@ describe('TripElementRepository', () => {
     it('should hydrate activity with all optional fields', async () => {
       const element = await repo.createElement(tripId, {
         elementType: 'activity',
-        name: 'Activity',
+        name: 'Inca Trail',
         typeSpecificData: {
-          venue: 'Central Park',
-          activityDatetime: '2026-06-02T10:00:00Z',
-          numTickets: 4
-        }
+          kind: 'tour', locationName: 'Cusco pickup', address: '1 Plaza de Armas', startDate: '2027-05-10', startTime: '05:00',
+          endDate: '2027-05-13', endTime: '14:00', durationValue: 4, durationUnit: 'days', quantity: 2,
+          sourceType: 'website', website: 'https://tours.example',
+        },
       });
 
-      const retrieved = await repo.getElementById(element.id);
-      const details = (retrieved as any).activityDetails;
+      const details = (await repo.getElementById(element.id) as any).activityDetails;
+      expect(details).toEqual({
+        kind: 'tour', locationName: 'Cusco pickup', address: '1 Plaza de Armas', startDate: '2027-05-10', startTime: '05:00',
+        endDate: '2027-05-13', endTime: '14:00', durationValue: 4, durationUnit: 'days', quantity: 2,
+        sourceType: 'website', website: 'https://tours.example',
+      });
+    });
 
-      expect(details.venue).toBe('Central Park');
-      expect(details.activityDatetime).toBe('2026-06-02T10:00:00Z');
-      expect(details.numTickets).toBe(4);
+    it('reads legacy activity rows as tickets', async () => {
+      const element = await repo.createElement(tripId, { elementType: 'activity', name: 'Old' });
+      const db = await getDb();
+      await db.run("UPDATE activity_element_details SET venue_name = 'Zoo', activity_date = '2026-01-02' WHERE element_id = ?", [element.id]);
+      const details = (await repo.getElementById(element.id) as any).activityDetails;
+      expect(details).toMatchObject({ kind: 'ticket', locationName: 'Zoo', startDate: '2026-01-02', startTime: null });
+    });
+
+    it('updates activity details partially and stores blanks as null', async () => {
+      const element = await repo.createElement(tripId, {
+        elementType: 'activity', name: 'Dinner',
+        typeSpecificData: { kind: 'reservation', startDate: '2027-05-09', startTime: '20:00', locationName: 'Tegui' },
+      });
+      const updated = await repo.updateElement(element.id, { typeSpecificData: { startTime: '21:00', locationName: '  ', quantity: 4 } });
+      expect((updated as any).activityDetails).toMatchObject({
+        kind: 'reservation', startDate: '2027-05-09', startTime: '21:00', locationName: null, quantity: 4,
+      });
     });
   });
 
@@ -796,10 +812,17 @@ describe('TripElementRepository', () => {
       expect(got!.bookingId).toBe(booking.id);
     });
 
-    it('does not add rooms or bookingId to non-hotel elements', async () => {
-      const el = await repo.createElement(tripId, { elementType: 'activity', name: 'Zip line' });
+    it('does not add rooms or bookingId to flights', async () => {
+      const el = await repo.createElement(tripId, { elementType: 'flight', name: 'SFO-JFK' });
       expect(el).not.toHaveProperty('rooms');
       expect(el).not.toHaveProperty('bookingId');
+    });
+
+    it('adds the active bookingId to activities', async () => {
+      const el = await repo.createElement(tripId, { elementType: 'activity', name: 'Zip line', typeSpecificData: { startDate: '2027-01-01' } });
+      const { BookingRepository } = await import('./bookingRepository');
+      const booking = await new BookingRepository().createBooking(tripId, { elementIds: [el.id], travelerIds: [] });
+      expect((await repo.getElementById(el.id))!.bookingId).toBe(booking.id);
     });
   });
 });

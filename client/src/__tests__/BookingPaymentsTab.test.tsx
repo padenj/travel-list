@@ -4,7 +4,8 @@ import { cleanup, screen } from '@testing-library/react';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
 import { BookingPaymentsTab } from '../components/BookingPaymentsTab';
 import { CAR_LABELS } from '../utils/bookingLabels';
-import { Booking } from '../types/trip';
+import { activityBookingLabels } from '../utils/activityLabels';
+import { Booking, TripElement } from '../types/trip';
 
 vi.mock('../components/BookingTransactionList', () => ({
   BookingTransactionList: (props: { bookingId: string; addKind?: string }) => (
@@ -76,5 +77,20 @@ describe('BookingPaymentsTab', () => {
     cleanup();
     renderTab(null, { labels: CAR_LABELS, noun: 'car rental' });
     expect(screen.getByText('Save the car rental details to start recording payments.')).toBeTruthy();
+  });
+
+  it('shows custom text when there is no booking', () => {
+    renderTab(null, { emptyText: 'Save the activity to start recording payments.' });
+    expect(screen.getByText('Save the activity to start recording payments.')).toBeTruthy();
+  });
+
+  it('uses the activity wording for what is due later', () => {
+    const tour = { id: 'a1', elementType: 'activity', activityDetails: { kind: 'tour' } } as unknown as TripElement;
+    renderTab(booking({ dueAtBookingCash: 100, dueLaterCash: 40, actualTotalCash: 100 }), { labels: activityBookingLabels(tour), noun: 'activity' });
+    expect(screen.getByText('Remaining $40.00 at the tour')).toBeTruthy();
+    cleanup();
+    const ticket = { id: 'a2', elementType: 'activity', activityDetails: { kind: 'ticket' } } as unknown as TripElement;
+    renderTab(booking({ dueAtBookingCash: 100, dueLaterCash: 40, actualTotalCash: 100 }), { labels: activityBookingLabels(ticket) });
+    expect(screen.getByText('Remaining $40.00 at the venue')).toBeTruthy();
   });
 });

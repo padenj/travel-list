@@ -72,6 +72,31 @@ Searchable item-group manager using a Mantine `Select` picker, an item-only list
   - `src/pages/CategoryManagementPage`
   - `BulkEditDrawer`
 
+### ActivitiesSection
+**Used in:**
+  - `pages/TripDetailPage.tsx`
+
+Activity rows on the trip page (tickets, reservations, tours), sorted by start date and time, with `Total …` and `Paid …` in the header. Each row shows the title, when (`activityWhenLabel`), price (`activityPriceLabel`), confirmation, a kind badge and a status badge when not booked; the second line shows location · who · cancel deadline · Paid · Remaining ("$60.00 on tour"). Cancelled and dismissed activities sit under a collapsed "Archived (n)" toggle. Reuses `LodgingSection.module.css`.
+
+### ActivityDetailsTab
+**Used in:**
+  - `pages/TripDetailPage.tsx` (activity dialog, Details tab)
+
+Read view of an activity (kind, when, location, who, booking refs and source, price, what you'll pay, cancellation, notes) with Edit, Mark as booked (saves fields, then `markBooked` with an optional first payment via `FirstPaymentFields`), Cancel booking (`CancelBookingModal`), Not booking this / Undo cancel / Restore and Delete. Reports `onEditingChange` / `onDirtyChange` to the page.
+
+### ActivityForm
+**Used in:**
+  - `AddActivityDialog`
+  - `ActivityDetailsTab`
+
+Activity fields shared by add and edit: kind (Ticket / Reservation / Tour), title, schedule (start, optional end date/time or duration in hours/days), location, travelers and quantity (label by kind), booking source and references, quote, price (single total, or per person via `JourneyPriceGrid`), cancellation and notes. Reservations hide the price until "Add a price". With `planned` only the quote is shown. Drafts live in `utils/activityDraft.ts`.
+
+### AddActivityDialog
+**Used in:**
+  - `pages/TripDetailPage.tsx`
+
+"Add activity" modal: Planned / Booked switch, `ActivityForm` and (booked) `FirstPaymentFields`. Creates the activity and its booking with one `createElement` call; asks before discarding changes (`DiscardChangesModal`).
+
 ### ActivePackingListSelector
 **Used in:**
   - `Dashboard`
@@ -174,7 +199,7 @@ Trip title, badge, dates and the `AddMenu` (floating on mobile).
 **Used in:**
   - `TripHeader`
 
-Header "+ Add" menu with Flight, Lodging and Car rental items.
+Header "+ Add" menu with Flight, Lodging, Car rental and Activity items.
 
 ### LodgingSection
 **Used in:**
@@ -218,6 +243,8 @@ Searchable family payment-method picker with an inline "+ New payment method…"
 ### FirstPaymentFields
 **Used in:**
   - `AddLodgingDialog` (booked stays)
+  - `AddActivityDialog` (booked activities)
+  - `ActivityDetailsTab` (Mark as booked)
   - `AddCarRentalDialog` (booked cars)
   - `BookingForm` (create, booked only)
   - `NewBookingFields` (rebook and mark as booked)
@@ -282,9 +309,9 @@ Room form: type, beds, description, room amenities and travelers.
 
 ### BookingPaymentsTab
 **Used in:**
-  - `pages/TripDetailPage.tsx` (passed into `ElementDialog`)
+  - `pages/TripDetailPage.tsx` (passed into `ElementDialog` for stays, cars and activities; activities pass `emptyText` and `activityBookingLabels`)
 
-Due / paid / remaining summary for a booked stay or car (paid / refunded / cancelled line for a cancelled one), `BookingHistory`, and `BookingTransactionList` (refunds by default once cancelled). `labels` (default `STAY_LABELS`) and `noun` set the "at check-in" / "at pickup" wording.
+Due / paid / remaining summary for a booked stay, car or activity (paid / refunded / cancelled line for a cancelled one), `BookingHistory`, and `BookingTransactionList` (refunds by default once cancelled). `labels` (default `STAY_LABELS`) and `noun` set the "at check-in" / "at pickup" / "at the venue" wording; `emptyText` overrides the no-booking text.
 
 ### HourPicker
 **Used in:**
@@ -296,6 +323,7 @@ Hour-only time picker: quick chips plus an "Other" hour select.
 **Used in:**
   - `ElementDialog`
   - `AddLodgingDialog`
+  - `AddActivityDialog`
 
 "Discard unsaved changes?" confirmation with Discard / Keep editing.
 
@@ -449,6 +477,7 @@ Inline alert shown when a person is already in another destination, with a "Move
 **Used in:**
   - `BookingForm`
   - `NewBookingFields` (flights)
+  - `ActivityForm` (per-person activity price)
 
 Per-person price (points + cash) for each ticked flight, "Adjust per traveler" overrides (grids are kept in step with the ticked flights and travelers by `mergeGrid` in `utils/journeyPrices.ts`), a "Was …/person" hint when rebooking, and a live "Total (n travelers)" line.
 
@@ -471,6 +500,7 @@ Cancellation date, "No refund yet", refund cash/points, refund date, refund-to p
 **Used in:**
   - `BookingBlock`
   - `ElementActions`
+  - `ActivityDetailsTab`
 
 "Cancel booking X": `CancelFields` and a red "Cancel booking" button (`cancelBooking`).
 
@@ -497,3 +527,11 @@ Turns a planned booking into a booked one, pre-filled from the estimate, with op
 
 ---
 **Note:** This file lists current supporting components only; deleted components were removed from the project and are not included here.
+### ResponsiveSelect
+**Used in:**
+  - `ActivityForm` (Source, Refundability)
+  - `CarRentalForm`, `LodgingStayForm` (Destination)
+  - `RoomForm` (Room type)
+  - `PaymentMethodSelect`
+
+A select that renders Mantine's `Select` on desktop and the native `<select>` picker below 48em. Mantine's dropdown scrolls the page to the selected option when it opens, which jumps the form on phones, and a searchable one opens the keyboard over its own list; the native picker opens as an OS sheet over the page. On mobile a blank option (the placeholder) replaces the clear button.

@@ -33,7 +33,7 @@ export interface TripElement {
   bookingId?: string | null;
   dismissedAt?: string | null;
   carRentalDetails?: CarRentalDetails | null;
-  activityDetails?: ActivityDetails;
+  activityDetails?: ActivityDetails | null;
 }
 
 export interface FlightLeg {
@@ -136,13 +136,23 @@ export interface CarRentalDetails {
   drivers: CarDriver[];
 }
 
+export type ActivityKind = 'ticket' | 'reservation' | 'tour';
+export type ActivitySourceType = 'direct' | 'website' | 'app' | 'phone' | 'other';
+export type DurationUnit = 'hours' | 'days';
+
 export interface ActivityDetails {
-  elementId: string;
-  venue?: string;
-  activityDatetime?: string;
-  numTickets?: number;
-  createdAt: string;
-  updatedAt: string;
+  kind: ActivityKind;
+  locationName: string | null;
+  address: string | null;
+  startDate: string | null;
+  startTime: string | null;
+  endDate: string | null;
+  endTime: string | null;
+  durationValue: number | null;
+  durationUnit: DurationUnit | null;
+  quantity: number | null;
+  sourceType: ActivitySourceType | null;
+  website: string | null;
 }
 
 export interface TripElementConfirmation {
@@ -279,6 +289,12 @@ export interface CreateBookingPayload extends BookingMoneyFields {
 }
 
 export type StayBookingPayload = Omit<CreateBookingPayload, 'elementIds' | 'travelerIds' | 'firstTransaction' | 'journeyPrices'>;
+
+// An activity's booking: the stay fields plus travelers and a per-person price (elementId "__self__" before it exists).
+export type ActivityBookingPayload = StayBookingPayload & {
+  travelerIds?: string[];
+  journeyPrices?: JourneyPricePayload[];
+};
 
 export type TransactionKind = 'payment' | 'refund';
 

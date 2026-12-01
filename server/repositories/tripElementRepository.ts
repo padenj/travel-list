@@ -26,6 +26,7 @@ export interface TripElement {
   dismissedAt?: string | null;
   rooms?: LodgingRoom[];
   bookingId?: string | null;
+  activityDetails?: ActivityDetails | null;
   carRentalDetails?: CarRentalDetails | null;
 }
 
@@ -34,6 +35,7 @@ function parseAmenities(v: string | null | undefined): any[] {
   try { const p = JSON.parse(v); return Array.isArray(p) ? p : []; } catch { return []; }
 }
 
+// The element's active booking, else its last cancelled one (an archived stay or activity).
 export interface FlightLegInput {
   id?: string;
   departureAirport: string;
@@ -85,13 +87,35 @@ export interface HotelDetails {
   otherAmenities: string | null;
 }
 
+export type ActivityKind = 'ticket' | 'reservation' | 'tour';
+
 export interface ActivityDetails {
-  elementId: string;
-  venue?: string;
-  activityDatetime?: string;
-  numTickets?: number;
-  createdAt: string;
-  updatedAt: string;
+  kind: ActivityKind;
+  locationName: string | null;
+  address: string | null;
+  startDate: string | null;
+  startTime: string | null;
+  endDate: string | null;
+  endTime: string | null;
+  durationValue: number | null;
+  durationUnit: 'hours' | 'days' | null;
+  quantity: number | null;
+  sourceType: string | null;
+  website: string | null;
+}
+
+// API field → column. `venue_name`, `activity_date`, `activity_time` and `num_tickets` predate activities.
+const ACTIVITY_COLUMNS: Record<keyof ActivityDetails, string> = {
+  kind: 'kind', locationName: 'venue_name', address: 'address', startDate: 'activity_date', startTime: 'activity_time',
+  endDate: 'end_date', endTime: 'end_time', durationValue: 'duration_value', durationUnit: 'duration_unit',
+  quantity: 'num_tickets', sourceType: 'source_type', website: 'website',
+};
+
+function activityDetailsFrom(row: Record<string, unknown> | undefined): ActivityDetails {
+  const out: Record<string, unknown> = {};
+  for (const [key, column] of Object.entries(ACTIVITY_COLUMNS)) out[key] = row?.[column] ?? null;
+  out.kind = row?.kind ?? 'ticket';
+  return out as unknown as ActivityDetails;
 }
 
 // The element's live booking or, when all of its bookings are cancelled, the most recently cancelled one.
@@ -175,23 +199,9 @@ export class TripElementRepository {
       );
     } else if (element.elementType === 'car_rental') {
       await writeCarDetails(db, id, element.typeSpecificData ?? {});
-    } else if (element.elementType === 'activity' && element.typeSpecificData) {
-      let activityDate = null;
-      let activityTime = null;
-      if (element.typeSpecificData.activityDatetime) {
-        const parts = element.typeSpecificData.activityDatetime.split('T');
-        activityDate = parts[0];
-        if (parts[1]) {
-          activityTime = parts[1].replace(/Z$/, ''); // Remove trailing Z if present
-        }
-      }
-      await db.run(
-        `INSERT INTO activity_element_details (element_id, venue_name, activity_date, activity_time, num_tickets, ticket_type, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`,
-        [id, element.typeSpecificData.venue || null, activityDate, activityTime,
-         element.typeSpecificData.numTickets || null,
-         element.typeSpecificData.ticketType || null]
-      );
+    } else if (element.elementType === 'activity') {
+      await db.run('INSERT INTO activity_element_details (element_id) VALUES (?)', [id]);
+      await this.updateActivityDetails(db, id, (element.typeSpecificData ?? {}) as Partial<ActivityDetails>);
     }
 
     return this.getElementById(id) as Promise<TripElement>;
@@ -244,17 +254,9 @@ export class TripElementRepository {
       (row as any).carRentalDetails = await readCarDetails(db, elementId);
       (row as any).bookingId = await activeBookingId(db, elementId);
     } else if (row.elementType === 'activity') {
-      const details = await db.get(
-        `SELECT element_id as elementId, venue_name as venue, 
-                (CASE WHEN activity_date IS NOT NULL AND activity_time IS NOT NULL THEN activity_date || 'T' || activity_time || 'Z'
-                      WHEN activity_date IS NOT NULL THEN activity_date || 'T00:00:00Z'
-                      ELSE NULL END) as activityDatetime,
-                num_tickets as numTickets,
-                created_at as createdAt, updated_at as updatedAt
-         FROM activity_element_details WHERE element_id = ?`,
-        [elementId]
-      );
-      (row as any).activityDetails = details;
+      const details = await db.get('SELECT * FROM activity_element_details WHERE element_id = ?', [elementId]);
+      (row as any).activityDetails = activityDetailsFrom(details);
+      (row as any).bookingId = await activeBookingId(db, elementId);
     }
 
     return row as TripElement;
@@ -319,12 +321,33 @@ export class TripElementRepository {
       const existing = await db.get('SELECT element_type AS elementType FROM trip_elements WHERE id = ?', [elementId]);
       if (existing?.elementType === 'hotel') {
         await this.updateHotelDetails(db, elementId, updates.typeSpecificData);
+      } else if (existing?.elementType === 'activity') {
+        await this.updateActivityDetails(db, elementId, updates.typeSpecificData);
       } else if (existing?.elementType === 'car_rental') {
         await writeCarDetails(db, elementId, updates.typeSpecificData);
       }
     }
 
     return this.getElementById(elementId) as Promise<TripElement>;
+  }
+
+  // Writes only the fields present in `data`; blank strings become null. `kind` is never cleared.
+  private async updateActivityDetails(db: any, elementId: string, data: Partial<ActivityDetails>): Promise<void> {
+    await db.run('INSERT OR IGNORE INTO activity_element_details (element_id) VALUES (?)', [elementId]);
+    const sets: string[] = [];
+    const values: unknown[] = [];
+    for (const [key, column] of Object.entries(ACTIVITY_COLUMNS)) {
+      if (!Object.prototype.hasOwnProperty.call(data, key)) continue;
+      const raw = (data as Record<string, unknown>)[key];
+      const value = typeof raw === 'string' ? (raw.trim() || null) : (raw ?? null);
+      if (key === 'kind' && value === null) continue;
+      sets.push(`${column} = ?`);
+      values.push(value);
+    }
+    if (sets.length === 0) return;
+    await db.run(
+      `UPDATE activity_element_details SET ${sets.join(', ')}, updated_at = datetime('now') WHERE element_id = ?`,
+      [...values, elementId]);
   }
 
   private async updateHotelDetails(db: any, elementId: string, data: Partial<HotelDetails>): Promise<void> {

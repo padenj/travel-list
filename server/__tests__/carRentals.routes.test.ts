@@ -85,7 +85,7 @@ describe('car rental routes', () => {
       expect(second.body.error).toBe('This car rental already has a booking');
       const mixed = await t.post('/bookings', { elementIds: [id, flight], travelerIds: [jen] });
       expect(mixed.status).toBe(400);
-      expect(mixed.body.error).toBe('A booking covers flights only, exactly one stay or exactly one car rental');
+      expect(mixed.body.error).toBe('A booking covers flights only, exactly one stay, exactly one car rental or exactly one activity');
       const booking = await t.stayBooking(id);
       const travelers = await t.patch(`/bookings/${booking.id}`, { travelerIds: [jen] });
       expect(travelers.status).toBe(400);

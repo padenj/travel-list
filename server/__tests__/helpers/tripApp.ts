@@ -49,6 +49,12 @@ export async function makeTripApp() {
         booking, ...extra,
       });
     },
+    async activity(typeSpecificData: Record<string, unknown> = {}, booking: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) {
+      return t.post('/elements', {
+        elementType: 'activity', name: 'Hamilton',
+        typeSpecificData: { kind: 'ticket', startDate: '2027-05-08', ...typeSpecificData }, booking, ...extra,
+      });
+    },
     async stayBooking(elementId: string) {
       const all = await t.get('/bookings');
       return all.body.find((b: { elementIds: string[]; status: string }) => b.elementIds.includes(elementId) && b.status !== 'cancelled');

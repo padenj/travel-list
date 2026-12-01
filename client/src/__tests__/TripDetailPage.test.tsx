@@ -122,6 +122,21 @@ const twoLegFlight = () =>
     ],
   });
 
+const activityEl = (over: any = {}) => ({
+  id: 'a-1', tripId: 'trip-1', elementType: 'activity', name: 'Hamilton', sortPosition: 3, createdAt: '', updatedAt: '', bookingId: 'b-9',
+  activityDetails: {
+    kind: 'ticket', locationName: 'Richard Rodgers Theatre', address: null, startDate: '2026-09-02', startTime: '19:30',
+    endDate: null, endTime: null, durationValue: null, durationUnit: null, quantity: 2, sourceType: null, website: null,
+  },
+  ...over,
+});
+
+const activityBooking = () => ({
+  id: 'b-9', tripId: 'trip-1', confirmationNumber: 'TM-1', advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null,
+  notes: null, createdAt: '', updatedAt: '', elementIds: ['a-1'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0,
+  status: 'booked', dueAtBookingCash: 300, dueAtBookingPoints: 0, dueLaterCash: 0,
+});
+
 const carEl = (over: any = {}) => ({
   id: 'c-1', tripId: 'trip-1', elementType: 'car_rental', name: 'Hertz', sortPosition: 3, createdAt: '', updatedAt: '', bookingId: 'b-c',
   carRentalDetails: {
@@ -199,6 +214,7 @@ describe('TripDetailPage', () => {
     renderPage();
     expect(await screen.findByRole('button', { name: 'Add a flight' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add lodging' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add an activity' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add car rental' }));
     expect(await screen.findByRole('dialog', { name: 'Add car rental' })).toBeTruthy();
   });
@@ -211,19 +227,29 @@ describe('TripDetailPage', () => {
     expect(screen.queryByText(/ – /)).toBeNull();
   });
 
-  it('shows a notice for hidden elements, not counting hotels or cars', async () => {
-    const activity = { id: 'a-1', tripId: 'trip-1', elementType: 'activity', name: 'Snorkel', sortPosition: 1, createdAt: '', updatedAt: '' };
+  it('shows a notice for hidden elements, not counting flights, hotels, cars or activities', async () => {
+    // Every current element type has a section; an unknown (e.g. legacy) type is still counted as hidden.
+    const other = { id: 'x-1', tripId: 'trip-1', elementType: 'cruise', name: 'Ferry', sortPosition: 1, createdAt: '', updatedAt: '' };
     const hotel = { id: 'h-1', tripId: 'trip-1', elementType: 'hotel', name: 'Resort', sortPosition: 2, createdAt: '', updatedAt: '',
       hotelDetails: { address: null, phone: null, website: null, checkInDate: '2026-09-01', checkInTime: null, checkOutDate: '2026-09-03', checkOutTime: null, destinationId: null } };
-    api.listElements.mockResolvedValue([flightEl(), activity, hotel, carEl()]);
+    api.listElements.mockResolvedValue([flightEl(), other, hotel, carEl(), activityEl()]);
     renderPage();
     expect(await screen.findByText('1 other element hidden until its section is built')).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Lodging' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Cars' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Activities' })).toBeTruthy();
     cleanup();
-    api.listElements.mockResolvedValue([flightEl(), activity, { ...activity, id: 'a-2' }]);
+    api.listElements.mockResolvedValue([flightEl(), other, { ...other, id: 'x-2' }]);
     renderPage();
     expect(await screen.findByText('2 other elements hidden until their sections are built')).toBeTruthy();
+  });
+
+  it('shows no hidden notice when every element has a section', async () => {
+    api.listElements.mockResolvedValue([flightEl(), carEl(), activityEl()]);
+    renderPage();
+    expect(await screen.findByRole('region', { name: 'Cars' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Activities' })).toBeTruthy();
+    expect(screen.queryByText(/hidden until/)).toBeNull();
   });
 
   it('shows what was paid in the Flights and Lodging headers and on the stay row', async () => {
@@ -558,6 +584,42 @@ describe('TripDetailPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Duplicate' }));
     await waitFor(() => expect(api.duplicateElement).toHaveBeenCalledWith('trip-1', 'h-1'));
     expect(await screen.findByText('payments tab b-2')).toBeTruthy();
+  }, 15000);
+
+  it('shows activities and opens one on Details with a Payments tab', async () => {
+    const user = userEvent.setup();
+    api.listElements.mockResolvedValue([activityEl()]);
+    api.listBookings.mockResolvedValue([activityBooking()]);
+    renderPage();
+    const section = await screen.findByRole('region', { name: 'Activities' });
+    expect(within(section).getByText('Richard Rodgers Theatre')).toBeTruthy();
+    expect(screen.queryByText(/hidden until/)).toBeNull();
+    await user.click(within(section).getByRole('button', { name: 'Open Hamilton' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Hamilton' });
+    expect(within(dialog).getByRole('tab', { name: /Details/ })).toBeTruthy();
+    await user.click(within(dialog).getByRole('tab', { name: /Payments/ }));
+    expect(await within(dialog).findByText('payments tab b-9')).toBeTruthy();
+  });
+
+  it('adds a planned activity from the Add menu and opens it', async () => {
+    const user = userEvent.setup();
+    const created = activityEl({ id: 'a-9', name: 'Dinner at Lupa', bookingId: 'b-10' });
+    api.createElement.mockResolvedValue(created);
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Add' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Activity' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add activity' });
+    await user.click(within(dialog).getByRole('radio', { name: 'Planned' }));
+    await user.type(within(dialog).getByLabelText(/^Title/), 'Dinner at Lupa');
+    fireEvent.change(within(dialog).getByLabelText(/^Start date/), { target: { value: '2026-09-02' } });
+    api.listElements.mockResolvedValue([created]);
+    await user.click(within(dialog).getByRole('button', { name: 'Save activity' }));
+    await waitFor(() =>
+      expect(api.createElement).toHaveBeenCalledWith('trip-1', expect.objectContaining({
+        elementType: 'activity', name: 'Dinner at Lupa', booking: expect.objectContaining({ status: 'planned' }),
+      })),
+    );
+    expect(await screen.findByRole('dialog', { name: 'Dinner at Lupa' })).toBeTruthy();
   }, 15000);
 
   it('shows cars in their own section with totals', async () => {

@@ -9,9 +9,10 @@ interface TripHeaderProps {
   onAddFlight: () => void;
   onAddLodging: () => void;
   onAddCarRental: () => void;
+  onAddActivity: () => void;
 }
 
-export function TripHeader({ trip, onAddFlight, onAddLodging, onAddCarRental }: TripHeaderProps) {
+export function TripHeader({ trip, onAddFlight, onAddLodging, onAddCarRental, onAddActivity }: TripHeaderProps) {
   const range = formatTripDateRange(trip.startDate, trip.endDate);
   const nights = nightsBetween(trip.startDate, trip.endDate);
 
@@ -31,7 +32,10 @@ export function TripHeader({ trip, onAddFlight, onAddLodging, onAddCarRental }: 
           </Text>
         )}
       </div>
-      <AddMenu className={classes.add} onAddFlight={onAddFlight} onAddLodging={onAddLodging} onAddCarRental={onAddCarRental} />
+      <AddMenu
+        className={classes.add} onAddFlight={onAddFlight} onAddLodging={onAddLodging} onAddCarRental={onAddCarRental}
+        onAddActivity={onAddActivity}
+      />
     </div>
   );
 }

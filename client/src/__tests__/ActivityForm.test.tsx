@@ -1,0 +1,78 @@
+// client/src/__tests__/ActivityForm.test.tsx
+/* @vitest-environment jsdom */
+import { describe, it, expect, afterEach } from 'vitest';
+import { useState } from 'react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderWithMantine } from '../test-utils/renderWithMantine';
+import { ActivityForm } from '../components/ActivityForm';
+import { ActivityDraft, emptyActivityDraft } from '../utils/activityDraft';
+import { TripParticipant } from '../types/trip';
+
+const people: TripParticipant[] = [
+  { id: 'dad', tripId: 't', displayName: 'Dad', createdAt: '' },
+  { id: 'mom', tripId: 't', displayName: 'Mom', createdAt: '' },
+];
+
+let latest: ActivityDraft;
+
+function Harness({ planned = false, participants = people }: { planned?: boolean; participants?: TripParticipant[] }) {
+  const [draft, setDraft] = useState(() => emptyActivityDraft('ticket'));
+  latest = draft;
+  return <ActivityForm draft={draft} onChange={setDraft} participants={participants} planned={planned} />;
+}
+
+const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
+
+describe('ActivityForm', { timeout: 30000 }, () => {
+  afterEach(() => cleanup());
+
+  it('changes labels and defaults with the kind', async () => {
+    renderWithMantine(<Harness />);
+    expect(input('Tickets')).toBeTruthy();
+    expect(input('Due at venue (cash)')).toBeTruthy();
+    await userEvent.click(screen.getByRole('radio', { name: 'Reservation' }));
+    expect(input('Party size')).toBeTruthy();
+    expect(screen.getByText("Leave blank if you'll pay on the day.")).toBeTruthy();
+    expect(screen.queryByLabelText('Due on arrival (cash)')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Add a price' }));
+    expect(input('Due on arrival (cash)')).toBeTruthy();
+    await userEvent.click(screen.getByRole('radio', { name: 'Tour' }));
+    expect(input('People')).toBeTruthy();
+    expect((screen.getByRole('radio', { name: 'Days' }) as HTMLInputElement).checked).toBe(true);
+    expect(latest.kind).toBe('tour');
+  });
+
+  it('keeps the ticket count in step with travelers until it is edited', async () => {
+    renderWithMantine(<Harness />);
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Dad' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Mom' }));
+    expect(input('Tickets').value).toBe('2');
+    expect(latest.travelerIds).toEqual(['dad', 'mom']);
+    fireEvent.change(input('Tickets'), { target: { value: '3' } });
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Mom' }));
+    expect(input('Tickets').value).toBe('3');
+  });
+
+  it('offers a per-person price once travelers are chosen', async () => {
+    renderWithMantine(<Harness />);
+    expect(screen.queryByRole('radio', { name: 'Per person' })).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Dad' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Per person' }));
+    expect(input('Per person cash')).toBeTruthy();
+    expect(screen.queryByLabelText('Due at booking (cash)')).toBeNull();
+    expect(latest.pricing).toBe('perPerson');
+  });
+
+  it('hides what you pay and cancellation when planned', () => {
+    renderWithMantine(<Harness planned />);
+    expect(input('Quote total (cash)')).toBeTruthy();
+    expect(screen.queryByLabelText('Due at booking (cash)')).toBeNull();
+    expect(screen.queryByLabelText('Cancellation policy')).toBeNull();
+  });
+
+  it('explains where travelers come from when the trip has none', () => {
+    renderWithMantine(<Harness participants={[]} />);
+    expect(screen.getByText("Add travelers to the trip to choose who's going.")).toBeTruthy();
+  });
+});

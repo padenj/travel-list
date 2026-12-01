@@ -72,9 +72,11 @@ export function validatePriceEntry(v: PriceEntryValue): string | null {
 
 type DueLineFields = Pick<BookingMoneyFields, 'dueAtBookingCash' | 'dueAtBookingPoints' | 'dueLaterCash' | 'dueLaterNotes'>;
 
-// "Total … · At booking … · At check-in … (note)"; empty when no due field is set. `later` is "check-in" or "pickup".
+// "Total … · At booking … · At check-in … (note)"; empty when no due field is set. `later` is "check-in" or "pickup";
+// activities pass a whole `laterLabel` ("Due at venue") instead.
 export function duesLine(
-  d: DueLineFields, { withTotal = false, later = 'check-in' }: { withTotal?: boolean; later?: string } = {},
+  d: DueLineFields,
+  { withTotal = false, later = 'check-in', laterLabel }: { withTotal?: boolean; later?: string; laterLabel?: string } = {},
 ): string {
   const totals = dueTotals(d);
   if (!totals) return '';
@@ -82,7 +84,7 @@ export function duesLine(
   return [
     withTotal ? `Total ${formatPrice(totals.cash, totals.points) || formatMoney(0)}` : '',
     atBooking ? `At booking ${atBooking}` : '',
-    d.dueLaterCash ? `At ${later} ${formatMoney(d.dueLaterCash)}${d.dueLaterNotes ? ` (${d.dueLaterNotes})` : ''}` : '',
+    d.dueLaterCash ? `${laterLabel ?? `At ${later}`} ${formatMoney(d.dueLaterCash)}${d.dueLaterNotes ? ` (${d.dueLaterNotes})` : ''}` : '',
   ].filter(Boolean).join(' · ');
 }
 

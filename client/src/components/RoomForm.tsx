@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Alert, Button, Checkbox, Chip, Group, Paper, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Alert, Button, Checkbox, Chip, Group, Paper, Stack, Text, TextInput } from '@mantine/core';
 import { LodgingRoom, RoomAmenity, RoomType, TripParticipant } from '../types/trip';
 import { tripApi } from '../api/tripApi';
 import { BedsEditor } from './BedsEditor';
+import { ResponsiveSelect } from './ResponsiveSelect';
 import { ROOM_AMENITY_OPTIONS, ROOM_TYPE_OPTIONS } from '../utils/lodging';
 import { RoomDraft, emptyRoomDraft, isRoomDraftDirty, roomDraftFromRoom, roomPayload, validateRoomDraft } from '../utils/roomDraft';
 
@@ -77,7 +78,7 @@ export function RoomForm({
     <Paper withBorder p="sm" mt="xs">
       {error && <Alert color="red" mb="xs">{error}</Alert>}
       <Stack gap="xs">
-        <Select id={`${uid}-type`} label="Room type" placeholder="Not set" clearable data={ROOM_TYPE_OPTIONS}
+        <ResponsiveSelect id={`${uid}-type`} label="Room type" placeholder="Not set" clearable data={ROOM_TYPE_OPTIONS}
           value={draft.roomType} onChange={value => set('roomType', value as RoomType | null)} />
         <div>
           <Text size="sm" fw={500}>Beds</Text>

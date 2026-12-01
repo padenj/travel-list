@@ -60,8 +60,9 @@ export class BookingLifecycleService {
       }
       for (const elementId of booking.elementIds) {
         const element = await this.elements.getElementById(elementId);
-        if (element && isSingleBookingType(element.elementType) && (await this.bookings.getBookingIdForElement(elementId))) {
-          const noun = element.elementType === 'hotel' ? 'stay' : 'car rental';
+        const type = element?.elementType;
+        if ((isSingleBookingType(type) || type === 'activity') && (await this.bookings.getBookingIdForElement(elementId))) {
+          const noun = type === 'hotel' ? 'stay' : type === 'car_rental' ? 'car rental' : 'activity';
           throw new BookingStateError(`This ${noun} already has a booking`, 409);
         }
       }
