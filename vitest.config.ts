@@ -105,6 +105,7 @@ export default defineConfig({
       'client/src/__tests__/transactionMath.test.ts', // Foreign amount / rate / USD calculation
       'client/src/__tests__/expenseFormat.test.ts', // Ledger formatting
       'client/src/__tests__/transactionDraft.test.ts', // Transaction form draft, validation and payload
+      'client/src/__tests__/expenseSummary.test.ts', // Expenses tab totals, points, cash on hand, filters
       'src/**/*.test.{ts,tsx}',           // Frontend unit tests
       'server/**/*.test.ts',              // Backend unit tests
       'tests/integration/**/*.test.ts',   // Integration tests
