@@ -93,7 +93,8 @@ describe('ActivityForm', { timeout: 30000 }, () => {
 
   it('defaults the category by kind until one is picked', async () => {
     renderWithMantine(<Harness />);
-    await waitFor(() => expect(categoryInput().value).toBe('Tickets'));
+    // Role queries over the full form are slow (~1.5s locally), so the default 1s waitFor flakes on CI.
+    await waitFor(() => expect(categoryInput().value).toBe('Tickets'), { timeout: 10000 });
     await userEvent.click(screen.getByRole('radio', { name: 'Tour' }));
     expect(categoryInput().value).toBe('Activities / Entertainment');
     await userEvent.click(categoryInput());
