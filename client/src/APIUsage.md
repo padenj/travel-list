@@ -115,12 +115,15 @@ Keep this checklist updated as you complete migration verification and removal s
 - `createElement`:
   - client/src/components/AddElementDialog.tsx (flight `name` omitted; the server titles flights from their legs)
   - client/src/components/AddLodgingDialog.tsx (hotel stay with `typeSpecificData` and the stay's `booking`)
+  - client/src/components/AddActivityDialog.tsx (activity with `typeSpecificData`, its `booking` (`status` planned/booked, `travelerIds`, `journeyPrices`) and optional `firstTransaction`)
 - `updateElement` (flight notes, `null` clears; hotel stay fields plus `booking`), `deleteElement`:
   - client/src/components/FlightDetailsTab.tsx
   - client/src/components/LodgingDetailsTab.tsx
+  - client/src/components/ActivityDetailsTab.tsx (activity fields plus `booking`; no `elementType`, no `booking.status`)
 - `dismissElement`, `restoreElement` ("Not booking this" / Restore; dismiss is 409 when a booking is booked):
   - client/src/components/FlightDetailsTab.tsx
   - client/src/components/LodgingDetailsTab.tsx
+  - client/src/components/ActivityDetailsTab.tsx
 - `duplicateElement` (copies a stay with a planned booking; the page opens the copy):
   - client/src/components/LodgingDetailsTab.tsx
 - `syncLegs`:
@@ -145,10 +148,12 @@ Keep this checklist updated as you complete migration verification and removal s
 - `uncancelBooking` ("Undo cancel"; 409 once the booking was rebooked):
   - client/src/components/BookingBlock.tsx
   - client/src/components/LodgingDetailsTab.tsx
+  - client/src/components/ActivityDetailsTab.tsx (Undo cancel on a cancelled activity)
 - `rebookBooking` (cancel + new linked booking in one request):
   - client/src/components/RebookModal.tsx (opened from `BookingBlock.tsx` and `LodgingDetailsTab.tsx`)
 - `markBooked` (planned → booked with the booking fields and optional `firstTransaction`):
   - client/src/components/MarkBookedModal.tsx (opened from `BookingBlock.tsx` and `LodgingDetailsTab.tsx`)
+  - client/src/components/ActivityDetailsTab.tsx (Mark as booked, after saving the fields with `updateElement`; it does not use `MarkBookedModal`)
 - `createRoom`, `updateRoom`:
   - client/src/components/RoomForm.tsx
 - `deleteRoom`:
@@ -157,7 +162,7 @@ Keep this checklist updated as you complete migration verification and removal s
   - not used by the UI (kept for API completeness)
 - `listBookingTransactions`, `addBookingTransaction`, `updateBookingTransaction`, `deleteBookingTransaction`:
   - client/src/components/BookingTransactionList.tsx (rendered inside `BookingBlock.tsx`, `BookingHistory.tsx` and `LodgingPaymentsTab.tsx`; add/edit send `paymentMethodId` and `kind` — `payment` or `refund`)
-- `createElement`, `createBooking`, `rebookBooking` and `markBooked` also accept `firstTransaction`, built by `firstTransactionFor` in `utils/priceEntry.ts` (see `AddLodgingDialog.tsx`, `BookingForm.tsx`, `utils/newBookingDraft.ts`): `{ transactionDate, paymentMethodId }`, plus `amountCash` / `amountPoints` only when the user typed an amount under "Also record payment".
+- `createElement`, `createBooking`, `rebookBooking` and `markBooked` also accept `firstTransaction`, built by `firstTransactionFor` in `utils/priceEntry.ts` (see `AddLodgingDialog.tsx`, `AddActivityDialog.tsx`, `ActivityDetailsTab.tsx`, `BookingForm.tsx`, `utils/newBookingDraft.ts`): `{ transactionDate, paymentMethodId }`, plus `amountCash` / `amountPoints` only when the user typed an amount under "Also record payment".
 - Stay payloads (`stayPayload` in `utils/stayDraft.ts`) send `rateNotes` and no longer send `payAt` or `advertisedIncludesTaxes`; a planned stay's payload leaves the dues out.
 
 ### Payment methods (`client/src/api/paymentMethodApi.ts`)
