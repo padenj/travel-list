@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { getDb } from '../db';
 import { withTransaction } from '../utils/transaction';
 import { readRef, RefError, resolveLoyaltyProgram } from '../utils/refs';
+import { ExpenseCategoryError, ExpenseCategoryRepository } from './expenseCategoryRepository';
 import { JourneyPrice, JourneyPriceInput, journeyDues, normalizeJourneyPrices } from '../utils/journeyPrices';
 
 export type RoomType = 'standard' | 'suite' | 'studio' | '1br' | '2br' | '3br' | 'other';
@@ -122,6 +123,7 @@ export interface CreateBookingInput {
   advertisedPricePoints?: number;
   loyaltyProgramId?: string | null;
   loyaltyProgramName?: string;
+  categoryId?: string | null;
   notes?: string;
   bookingSite?: string | null;
   siteItineraryNumber?: string | null;
@@ -158,6 +160,7 @@ export interface UpdateBookingInput {
   advertisedPricePoints?: number | null;
   loyaltyProgramId?: string | null;
   loyaltyProgramName?: string;
+  categoryId?: string | null;
   notes?: string | null;
   bookingSite?: string | null;
   siteItineraryNumber?: string | null;
@@ -223,6 +226,39 @@ export class BookingRepository {
     return resolveLoyaltyProgram(trip.familyId, ref, current);
   }
 
+  private categories = new ExpenseCategoryRepository();
+
+  // Activity bookings carry a category (spec §2.1); other kinds are categorised by kind and reject `categoryId`.
+  // On create (`create` set), an omitted category comes from the replaced booking, else the activity kind's default.
+  private async resolveCategory(
+    tripId: string, elementIds: string[], categoryId: unknown, current: string | null,
+    create: { replaces: string | null } | null,
+  ): Promise<string | null | undefined> {
+    const db = await this.db;
+    const rows = elementIds.length === 0 ? [] : await db.all(
+      `SELECT e.element_type AS type, a.kind AS kind
+       FROM trip_elements e LEFT JOIN activity_element_details a ON a.element_id = e.id
+       WHERE e.id IN (${elementIds.map(() => '?').join(', ')})`,
+      elementIds,
+    );
+    const isActivity = rows.length > 0 && rows.every((r: any) => r.type === 'activity');
+    if (!isActivity) {
+      if (categoryId !== undefined) throw new ExpenseCategoryError('Category is set automatically for this booking', 400);
+      return undefined;
+    }
+    const { familyId } = await db.get(`SELECT family_id AS familyId FROM trips WHERE id = ?`, [tripId]);
+    if (categoryId === undefined) {
+      if (!create) return undefined;
+      if (create.replaces) {
+        return (await db.get(`SELECT category_id AS id FROM bookings WHERE id = ?`, [create.replaces]))?.id ?? null;
+      }
+      return this.categories.defaultForActivity(familyId, rows[0].kind ?? '');
+    }
+    if (categoryId === null) return null;
+    if (typeof categoryId !== 'string') throw new ExpenseCategoryError('Unknown category', 400);
+    return this.categories.usableId(familyId, categoryId, current);
+  }
+
   // `keepLoyaltyProgramId` is an archived program the new booking may keep (a copy of an existing booking).
   async createBooking(tripId: string, input: CreateBookingInput, keepLoyaltyProgramId: string | null = null): Promise<Booking> {
     const id = uuidv4();
@@ -230,9 +266,12 @@ export class BookingRepository {
     await withTransaction(db, async () => {
       await this.assertNoTravelerConflicts(tripId, input.elementIds, input.travelerIds);
       const loyaltyProgramId = (await this.resolveLoyalty(tripId, input, keepLoyaltyProgramId)) ?? null;
-      const cols = ['id', 'trip_id', 'advertised_includes_taxes', 'pay_at', 'status', 'replaces_booking_id', 'loyalty_program_id', ...SCALAR_FIELDS.map(([, c]) => c)];
+      const categoryId = (await this.resolveCategory(
+        tripId, input.elementIds, input.categoryId, null, { replaces: input.replacesBookingId ?? null },
+      )) ?? null;
+      const cols = ['id', 'trip_id', 'advertised_includes_taxes', 'pay_at', 'status', 'replaces_booking_id', 'loyalty_program_id', 'category_id', ...SCALAR_FIELDS.map(([, c]) => c)];
       const vals = [id, tripId, input.advertisedIncludesTaxes ? 1 : 0, input.payAt ?? 'booking', input.status ?? 'booked',
-        input.replacesBookingId ?? null, loyaltyProgramId,
+        input.replacesBookingId ?? null, loyaltyProgramId, categoryId,
         ...SCALAR_FIELDS.map(([k]) => fieldValue(k, (input as unknown as Record<string, unknown>)[k]))];
       await db.run(`INSERT INTO bookings (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, vals);
       for (const elementId of input.elementIds) {
@@ -460,6 +499,10 @@ export class BookingRepository {
     await withTransaction(db, async () => {
       const loyaltyProgramId = await this.resolveLoyalty(current.tripId, updates, current.loyaltyProgramId);
       if (loyaltyProgramId !== undefined) dbUpdates.loyalty_program_id = loyaltyProgramId;
+      const categoryId = await this.resolveCategory(
+        current.tripId, elementIds ?? current.elementIds, updates.categoryId, current.categoryId, null,
+      );
+      if (categoryId !== undefined) dbUpdates.category_id = categoryId;
       if (Object.keys(dbUpdates).length > 0) {
         const fields = Object.keys(dbUpdates).map(k => `${k} = ?`).join(', ');
         await db.run(`UPDATE bookings SET ${fields}, updated_at = datetime('now') WHERE id = ?`, [...Object.values(dbUpdates), id]);
@@ -587,7 +630,7 @@ export class BookingRepository {
 }
 
 export const BOOKING_INPUT_KEYS = [
-  'confirmationNumber', 'advertisedPriceCash', 'advertisedPricePoints', 'loyaltyProgramId', 'loyaltyProgramName', 'notes',
+  'confirmationNumber', 'advertisedPriceCash', 'advertisedPricePoints', 'loyaltyProgramId', 'loyaltyProgramName', 'categoryId', 'notes',
   'bookingSite', 'siteItineraryNumber', 'advertisedIncludesTaxes', 'payAt',
   'advertisedRateCash', 'advertisedRatePoints', 'dueAtBookingCash', 'dueAtBookingPoints',
   'dueLaterCash', 'dueLaterNotes', 'refundability', 'cancelBy', 'cancellationPolicy', 'rateNotes', 'coupons',
