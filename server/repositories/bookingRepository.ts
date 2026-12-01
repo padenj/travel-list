@@ -272,12 +272,24 @@ export class BookingRepository {
     await this.recomputeDues(db, bookingId);
   }
 
-  // Flight dues are derived from the per-person prices.
+  // Flight dues are derived from the per-person prices. An activity keeps its "due at the activity" amount,
+  // and keeps typed totals when it has no per-person prices.
   private async recomputeDues(db: any, bookingId: string): Promise<void> {
     const prices = await readJourneyPrices(db, bookingId);
+    const { n } = await db.get(
+      `SELECT COUNT(*) AS n FROM booking_links bl JOIN trip_elements e ON e.id = bl.element_id
+        WHERE bl.booking_id = ? AND e.element_type = 'activity'`, [bookingId]);
+    const activity = n > 0;
+    if (activity && prices.length === 0) return;
     const travelers = (await db.all('SELECT participant_id AS id FROM booking_travelers WHERE booking_id = ?', [bookingId]))
       .map((r: any) => r.id as string);
     const dues = journeyDues(prices, travelers);
+    if (activity) {
+      await db.run(
+        `UPDATE bookings SET due_at_booking_cash = ?, due_at_booking_points = ?, updated_at = datetime('now') WHERE id = ?`,
+        [dues.dueAtBookingCash, dues.dueAtBookingPoints, bookingId]);
+      return;
+    }
     await db.run(
       `UPDATE bookings SET due_at_booking_cash = ?, due_at_booking_points = ?, due_later_cash = NULL, pay_at = 'booking',
               updated_at = datetime('now') WHERE id = ?`,

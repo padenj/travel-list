@@ -62,7 +62,7 @@ describe('booking routes: status and journey prices', () => {
       const stayBooking = await t.stayBooking(stay.body.id);
       const onStay = await t.patch(`/bookings/${stayBooking.id}`, { journeyPrices: [] });
       expect(onStay.status).toBe(400);
-      expect(onStay.body.error).toBe('Prices per person are only for flights');
+      expect(onStay.body.error).toBe('Prices per person are only for flights and activities');
     });
 
     it('rejects journey prices for a flight that is not on the booking', async () => {

@@ -6,6 +6,8 @@ import { TripParticipantRepository } from '../repositories/tripParticipantReposi
 import { Booking, BookingRepository, BookingConflictError, pickBookingInput } from '../repositories/bookingRepository';
 import { LodgingRoomRepository, RoomConflictError } from '../repositories/lodgingRoomRepository';
 import { StayService } from '../services/stayService';
+import { ActivityService, ACTIVITY_SELF } from '../services/activityService';
+import { validateActivity } from '../utils/activityValidation';
 import { BookingLifecycleService, BookingStateError } from '../services/bookingLifecycleService';
 import { CancelInput, parseCancelInput } from '../utils/cancelInput';
 import { BookingService } from '../services/bookingService';
@@ -49,6 +51,7 @@ const paymentMethodRepository = new PaymentMethodRepository();
 const flightTravelerSeatRepository = new FlightTravelerSeatRepository();
 const lodgingRoomRepository = new LodgingRoomRepository();
 const stayService = new StayService();
+const activityService = new ActivityService();
 const bookingService = new BookingService();
 const bookingLifecycleService = new BookingLifecycleService();
 
@@ -248,11 +251,28 @@ async function foreignTravelerError(tripId: string, travelerIds: unknown): Promi
   return null;
 }
 
+function activityTravelersError(travelerIds: unknown): string | null {
+  if (travelerIds === undefined) return null;
+  if (!Array.isArray(travelerIds)) return 'travelerIds must be an array';
+  if (travelerIds.some(id => typeof id !== 'string')) return 'travelerIds must be strings';
+  if (new Set(travelerIds).size !== travelerIds.length) return 'travelerIds must not repeat';
+  return null;
+}
+
+// Booking fields an activity accepts: the stay fields plus travelers and per-person prices.
+function activityBookingInput(b: any) {
+  return {
+    ...pickBookingInput(b ?? {}),
+    ...(b?.travelerIds !== undefined ? { travelerIds: b.travelerIds } : {}),
+    ...(b?.journeyPrices !== undefined ? { journeyPrices: b.journeyPrices } : {}),
+  };
+}
+
 // Create element
 tripRouter.post('/:tripId/elements', authMiddleware, tripAccessMiddleware, async (req: Request, res: Response) => {
   try {
     const { elementType, name, bookingReference, bookingUrl, priceCash, pricePoints, loyaltyProgram, totalCash, totalPoints, notes, sortPosition, typeSpecificData } = req.body;
-    if (!elementType || (!name && elementType !== 'flight')) {
+    if (!elementType || (!name && elementType !== 'flight' && elementType !== 'activity')) {
       return res.status(400).json({ error: 'Missing required fields: elementType, name' });
     }
     if (elementType === 'hotel') {
@@ -275,6 +295,31 @@ tripRouter.post('/:tripId/elements', authMiddleware, tripAccessMiddleware, async
         name, notes, typeSpecificData, booking: { ...pickBookingInput(req.body.booking ?? {}), status }, firstTransaction: first.value,
       });
       return res.status(201).json(stay);
+    }
+    if (elementType === 'activity') {
+      const activityError = validateActivity({ name, ...(typeSpecificData ?? {}) }, { partial: false });
+      if (activityError) return res.status(400).json({ error: activityError });
+      const booking = req.body.booking ?? {};
+      const bookingError = validateBookingFields(booking);
+      if (bookingError) return res.status(400).json({ error: bookingError });
+      const travelerError = activityTravelersError(booking.travelerIds);
+      if (travelerError) return res.status(400).json({ error: travelerError });
+      const foreign = await foreignTravelerError(req.trip!.id, booking.travelerIds);
+      if (foreign) return res.status(404).json({ error: foreign });
+      const { status, error: statusError } = parseCreateStatus({ ...booking, firstTransaction: req.body.firstTransaction });
+      if (statusError) return res.status(400).json({ error: statusError });
+      const prices = checkJourneyPrices(booking.journeyPrices, 'activity', [ACTIVITY_SELF], booking.travelerIds ?? []);
+      if (prices.error) return res.status(400).json({ error: prices.error });
+      const first = parseFirstTransaction(req.body.firstTransaction, prices.dues ?? booking);
+      if (first.error) return res.status(400).json({ error: first.error });
+      if (first.value) {
+        const methodError = await paymentMethodError(req.trip!.family_id, first.value.paymentMethodId);
+        if (methodError) return res.status(400).json({ error: methodError });
+      }
+      const activity = await activityService.createActivity(req.trip!.id, {
+        name, notes, typeSpecificData, booking: { ...activityBookingInput(booking), status }, firstTransaction: first.value,
+      });
+      return res.status(201).json(activity);
     }
     const element = await tripElementRepository.createElement(req.trip!.id, {
       elementType,
@@ -341,6 +386,36 @@ tripRouter.put('/:tripId/elements/:elementId', authMiddleware, tripAccessMiddlew
       const { booking: _ignored, firstTransaction: _notOnUpdate, ...elementUpdates } = req.body ?? {};
       const updated = await stayService.updateStay(req.trip!.id, element.id, {
         ...elementUpdates, ...(booking !== undefined ? { booking: pickBookingInput(booking) } : {}),
+      });
+      return res.json(updated);
+    }
+    if (element.elementType === 'activity') {
+      const { name, typeSpecificData, booking } = req.body ?? {};
+      if (name !== undefined || typeSpecificData !== undefined) {
+        const a = element.activityDetails;
+        const activityError = validateActivity(
+          { ...(name !== undefined ? { name } : {}), ...(typeSpecificData ?? {}) },
+          { partial: true, existing: a ?? undefined },
+        );
+        if (activityError) return res.status(400).json({ error: activityError });
+      }
+      if (booking !== undefined) {
+        const current = element.bookingId ? await bookingRepository.getBookingById(element.bookingId) : null;
+        if (current?.status === 'cancelled') return res.status(400).json({ error: CANCELLED_READ_ONLY });
+        if (booking?.status !== undefined) return res.status(400).json({ error: 'Use the booking actions to change status' });
+        const bookingError = validateBookingFields(booking);
+        if (bookingError) return res.status(400).json({ error: bookingError });
+        const travelerError = activityTravelersError(booking.travelerIds);
+        if (travelerError) return res.status(400).json({ error: travelerError });
+        const foreign = await foreignTravelerError(req.trip!.id, booking.travelerIds);
+        if (foreign) return res.status(404).json({ error: foreign });
+        const travelerIds = booking.travelerIds ?? current?.travelerIds ?? [];
+        const prices = checkJourneyPrices(booking.journeyPrices, 'activity', [ACTIVITY_SELF, element.id], travelerIds);
+        if (prices.error) return res.status(400).json({ error: prices.error });
+      }
+      const { booking: _ignored, firstTransaction: _notOnUpdate, ...elementUpdates } = req.body ?? {};
+      const updated = await activityService.updateActivity(req.trip!.id, element.id, {
+        ...elementUpdates, ...(booking !== undefined ? { booking: activityBookingInput(booking) } : {}),
       });
       return res.json(updated);
     }
@@ -642,14 +717,16 @@ function sendBookingError(res: Response, error: unknown, fallback: string) {
 
 const CANCELLED_READ_ONLY = 'A cancelled booking cannot be edited';
 
-// Validates `journeyPrices` against the booking's flights/travelers after the request; returns the dues they imply.
+// Validates `journeyPrices` against the booking's flights/activity and travelers after the request; returns the dues they imply.
+// An activity's empty list means "one total", so its dues come from the request body.
 function checkJourneyPrices(
   value: unknown, kind: string, elementIds: string[], travelerIds: string[],
 ): { error?: string; dues?: { dueAtBookingCash: number | null; dueAtBookingPoints: number | null } } {
   if (value === undefined) return {};
-  if (kind !== 'flight') return { error: 'Prices per person are only for flights' };
+  if (kind !== 'flight' && kind !== 'activity') return { error: 'Prices per person are only for flights and activities' };
   const error = journeyPricesError(value, elementIds, travelerIds);
   if (error) return { error };
+  if (kind === 'activity' && (value as unknown[]).length === 0) return {};
   return { dues: journeyDues(normalizeJourneyPrices(value as JourneyPriceInput[]), travelerIds) };
 }
 
