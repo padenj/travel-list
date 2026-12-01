@@ -359,7 +359,6 @@ const SCHEMAS = {
       confirmation_number TEXT,
       advertised_price_cash DECIMAL,
       advertised_price_points INTEGER,
-      loyalty_program TEXT,
       loyalty_program_id TEXT REFERENCES loyalty_programs(id),
       category_id TEXT REFERENCES expense_categories(id),
       notes TEXT,
