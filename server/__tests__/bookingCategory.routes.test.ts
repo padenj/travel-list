@@ -70,4 +70,34 @@ describe('booking categories', () => {
     expect(res.status).toBe(201);
     expect(res.body.categoryId).toBe(cat('Gas'));
   });
+
+  it('keeps an archived category on a rebook when it is sent explicitly', async () => {
+    const booking = await activityBooking('ticket', { categoryId: cat('Gas') });
+    await t.api.patch(`/expense-categories/${cat('Gas')}`, { archived: true });
+    const res = await t.post(`/bookings/${booking.id}/rebook`, {
+      cancel: { cancelledAt: '2027-01-06' }, booking: { categoryId: cat('Gas') },
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.categoryId).toBe(cat('Gas'));
+  });
+
+  it('still rejects an archived category on a rebook that was not the replaced one', async () => {
+    const booking = await activityBooking('ticket', { categoryId: cat('Gas') });
+    await t.api.patch(`/expense-categories/${cat('Food')}`, { archived: true });
+    const res = await t.post(`/bookings/${booking.id}/rebook`, {
+      cancel: { cancelledAt: '2027-01-06' }, booking: { categoryId: cat('Food') },
+    });
+    expect(res).toMatchObject({ status: 400, body: { error: 'Unknown category' } });
+  });
+
+  it('clears the category when an activity booking is re-linked to a flight', async () => {
+    const custom = (await t.api.post('/expense-categories', { name: 'Souvenirs' })).body.id;
+    const booking = await activityBooking('ticket', { categoryId: custom });
+    expect((await t.api.del(`/expense-categories/${custom}`)).status).toBe(409);
+    const res = await t.patch(`/bookings/${booking.id}`, { elementIds: [await t.flight()], travelerIds: [await t.traveler()] });
+    expect(res.status).toBe(200);
+    expect(res.body.categoryId).toBeNull();
+    expect((await t.get('/bookings')).body.find((b: { id: string }) => b.id === booking.id).categoryId).toBeNull();
+    expect((await t.api.del(`/expense-categories/${custom}`)).status).toBe(204);
+  });
 });

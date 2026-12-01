@@ -229,6 +229,7 @@ export class BookingRepository {
   private categories = new ExpenseCategoryRepository();
 
   // Activity bookings carry a category (spec §2.1); other kinds are categorised by kind and reject `categoryId`.
+  // Re-linking an activity booking to another kind clears its stale category.
   // On create (`create` set), an omitted category comes from the replaced booking, else the activity kind's default.
   private async resolveCategory(
     tripId: string, elementIds: string[], categoryId: unknown, current: string | null,
@@ -244,7 +245,7 @@ export class BookingRepository {
     const isActivity = rows.length > 0 && rows.every((r: any) => r.type === 'activity');
     if (!isActivity) {
       if (categoryId !== undefined) throw new ExpenseCategoryError('Category is set automatically for this booking', 400);
-      return undefined;
+      return current === null ? undefined : null;
     }
     const { familyId } = await db.get(`SELECT family_id AS familyId FROM trips WHERE id = ?`, [tripId]);
     if (categoryId === undefined) {
@@ -266,8 +267,11 @@ export class BookingRepository {
     await withTransaction(db, async () => {
       await this.assertNoTravelerConflicts(tripId, input.elementIds, input.travelerIds);
       const loyaltyProgramId = (await this.resolveLoyalty(tripId, input, keepLoyaltyProgramId)) ?? null;
+      const replacedCategoryId = input.replacesBookingId
+        ? (await db.get(`SELECT category_id AS id FROM bookings WHERE id = ?`, [input.replacesBookingId]))?.id ?? null
+        : null;
       const categoryId = (await this.resolveCategory(
-        tripId, input.elementIds, input.categoryId, null, { replaces: input.replacesBookingId ?? null },
+        tripId, input.elementIds, input.categoryId, replacedCategoryId, { replaces: input.replacesBookingId ?? null },
       )) ?? null;
       const cols = ['id', 'trip_id', 'advertised_includes_taxes', 'pay_at', 'status', 'replaces_booking_id', 'loyalty_program_id', 'category_id', ...SCALAR_FIELDS.map(([, c]) => c)];
       const vals = [id, tripId, input.advertisedIncludesTaxes ? 1 : 0, input.payAt ?? 'booking', input.status ?? 'booked',
