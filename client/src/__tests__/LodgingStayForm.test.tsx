@@ -1,9 +1,13 @@
 /* @vitest-environment jsdom */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { cleanup, screen } from '@testing-library/react';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
 import { LodgingStayForm } from '../components/LodgingStayForm';
 import { emptyStayDraft } from '../utils/stayDraft';
+
+vi.mock('../api/loyaltyProgramApi', () => ({
+  loyaltyProgramApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
 
 describe('LodgingStayForm', () => {
   afterEach(() => cleanup());

@@ -8,6 +8,9 @@ vi.mock('../api/tripApi', () => ({ tripApi: { markBooked: vi.fn() } }));
 vi.mock('../api/paymentMethodApi', () => ({
   paymentMethodApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
 }));
+vi.mock('../api/loyaltyProgramApi', () => ({
+  loyaltyProgramApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
 
 import { tripApi } from '../api/tripApi';
 import { MarkBookedModal } from '../components/MarkBookedModal';

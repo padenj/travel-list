@@ -6,6 +6,7 @@ import { renderWithMantine } from '../test-utils/renderWithMantine';
 import { ElementActions } from '../components/ElementActions';
 import { tripApi } from '../api/tripApi';
 import { paymentMethodApi } from '../api/paymentMethodApi';
+import { loyaltyProgramApi } from '../api/loyaltyProgramApi';
 import { Booking, TripElement } from '../types/trip';
 
 vi.mock('../api/tripApi', () => ({
@@ -16,6 +17,9 @@ vi.mock('../api/tripApi', () => ({
 }));
 vi.mock('../api/paymentMethodApi', () => ({
   paymentMethodApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
+vi.mock('../api/loyaltyProgramApi', () => ({
+  loyaltyProgramApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
 }));
 
 const element: TripElement = { id: 'c1', tripId: 't1', elementType: 'car_rental', name: 'Hertz', sortPosition: 0, createdAt: '', updatedAt: '' };
@@ -38,6 +42,7 @@ describe('ElementActions', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(paymentMethodApi.list).mockResolvedValue([]);
+    vi.mocked(loyaltyProgramApi.list).mockResolvedValue([]);
   });
   afterEach(() => cleanup());
 

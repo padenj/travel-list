@@ -1,6 +1,6 @@
 // client/src/__tests__/ActivityForm.test.tsx
 /* @vitest-environment jsdom */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { useState } from 'react';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,6 +8,10 @@ import { renderWithMantine } from '../test-utils/renderWithMantine';
 import { ActivityForm } from '../components/ActivityForm';
 import { ActivityDraft, emptyActivityDraft } from '../utils/activityDraft';
 import { TripParticipant } from '../types/trip';
+
+vi.mock('../api/loyaltyProgramApi', () => ({
+  loyaltyProgramApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
 
 const people: TripParticipant[] = [
   { id: 'dad', tripId: 't', displayName: 'Dad', createdAt: '' },

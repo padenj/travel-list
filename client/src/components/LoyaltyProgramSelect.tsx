@@ -19,7 +19,8 @@ export function LoyaltyProgramSelect({ value, onChange, label = 'Loyalty program
   useEffect(() => {
     let alive = true;
     loyaltyProgramApi.list(true)
-      .then(list => { if (alive) setPrograms(list); })
+      // Keep the same array when nothing loaded so an empty list doesn't re-render.
+      .then(list => { if (alive) setPrograms(prev => (prev.length === 0 && list.length === 0 ? prev : list)); })
       .catch(() => { if (alive) setPrograms([]); });
     return () => { alive = false; };
   }, []);

@@ -22,9 +22,13 @@ vi.mock('../api/tripApi', () => ({
 vi.mock('../api/paymentMethodApi', () => ({
   paymentMethodApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
 }));
+vi.mock('../api/loyaltyProgramApi', () => ({
+  loyaltyProgramApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
 
 import { tripApi } from '../api/tripApi';
 import { paymentMethodApi } from '../api/paymentMethodApi';
+import { loyaltyProgramApi } from '../api/loyaltyProgramApi';
 import { BookingCard } from '../components/BookingCard';
 
 const api = tripApi as any;
@@ -96,6 +100,7 @@ describe('BookingCard', () => {
     vi.resetAllMocks();
     api.listBookingTransactions.mockResolvedValue([]);
     vi.mocked(paymentMethodApi.list).mockResolvedValue([]);
+    vi.mocked(loyaltyProgramApi.list).mockResolvedValue([]);
     api.createBooking.mockResolvedValue({});
     api.updateBooking.mockResolvedValue({});
     api.deleteBooking.mockResolvedValue(undefined);
