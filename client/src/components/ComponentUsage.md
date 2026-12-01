@@ -532,5 +532,6 @@ Turns a planned booking into a booked one, pre-filled from the estimate, with op
   - `ActivityForm` (Source, Refundability)
   - `CarRentalForm`, `LodgingStayForm` (Destination)
   - `RoomForm` (Room type)
+  - `PaymentMethodSelect`
 
-A select that renders Mantine's `Select` on desktop and the native `<select>` picker below 48em. Mantine's dropdown scrolls the page to the selected option when it opens, which jumps the form on phones; the native picker opens as an OS sheet over the page. On mobile a blank option (the placeholder) replaces the clear button.
+A select that renders Mantine's `Select` on desktop and the native `<select>` picker below 48em. Mantine's dropdown scrolls the page to the selected option when it opens, which jumps the form on phones, and a searchable one opens the keyboard over its own list; the native picker opens as an OS sheet over the page. On mobile a blank option (the placeholder) replaces the clear button.
