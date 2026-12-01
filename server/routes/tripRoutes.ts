@@ -455,6 +455,8 @@ async function findRoomForTrip(tripId: string, roomId: string) {
 
 function sendRoomError(res: Response, error: unknown, fallback: string) {
   if (error instanceof RoomConflictError) return res.status(409).json({ error: error.message });
+  const status = knownErrorStatus(error);
+  if (status !== null) return res.status(status).json({ error: (error as Error).message });
   return res.status(500).json({ error: fallback });
 }
 

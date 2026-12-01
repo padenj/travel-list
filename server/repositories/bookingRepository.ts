@@ -223,12 +223,13 @@ export class BookingRepository {
     return resolveLoyaltyProgram(trip.familyId, ref, current);
   }
 
-  async createBooking(tripId: string, input: CreateBookingInput): Promise<Booking> {
+  // `keepLoyaltyProgramId` is an archived program the new booking may keep (a copy of an existing booking).
+  async createBooking(tripId: string, input: CreateBookingInput, keepLoyaltyProgramId: string | null = null): Promise<Booking> {
     const id = uuidv4();
     const db = await this.db;
     await withTransaction(db, async () => {
       await this.assertNoTravelerConflicts(tripId, input.elementIds, input.travelerIds);
-      const loyaltyProgramId = (await this.resolveLoyalty(tripId, input, null)) ?? null;
+      const loyaltyProgramId = (await this.resolveLoyalty(tripId, input, keepLoyaltyProgramId)) ?? null;
       const cols = ['id', 'trip_id', 'advertised_includes_taxes', 'pay_at', 'status', 'replaces_booking_id', 'loyalty_program_id', ...SCALAR_FIELDS.map(([, c]) => c)];
       const vals = [id, tripId, input.advertisedIncludesTaxes ? 1 : 0, input.payAt ?? 'booking', input.status ?? 'booked',
         input.replacesBookingId ?? null, loyaltyProgramId,

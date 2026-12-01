@@ -61,4 +61,28 @@ describe('booking loyalty programs', () => {
     expect(res.status).toBe(400);
     expect(await programs()).toEqual([]);
   });
+
+  it('rejects a program from another family', async () => {
+    const other = await t.otherFamilyAuth();
+    const foreign = (await t.api.post('/loyalty-programs', { name: 'Theirs' }, other)).body;
+    const res = await t.post('/bookings', { elementIds: [await t.flight()], travelerIds: [await t.traveler()], loyaltyProgramId: foreign.id });
+    expect(res).toMatchObject({ status: 400, body: { error: 'Unknown loyalty program' } });
+  });
+
+  it.each([
+    ['stay', (booking: Record<string, unknown>) => t.stay(booking)],
+    ['car rental', (booking: Record<string, unknown>) => t.car(booking)],
+  ])('duplicates a %s whose loyalty program is archived', async (_label, make) => {
+    const created = await make({ loyaltyProgramName: 'Hyatt' });
+    expect(created.status).toBe(201);
+    const source = await t.stayBooking(created.body.id);
+    const archived = await t.api.patch(`/loyalty-programs/${source.loyaltyProgramId}`, { archived: true });
+    expect(archived.status).toBe(200);
+
+    const copy = await t.post(`/elements/${created.body.id}/duplicate`);
+    expect(copy.status).toBe(201);
+    const copied = await t.stayBooking(copy.body.id);
+    expect(copied.loyaltyProgramId).toBe(source.loyaltyProgramId);
+    expect(copied.status).toBe('planned');
+  });
 });

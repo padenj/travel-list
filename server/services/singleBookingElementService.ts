@@ -109,7 +109,7 @@ export class SingleBookingElementService {
       }
       await this.bookings.createBooking(tripId, {
         ...duplicatedBookingFields(booking), elementIds: [element.id], travelerIds: [], status: 'planned',
-      });
+      }, booking?.loyaltyProgramId ?? null);
       return element.id;
     });
     return (await this.elements.getElementById(id))!;
