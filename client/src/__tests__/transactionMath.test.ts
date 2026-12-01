@@ -45,6 +45,21 @@ describe('editTriad', () => {
     expect(t).toMatchObject({ usd: '5.00', foreign: 'abc', rate: '' });
   });
 
+  it('computes a foreign amount whose product stays within the server tolerance', () => {
+    for (const usdAmount of ['1.02', '7.77', '999.93']) {
+      const t = editTriad(startTriad(usdAmount), 'rate', '3.25');
+      const foreign = Number(t.foreign);
+      const rate = Number(t.rate);
+      const tolerance = 0.01 + foreign * 0.000001 + 0.005 * rate;
+      expect(Math.abs(Number(t.usd) - foreign * rate)).toBeLessThanOrEqual(tolerance);
+    }
+  });
+
+  it('leaves the rate blank when it would round to zero', () => {
+    const t = editTriad(editTriad(startTriad(''), 'foreign', '1000000'), 'usd', '0.01');
+    expect(t.rate).toBe('');
+  });
+
   it('rounds USD and foreign to cents and the rate to 6 places', () => {
     expect(editTriad(editTriad(startTriad(''), 'foreign', '33.333'), 'rate', '1.5').usd).toBe('50.00');
     expect(editTriad(editTriad(startTriad(''), 'foreign', '3'), 'usd', '10').rate).toBe('3.333333');

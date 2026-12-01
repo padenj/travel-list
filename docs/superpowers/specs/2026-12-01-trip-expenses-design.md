@@ -81,7 +81,7 @@ Rules (enforced in the repository):
 - `expense`: any active category of the family except `cash_withdrawal` (built-ins Flight, Lodging and Transit are allowed, e.g. an Uber is Transit, a bag fee paid at the airport is Flight).
 - `withdrawal`: `withdrawal_mode` required, `amount_points = 0`, `category_id` = the family's `cash_withdrawal` category. Other kinds: `withdrawal_mode` null.
 - Refunds keep today's convention: stored negative, shown positive. Fees are always ≥ 0 and always add to cost, regardless of kind.
-- Foreign triple: `foreign_currency`, `foreign_amount`, `exchange_rate` are all null or all set. Currency is a 3-letter uppercase ISO code; amount > 0; rate > 0, stored to 6 decimals, meaning **USD per 1 unit of foreign currency**. `|abs(amount_cash) − foreign_amount × exchange_rate| ≤ 0.01 + foreign_amount × 0.000001` (else 400).
+- Foreign triple: `foreign_currency`, `foreign_amount`, `exchange_rate` are all null or all set. Currency is a 3-letter uppercase ISO code; amount > 0; rate > 0, stored to 6 decimals, meaning **USD per 1 unit of foreign currency**. `|abs(amount_cash) − foreign_amount × exchange_rate| ≤ 0.01 + foreign_amount × 0.000001 + 0.005 × exchange_rate` (foreign amounts are recorded to cents; else 400).
 - `amount_points ≠ 0` requires `loyalty_program_id` on create/update.
 
 Migration steps:

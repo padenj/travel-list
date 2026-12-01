@@ -43,7 +43,10 @@ export function editTriad(t: Triad, field: TriadField, value: string): Triad {
   const rate = positive(next.rate);
   const usd = positive(next.usd);
   if (target === 'usd') next.usd = round2(foreign! * rate!).toFixed(2);
-  if (target === 'rate') next.rate = String(round6(usd! / foreign!));
+  if (target === 'rate') {
+    const computed = round6(usd! / foreign!);
+    next.rate = computed > 0 ? String(computed) : '';
+  }
   if (target === 'foreign') next.foreign = round2(usd! / rate!).toFixed(2);
   return next;
 }

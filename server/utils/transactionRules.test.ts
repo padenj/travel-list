@@ -58,6 +58,12 @@ describe('moneyError', () => {
     expect(moneyError({ ...f, amountCash: 13.6 })).toBe('The USD amount does not match the foreign amount × exchange rate');
   });
 
+  it('allows for the foreign amount being recorded to cents', () => {
+    const kwd = { ...base, amountCash: 1.02, foreignCurrency: 'KWD', foreignAmount: 0.31, exchangeRate: 3.25 };
+    expect(moneyError(kwd)).toBeNull();
+    expect(moneyError({ ...kwd, amountCash: 1.2 })).toBe('The USD amount does not match the foreign amount × exchange rate');
+  });
+
   it('compares refunds by absolute amount', () => {
     expect(moneyError({ ...base, kind: 'refund', amountCash: 13.53, foreignCurrency: 'EUR', foreignAmount: 12.5, exchangeRate: 1.0824 })).toBeNull();
   });

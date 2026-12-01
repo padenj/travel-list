@@ -43,7 +43,8 @@ export function moneyError(m: MoneyFields): string | null {
   if (!/^[A-Z]{3}$/.test(m.foreignCurrency!)) return 'Currency must be a 3-letter code';
   if (!isNum(m.foreignAmount) || m.foreignAmount <= 0) return 'Foreign amount must be more than 0';
   if (!isNum(m.exchangeRate) || m.exchangeRate <= 0) return 'Exchange rate must be more than 0';
-  const tolerance = 0.01 + m.foreignAmount * 0.000001;
+  // Foreign amounts are recorded to cents, so the product can drift by up to half a cent of foreign currency.
+  const tolerance = 0.01 + m.foreignAmount * 0.000001 + 0.005 * m.exchangeRate;
   if (Math.abs(Math.abs(m.amountCash) - m.foreignAmount * m.exchangeRate) > tolerance) {
     return 'The USD amount does not match the foreign amount × exchange rate';
   }
