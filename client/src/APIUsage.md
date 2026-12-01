@@ -167,21 +167,21 @@ Keep this checklist updated as you complete migration verification and removal s
   - client/src/components/RoomBlock.tsx
 - `getBooking`, `linkBookingElement`, `unlinkBookingElement`, `addBookingTraveler`, `removeBookingTraveler`:
   - not used by the UI (kept for API completeness)
-- `listBookingTransactions`, `addBookingTransaction`, `updateBookingTransaction`, `deleteBookingTransaction`:
-  - client/src/components/BookingTransactionList.tsx (rendered inside `BookingBlock.tsx`, `BookingHistory.tsx` and `BookingPaymentsTab.tsx` (stays, cars and activities); add/edit send `paymentMethodId` and `kind` — `payment` or `refund`)
-- `createElement`, `createBooking`, `rebookBooking` and `markBooked` also accept `firstTransaction`, built by `firstTransactionFor` in `utils/priceEntry.ts` (see `AddLodgingDialog.tsx`, `AddActivityDialog.tsx`, `ActivityDetailsTab.tsx`, `BookingForm.tsx`, `utils/newBookingDraft.ts`): `{ transactionDate, paymentMethodId }`, plus `amountCash` / `amountPoints` only when the user typed an amount under "Also record payment".
-- Stay payloads (`stayPayload` in `utils/stayDraft.ts`) send `rateNotes` and no longer send `payAt` or `advertisedIncludesTaxes`; a planned stay's payload leaves the dues out.
-- Car payloads (`carPayload` in `utils/carDraft.ts`) send the car fields in `typeSpecificData` (airport codes only for on-airport/shuttle locations; return fields null when returning to the pickup location; `drivers` as `{ participantId, isPrimary }`) and the booking from `bookingPayload` in `utils/bookingDraft.ts`. A planned car's payload leaves the dues out.
+- `listTripTransactions`:
+  - client/src/components/ExpensesTab.tsx (ledger, summary, and the rows passed to `TransactionFormModal` for the default currency and cash rate)
+  - client/src/pages/TripDetailPage.tsx (USD total on the Expenses tab label)
+- `createTripTransaction`, `updateTripTransaction`, `deleteTripTransaction`:
+  - client/src/components/TransactionFormModal.tsx (trip mode: expenses and cash withdrawals; payload from `transactionPayload` in `utils/transactionDraft.ts`)
+- `listBookingTransactions`, `deleteBookingTransaction`:
+  - client/src/components/BookingTransactionList.tsx (rendered inside `BookingBlock.tsx`, `BookingHistory.tsx` and `BookingPaymentsTab.tsx`)
+- `addBookingTransaction`, `updateBookingTransaction`:
+  - client/src/components/TransactionFormModal.tsx (booking mode, opened from `BookingTransactionList.tsx` and from booking rows in `ExpensesTab.tsx`; `kind` `payment` or `refund` on add only)
+- `createElement`, `createBooking`, `rebookBooking` and `markBooked` also accept `firstTransaction`, built by `firstTransactionFor` in `utils/priceEntry.ts` (see `AddLodgingDialog.tsx`, `AddActivityDialog.tsx`, `ActivityDetailsTab.tsx`, `BookingForm.tsx`, `utils/newBookingDraft.ts`): `{ transactionDate, paymentMethodId }` or `{ transactionDate, paymentMethodName }` (from `paymentMethodPayload` in `utils/pickerValue.ts`), plus `amountCash` / `amountPoints` only when the user typed an amount under "Also record payment".
+- Stay payloads (`stayPayload` in `utils/stayDraft.ts`) send `loyaltyProgramId` or `loyaltyProgramName` (from `loyaltyProgramPayload` in `utils/pickerValue.ts`), `rateNotes` and no longer send `payAt` or `advertisedIncludesTaxes`; a planned stay's payload leaves the dues out.
+- Car payloads (`carPayload` in `utils/carDraft.ts`) send the car fields in `typeSpecificData` (airport codes only for on-airport/shuttle locations; return fields null when returning to the pickup location; `drivers` as `{ participantId, isPrimary }`) and the booking from `bookingPayload` in `utils/bookingDraft.ts` (`loyaltyProgramId` / `loyaltyProgramName`). A planned car's payload leaves the dues out.
+- Activity payloads (`activityPayload` in `utils/activityDraft.ts`) send `loyaltyProgramId` / `loyaltyProgramName` and `categoryId` (only when the user changed it).
+- Cancel and rebook refunds send `paymentMethodId` or `paymentMethodName` (`cancelPayload` in `utils/cancelDraft.ts`).
 
-### Payment methods (`client/src/api/paymentMethodApi.ts`)
-- `paymentMethodApi.list`:
-  - client/src/components/PaymentMethodSelect.tsx
-  - client/src/components/SettingsPaymentMethods.tsx
-- `paymentMethodApi.create`:
-  - client/src/components/PaymentMethodSelect.tsx (inline "+ New payment method…")
-  - client/src/components/SettingsPaymentMethods.tsx
-- `paymentMethodApi.update`, `paymentMethodApi.remove`:
-  - client/src/components/SettingsPaymentMethods.tsx
 - `listSeatsForLeg`, `assignSeat`, `removeSeat`:
   - client/src/components/FlightSeatGrid.tsx (rendered in `components/FlightSeatsTab.tsx`, once per flight leg)
 - `listDestinations`, `deleteDestination` (409 `destination_has_items` or `last_destination` → `ApiConflictError`):
@@ -191,6 +191,29 @@ Keep this checklist updated as you complete migration verification and removal s
 - `splitList`:
   - not used by the UI (kept for old clients; Destinations replaced Split)
 
+### Payment methods (`client/src/api/paymentMethodApi.ts`)
+- `paymentMethodApi.list`:
+  - client/src/components/PaymentMethodSelect.tsx
+  - client/src/components/SettingsPaymentMethods.tsx
+  - client/src/components/ExpensesTab.tsx (Payment method filter)
+- `paymentMethodApi.create`, `paymentMethodApi.update`, `paymentMethodApi.remove`:
+  - client/src/components/SettingsPaymentMethods.tsx (forms create new methods by sending `paymentMethodName`; see `CreatableAutocomplete`)
+
+### Loyalty programs (`client/src/api/loyaltyProgramApi.ts`)
+- `loyaltyProgramApi.list`:
+  - client/src/components/LoyaltyProgramSelect.tsx
+  - client/src/components/SettingsLoyaltyPrograms.tsx
+- `loyaltyProgramApi.create`, `loyaltyProgramApi.update`, `loyaltyProgramApi.remove`:
+  - client/src/components/SettingsLoyaltyPrograms.tsx
+
+### Expense categories (`client/src/api/expenseCategoryApi.ts`)
+- `expenseCategoryApi.list`:
+  - client/src/components/ExpenseCategorySelect.tsx
+  - client/src/components/SettingsExpenseCategories.tsx
+  - client/src/components/ExpensesTab.tsx (Category filter and summary order)
+- `expenseCategoryApi.create`, `expenseCategoryApi.update`, `expenseCategoryApi.remove`:
+  - client/src/components/SettingsExpenseCategories.tsx
+
 ---
 
 Direct `fetch` uses (bypass `api.ts`):
@@ -198,16 +221,6 @@ Direct `fetch` uses (bypass `api.ts`):
 -- `client/src/components/VersionText.tsx` — now uses `getBuildInfo()` from `api.ts`.
 -- `client/src/components/Layout.tsx` — now uses `getBuildInfo()` from `api.ts`.
 - Service worker files (`client/src/sw.ts`, `client/src/sw.js`, `client/src/sw-simple.js`) use `fetch` for network handling.
-
-### Loyalty programs (`client/src/api/loyaltyProgramApi.ts`)
-- `loyaltyProgramApi.list(true)`:
-  - client/src/components/LoyaltyProgramSelect.tsx
-- `loyaltyProgramApi.create`, `update`, `remove`: not used yet (follow-up tasks)
-
-### Expense categories (`client/src/api/expenseCategoryApi.ts`)
-- `expenseCategoryApi.list(true)`, `create`, `update`, `remove`:
-  - client/src/components/SettingsExpenseCategories.tsx
-  - client/src/components/ExpenseCategorySelect.tsx (`list(true)`)
 
 ---
 Generated automatically.

@@ -82,14 +82,14 @@ Rules (enforced in the repository):
 - `withdrawal`: `withdrawal_mode` required, `amount_points = 0`, `category_id` = the family's `cash_withdrawal` category. Other kinds: `withdrawal_mode` null.
 - Refunds keep today's convention: stored negative, shown positive. Fees are always ≥ 0 and always add to cost, regardless of kind.
 - Foreign triple: `foreign_currency`, `foreign_amount`, `exchange_rate` are all null or all set. Currency is a 3-letter uppercase ISO code; amount > 0; rate > 0, stored to 6 decimals, meaning **USD per 1 unit of foreign currency**. `|abs(amount_cash) − foreign_amount × exchange_rate| ≤ 0.01 + foreign_amount × 0.000001 + 0.005 × exchange_rate` (foreign amounts are recorded to cents; else 400).
-- `amount_points ≠ 0` requires `loyalty_program_id` on create/update.
+- `amount_points ≠ 0` on a manual row requires `loyalty_program_id`. A booking row without one uses the booking's program, and stays null when the booking has none (shown as "Unknown program").
 
 Migration steps:
 
 1. Create `loyalty_programs`, `expense_categories` (below), add `payment_methods.is_cash INTEGER NOT NULL DEFAULT 0` and `bookings.category_id TEXT REFERENCES expense_categories(id)` (used by activity bookings only, §2.1). Seed categories (§1.2) for every existing family, and set `bookings.category_id` on existing activity bookings from their element's kind (§2.1 defaults).
 2. For each distinct trimmed, non-empty `bookings.loyalty_program` per family (via `bookings.trip_id → trips.family_id`), create a loyalty program, matching case-insensitively (first-seen spelling wins). Add `bookings.loyalty_program_id TEXT REFERENCES loyalty_programs(id)`, populate it, then drop `bookings.loyalty_program` (`ALTER TABLE … DROP COLUMN`, or a table rebuild with foreign keys off if the SQLite version lacks it).
 3. Create `transactions`; copy every `booking_transactions` row with `trip_id` from its booking, same `kind`, `loyalty_program_id` from the booking when `amount_points ≠ 0`. Drop `booking_transactions`.
-4. Down migration reverses: rebuild `booking_transactions` from booking rows only (manual rows are lost), restore `bookings.loyalty_program` text from program names, drop `bookings.category_id`, `payment_methods.is_cash` and the new tables.
+4. Down migration reverses: rebuild `booking_transactions` from booking rows only (manual rows are lost), restore `bookings.loyalty_program` text from program names, drop `bookings.category_id`, `payment_methods.is_cash` and the new tables. SQLite cannot drop a referenced column without rebuilding `bookings`, so down clears `bookings.loyalty_program_id` and `bookings.category_id` and keeps the `loyalty_programs` and `expense_categories` tables.
 
 `trip_elements.loyalty_program` and `flight_legs.loyalty_program` are legacy and untouched.
 
@@ -194,7 +194,7 @@ Booking category, by `bookingKind`:
 | `activity` | `bookings.category_id`, chosen in the activity form (§3.7) |
 
 - Activity bookings get a default category on create when none is given: kind `ticket` → Tickets, `tour` → Activities / Entertainment, `reservation` → Food. A default is matched by name among the family's active categories; if it was renamed or archived, `category_id` stays null.
-- Activity create/update accept `categoryId` (an active family category other than `cash_withdrawal`; else 400 "Unknown category"). `categoryId` on any other booking kind → 400 "Category is set automatically for this booking".
+- Activity create/update accept `categoryId` (so does `POST /bookings` for an activity booking; a rebook keeps the replaced booking's category): an active family category other than `cash_withdrawal`, else 400 "Unknown category". `categoryId` on any other booking kind → 400 "Category is set automatically for this booking".
 - A null activity category shows as **Uncategorized** and groups under that label in the summary.
 
 Booking label: the linked element names joined with " + "; if none, `Booking <confirmation number>`; if no confirmation number, `Booking`.
@@ -256,7 +256,7 @@ transactionCost(t): number                                    // §1.5
 
 ### 3.3 Trip page tabs
 
-- `TripDetailPage`: `TripHeader` and `TripTravelersStrip` stay above Mantine `Tabs` **Itinerary · Expenses · Packing**, synced to `?tab=itinerary|expenses|packing` (default itinerary). Flights, Lodging and the empty-state buttons go in Itinerary; `TripPackingSection` goes in Packing.
+- `TripDetailPage`: `TripHeader` and `TripTravelersStrip` stay above Mantine `Tabs` **Itinerary · Expenses · Packing**, synced to `?tab=expenses|packing` (history replaced; the default Itinerary tab keeps the URL clean, and an unknown value falls back to it). Flights, Lodging and the empty-state buttons go in Itinerary; `TripPackingSection` goes in Packing.
 - The Expenses tab label shows the USD total (e.g. "Expenses $905.39") once loaded.
 - Element dialogs still open over any tab.
 
@@ -296,7 +296,8 @@ Props gain `mode: 'booking' | 'trip'`, `tripId`, optional `bookingId`, and `tran
 - **Cash withdrawal:** Item defaults to "ATM withdrawal"; Points hidden; radio **Track cash purchases** (default) / **Count as spending**, with help text for "Count as spending": "Don't also record purchases made with this cash."
 - **Booking mode:** as today (Payment/Refund, amounts, date, payment method, notes) plus Loyalty program (defaults to the booking's) and the foreign panel. Item and category are shown read-only in the subtitle ("Coast Hotel · Lodging"); an activity's category is changed in the activity form, not here.
 - **Foreign currency & fees** (`ForeignCurrencyFields`): collapsed toggle under Notes. Opens automatically when editing a transaction with foreign data or fees. Fields: Currency (searchable select of common ISO codes; default = most recent foreign currency on this trip), Foreign amount, Rate (USD per unit; hint `1 USD = 0.9239 EUR`), plus FX fee (USD), Other fees (USD), Other fee label. Uses `editTriad`; the computed field is shaded with a `= €12.50 × 1.0824` hint under the USD amount.
-  - When the payment method is Cash and the currency matches a tracked withdrawal on this trip, the rate defaults to the most recent such withdrawal's rate.
+  - Cash rate default: when the payment method is Cash and the currency matches a tracked withdrawal on this trip, the most recent such withdrawal's rate is shown as the Rate placeholder and description ("Rate 1.081 from your cash withdrawal"). It is filled in only once a foreign amount is typed (with Rate blank and USD not typed), once per currency and payment method; clearing the rate afterwards does not refill it. It never creates foreign data on its own.
+  - Opening the panel fills the default currency; collapsing it clears a currency left alone (foreign amount and rate blank) so it cannot block saving a USD-only transaction.
   - Collapsing the panel with data entered keeps the data; a **Clear foreign details** link removes it.
 - A **Total cost** line appears when any fee is non-zero: `Total cost $13.94 = $13.53 + $0.41 FX fee`.
 - Validation (inline): Expense needs item, category and a non-zero cash or points amount; Withdrawal needs item and cash > 0; points need a loyalty program; foreign panel, if any of currency/amount/rate is set, needs all three and consistency (§1.1); fees ≥ 0.
@@ -317,7 +318,7 @@ All errors are inline; forms stay open; 400/404/409 messages shown verbatim. A f
 
 - **Server:** migration up/down (rows copied with `trip_id`, kinds preserved, loyalty text → ids case-insensitively, legacy points without program); transaction repository (kind rules, locked booking fields, triple all-or-none and tolerance, withdrawal rules, cost, sign handling); create-on-save for payment methods and loyalty programs incl. rollback; family scoping on every route; category seeding idempotency (migration and lazy, missing built-ins added), built-in guards, booking category by kind (flight/hotel/car rental fixed, activity default by kind, `categoryId` rejected on fixed kinds, Uncategorized); cash method ensure/flagging; booking routes with `loyaltyProgramId`/`Name`.
 - **Client units:** `editTriad` for every edit order (foreign→rate, foreign→usd, usd→foreign, rate→usd, re-editing a computed field), rounding; `transactionCost`; `byCategory`, `pointsByProgram` (programs never merged, refunds subtract), `cashOnHand` (track vs spend, mixed currencies, USD cash).
-- **Components:** `CreatableAutocomplete` (select, new-name hint, case-insensitive resolve, clear); `ForeignCurrencyFields`; `TransactionFormModal` (expense, withdrawal, booking modes; validation; auto-open on edit; cash rate default); `ExpensesTab` (filters drive ledger and summary, booking row actions, mobile cards); Settings pages; trip page tabs and `?tab=`.
+- **Components:** `CreatableAutocomplete` (select, new-name hint, case-insensitive resolve, clear); `ForeignCurrencyFields`; `TransactionFormModal` (expense, withdrawal, booking modes; validation; auto-open on edit; cash rate default filled once a foreign amount is typed, not refilled after clearing); `ExpensesTab` (filters drive ledger and summary, booking row actions, mobile cards); Settings pages; trip page tabs and `?tab=`.
 - **Browser smoke (1440×900, 390×844):** add a USD expense with a new payment method typed inline; add a EUR lunch via amount + rate and check USD; edit it by entering USD to recompute the rate; add a tracked EUR withdrawal with ATM fee and a cash purchase, check Cash on hand; points on a stay show under the right program; no overflow.
 
 ## 6. Phases
@@ -328,8 +329,8 @@ Each phase is independently shippable and testable.
 1. Schema, migration and `transactionRepository` (booking routes and UI unchanged in behaviour).
 2. Loyalty programs (API, Settings, booking forms) and `CreatableAutocomplete` (payment methods and loyalty programs).
 3. Expense categories (API, Settings, activity form category picker) and the trip transactions API.
-4. Trip page tabs and the Expenses tab (ledger, summary, manual expense add/edit in USD).
-5. Foreign currency, fees and withdrawals (form panel, ledger line, cash on hand, booking-mode foreign fields).
+4. Trip page tabs and the Expenses tab (ledger, summary with cash on hand, manual expense and cash withdrawal add/edit in USD).
+5. Foreign currency and fees (form panel, ledger line, cash rate default).
 
 ## 7. Out of scope
 
