@@ -356,7 +356,19 @@ export interface PaymentMethod {
   id: string;
   nickname: string;
   archived: boolean;
+  /** The family's built-in Cash method (cannot be renamed, archived or deleted). */
+  isCash: boolean;
   transactionCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LoyaltyProgram {
+  id: string;
+  name: string;
+  archived: boolean;
+  /** Bookings plus transactions that use the program. */
+  usageCount: number;
   createdAt: string;
   updatedAt: string;
 }

@@ -199,6 +199,10 @@ Direct `fetch` uses (bypass `api.ts`):
 -- `client/src/components/Layout.tsx` — now uses `getBuildInfo()` from `api.ts`.
 - Service worker files (`client/src/sw.ts`, `client/src/sw.js`, `client/src/sw-simple.js`) use `fetch` for network handling.
 
+### Loyalty programs (`client/src/api/loyaltyProgramApi.ts`)
+- `loyaltyProgramApi.list(true)`:
+  - client/src/components/LoyaltyProgramSelect.tsx
+- `loyaltyProgramApi.create`, `update`, `remove`: not used yet (follow-up tasks)
 
 ---
 Generated automatically.

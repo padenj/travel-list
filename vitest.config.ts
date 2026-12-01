@@ -98,6 +98,7 @@ export default defineConfig({
       'client/src/__tests__/ActivityDetailsTab.test.tsx', // Activity details tab and actions
       'client/src/__tests__/pickerValue.test.ts', // Picker value helpers
       'client/src/__tests__/CreatableAutocomplete.test.tsx', // Type-to-create picker
+      'client/src/__tests__/LoyaltyProgramSelect.test.tsx', // Loyalty program picker
       'src/**/*.test.{ts,tsx}',           // Frontend unit tests
       'server/**/*.test.ts',              // Backend unit tests
       'tests/integration/**/*.test.ts',   // Integration tests

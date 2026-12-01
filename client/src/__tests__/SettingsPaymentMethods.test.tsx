@@ -13,7 +13,7 @@ import SettingsPaymentMethods from '../components/SettingsPaymentMethods';
 
 const api = vi.mocked(paymentMethodApi);
 const method = (id: string, nickname: string, extra: Partial<{ archived: boolean; transactionCount: number }> = {}) =>
-  ({ id, nickname, archived: false, transactionCount: 0, createdAt: '', updatedAt: '', ...extra });
+  ({ id, nickname, archived: false, isCash: false, transactionCount: 0, createdAt: '', updatedAt: '', ...extra });
 
 describe('SettingsPaymentMethods', () => {
   afterEach(() => cleanup());

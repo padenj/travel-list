@@ -12,7 +12,7 @@ import { paymentMethodApi } from '../api/paymentMethodApi';
 import { PaymentMethodSelect } from '../components/PaymentMethodSelect';
 
 const method = (id: string, nickname: string, archived = false) =>
-  ({ id, nickname, archived, transactionCount: 0, createdAt: '', updatedAt: '' });
+  ({ id, nickname, archived, isCash: false, transactionCount: 0, createdAt: '', updatedAt: '' });
 
 describe('PaymentMethodSelect', () => {
   afterEach(() => cleanup());
