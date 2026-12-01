@@ -39,7 +39,10 @@ export class BookingLifecycleService {
       if (input.refund.amountCash > booking.actualTotalCash + 0.005 || input.refund.amountPoints > booking.actualTotalPoints) {
         throw new BookingStateError('Refund is more than was paid');
       }
-      await this.transactions.addTransaction(booking.id, { kind: 'refund', ...input.refund });
+      const { paymentMethodName, ...refund } = input.refund;
+      await this.transactions.addTransaction(booking.id, {
+        kind: 'refund', ...refund, ...(paymentMethodName ? { paymentMethodId: undefined, paymentMethodName } : {}),
+      });
     }
     await this.bookings.setStatus(booking.id, 'cancelled', input.cancelledAt);
   }
@@ -101,6 +104,7 @@ export class BookingLifecycleService {
         await this.transactions.addTransaction(id, {
           amountCash: first.amountCash, amountPoints: first.amountPoints,
           transactionDate: first.transactionDate, paymentMethodId: first.paymentMethodId,
+          ...(first.paymentMethodName ? { paymentMethodId: undefined, paymentMethodName: first.paymentMethodName } : {}),
         });
       }
     });

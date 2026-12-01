@@ -15,7 +15,6 @@ import { parseFirstTransaction } from '../utils/firstTransaction';
 import { JourneyPriceInput, journeyDues, journeyPricesError, normalizeJourneyPrices, pruneJourneyPrices } from '../utils/journeyPrices';
 import { pickTransactionInput, TransactionRepository } from '../repositories/transactionRepository';
 import { knownErrorStatus } from '../utils/httpErrors';
-import { PaymentMethodRepository } from '../repositories/paymentMethodRepository';
 import { FlightTravelerSeatRepository } from '../repositories/flightTravelerSeatRepository';
 import { authMiddleware } from '../middleware';
 import { tripAccessMiddleware } from '../middleware/tripAccessMiddleware';
@@ -49,7 +48,6 @@ const tripElementConfirmationRepository = new TripElementConfirmationRepository(
 const tripParticipantRepository = new TripParticipantRepository();
 const bookingRepository = new BookingRepository();
 const transactionRepository = new TransactionRepository();
-const paymentMethodRepository = new PaymentMethodRepository();
 const flightTravelerSeatRepository = new FlightTravelerSeatRepository();
 const lodgingRoomRepository = new LodgingRoomRepository();
 const singleBookingService = new SingleBookingElementService();
@@ -318,10 +316,6 @@ tripRouter.post('/:tripId/elements', authMiddleware, tripAccessMiddleware, async
       if (statusError) return res.status(400).json({ error: statusError });
       const first = parseFirstTransaction(req.body.firstTransaction, req.body.booking ?? {});
       if (first.error) return res.status(400).json({ error: first.error });
-      if (first.value) {
-        const methodError = await paymentMethodError(req.trip!.family_id, first.value.paymentMethodId);
-        if (methodError) return res.status(400).json({ error: methodError });
-      }
       const created = await singleBookingService.create(req.trip!.id, elementType, {
         name, notes, typeSpecificData, booking: { ...pickBookingInput(req.body.booking ?? {}), status }, firstTransaction: first.value,
       });
@@ -343,10 +337,6 @@ tripRouter.post('/:tripId/elements', authMiddleware, tripAccessMiddleware, async
       if (prices.error) return res.status(400).json({ error: prices.error });
       const first = parseFirstTransaction(req.body.firstTransaction, prices.dues ?? booking);
       if (first.error) return res.status(400).json({ error: first.error });
-      if (first.value) {
-        const methodError = await paymentMethodError(req.trip!.family_id, first.value.paymentMethodId);
-        if (methodError) return res.status(400).json({ error: methodError });
-      }
       const activity = await activityService.createActivity(req.trip!.id, {
         name, notes, typeSpecificData, booking: { ...activityBookingInput(booking), status }, firstTransaction: first.value,
       });
@@ -368,7 +358,7 @@ tripRouter.post('/:tripId/elements', authMiddleware, tripAccessMiddleware, async
     });
     res.status(201).json(element);
   } catch (error) {
-    res.status(500).json({ error: 'Failed to create element' });
+    sendBookingError(res, error, 'Failed to create element');
   }
 });
 
@@ -452,7 +442,7 @@ tripRouter.put('/:tripId/elements/:elementId', authMiddleware, tripAccessMiddlew
     const updated = await tripElementRepository.updateElement(req.params.elementId, req.body);
     res.json(updated);
   } catch (error) {
-    res.status(500).json({ error: 'Failed to update element' });
+    sendBookingError(res, error, 'Failed to update element');
   }
 });
 
@@ -742,6 +732,8 @@ function sendBookingError(res: Response, error: unknown, fallback: string) {
   if (error instanceof BookingConflictError) {
     return res.status(409).json({ error: error.message });
   }
+  const status = knownErrorStatus(error);
+  if (status !== null) return res.status(status).json({ error: (error as Error).message });
   return res.status(500).json({ error: fallback });
 }
 
@@ -814,10 +806,6 @@ tripRouter.post('/:tripId/bookings', authMiddleware, tripAccessMiddleware, async
     if (prices.error) return res.status(400).json({ error: prices.error });
     const first = parseFirstTransaction(req.body.firstTransaction, prices.dues ?? req.body);
     if (first.error) return res.status(400).json({ error: first.error });
-    if (first.value) {
-      const methodError = await paymentMethodError(req.trip!.family_id, first.value.paymentMethodId);
-      if (methodError) return res.status(400).json({ error: methodError });
-    }
     const booking = await bookingService.createBooking(req.trip!.id, {
       ...pickBookingInput(req.body), elementIds, travelerIds: travelerIds ?? [], status,
       ...(req.body.journeyPrices !== undefined ? { journeyPrices: req.body.journeyPrices } : {}),
@@ -1000,21 +988,17 @@ async function findTripBooking(tripId: string, id: string) {
   return booking && booking.tripId === tripId ? booking : null;
 }
 
-// Parses a cancellation and checks its refund's payment method belongs to the family.
-async function parseCancel(familyId: string, body: unknown): Promise<{ value?: CancelInput; error?: string }> {
+// Parses a cancellation; its refund's payment method is checked when the refund is written.
+function parseCancel(body: unknown): { value?: CancelInput; error?: string } {
   const parsed = parseCancelInput(body);
   if (parsed.error || !parsed.value) return { error: parsed.error };
-  if (parsed.value.refund) {
-    const methodError = await paymentMethodError(familyId, parsed.value.refund.paymentMethodId);
-    if (methodError) return { error: methodError };
-  }
   return { value: parsed.value };
 }
 
 tripRouter.post('/:tripId/bookings/:id/cancel', authMiddleware, tripAccessMiddleware, async (req: Request, res: Response) => {
   try {
     if (!(await findTripBooking(req.trip!.id, req.params.id))) return res.status(404).json({ error: 'Booking not found' });
-    const cancel = await parseCancel(req.trip!.family_id, req.body);
+    const cancel = parseCancel(req.body);
     if (cancel.error) return res.status(400).json({ error: cancel.error });
     res.json(await bookingLifecycleService.cancel(req.params.id, cancel.value!));
   } catch (error) {
@@ -1066,10 +1050,6 @@ async function lifecycleBookingError(
   const dues = prices.dues ?? duesAfterUpdate(body, current, travelerIds);
   const first = parseFirstTransaction(body.firstTransaction, dues);
   if (first.error) return { error: first.error };
-  if (first.value) {
-    const methodError = await paymentMethodError(familyId, first.value.paymentMethodId);
-    if (methodError) return { error: methodError };
-  }
   return { first: first.value };
 }
 
@@ -1085,7 +1065,7 @@ tripRouter.post('/:tripId/bookings/:id/rebook', authMiddleware, tripAccessMiddle
   try {
     const old = await findTripBooking(req.trip!.id, req.params.id);
     if (!old) return res.status(404).json({ error: 'Booking not found' });
-    const cancel = await parseCancel(req.trip!.family_id, req.body?.cancel);
+    const cancel = parseCancel(req.body?.cancel);
     if (cancel.error) return res.status(400).json({ error: cancel.error });
     const body = req.body?.booking;
     if (!body || typeof body !== 'object' || Array.isArray(body)) return res.status(400).json({ error: 'booking must be an object' });
@@ -1118,17 +1098,6 @@ tripRouter.post('/:tripId/bookings/:id/book', authMiddleware, tripAccessMiddlewa
     sendLifecycleError(res, error, 'Failed to mark as booked');
   }
 });
-
-// Returns an error message, or null when `value` is acceptable for this trip's family.
-// An archived method is only accepted when it is the transaction's current method (`current`).
-async function paymentMethodError(familyId: string, value: unknown, current: string | null = null): Promise<string | null> {
-  if (value === undefined || value === null) return null;
-  if (typeof value !== 'string') return 'Unknown payment method';
-  const method = await paymentMethodRepository.getById(familyId, value);
-  if (!method) return 'Unknown payment method';
-  if (method.archived && value !== current) return 'Payment method is archived';
-  return null;
-}
 
 // ===== Booking transactions =====
 

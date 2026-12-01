@@ -1,6 +1,9 @@
+import { readRef } from './refs';
+
 export interface FirstTransaction {
   transactionDate: string;
   paymentMethodId: string | null;
+  paymentMethodName?: string;
   amountCash: number;
   amountPoints: number;
 }
@@ -17,14 +20,14 @@ export function parseFirstTransaction(
 ): { value: FirstTransaction | null; error?: string } {
   if (body === undefined || body === null) return { value: null };
   if (typeof body !== 'object') return { value: null, error: 'firstTransaction must be an object' };
-  const { transactionDate, paymentMethodId, amountCash: rawCash, amountPoints: rawPoints } = body as Record<string, unknown>;
+  const { transactionDate, amountCash: rawCash, amountPoints: rawPoints } = body as Record<string, unknown>;
   if (typeof transactionDate !== 'string' || !DATE_RE.test(transactionDate)) {
     return { value: null, error: 'Payment date must be YYYY-MM-DD' };
   }
-  if (paymentMethodId !== undefined && paymentMethodId !== null && typeof paymentMethodId !== 'string') {
-    return { value: null, error: 'Unknown payment method' };
-  }
-  const method = (paymentMethodId as string | null | undefined) ?? null;
+  const ref = readRef(body, 'paymentMethod');
+  if (ref.error) return { value: null, error: ref.error };
+  const method = ref.ref && 'id' in ref.ref ? ref.ref.id : null;
+  const methodName = ref.ref && 'name' in ref.ref ? { paymentMethodName: ref.ref.name } : {};
 
   if (rawCash !== undefined || rawPoints !== undefined) {
     const amountCash = rawCash ?? 0;
@@ -36,11 +39,11 @@ export function parseFirstTransaction(
       return { value: null, error: 'Payment points must be a whole number, 0 or more' };
     }
     if (amountCash === 0 && amountPoints === 0) return { value: null, error: 'Enter a payment amount' };
-    return { value: { transactionDate, paymentMethodId: method, amountCash, amountPoints } };
+    return { value: { transactionDate, paymentMethodId: method, ...methodName, amountCash, amountPoints } };
   }
 
   const amountCash = typeof dues.dueAtBookingCash === 'number' ? dues.dueAtBookingCash : 0;
   const amountPoints = typeof dues.dueAtBookingPoints === 'number' ? dues.dueAtBookingPoints : 0;
   if (amountCash === 0 && amountPoints === 0) return { value: null, error: 'Nothing is due at booking' };
-  return { value: { transactionDate, paymentMethodId: method, amountCash, amountPoints } };
+  return { value: { transactionDate, paymentMethodId: method, ...methodName, amountCash, amountPoints } };
 }

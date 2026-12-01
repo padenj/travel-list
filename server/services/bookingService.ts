@@ -19,6 +19,7 @@ export class BookingService {
           amountPoints: first.amountPoints,
           transactionDate: first.transactionDate,
           paymentMethodId: first.paymentMethodId,
+          ...(first.paymentMethodName ? { paymentMethodId: undefined, paymentMethodName: first.paymentMethodName } : {}),
         });
       }
       return booking.id;
