@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { cleanup, screen, waitFor, fireEvent } from '@testing-library/react';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
+import { makeBookingTransaction } from '../test-utils/transactions';
 
 vi.mock('../api/tripApi', () => ({
   tripApi: {
@@ -32,7 +33,7 @@ describe('BookingTransactionList', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (tripApi.listBookingTransactions as any).mockResolvedValue([
-      { id: 't1', bookingId: 'b1', kind: 'payment', amountCash: 78.98, amountPoints: 0, transactionDate: '2026-01-15', notes: 'Fee breakdown', paymentMethodId: 'pm1', paymentMethodNickname: 'Visa - 1234', createdAt: '' },
+      makeBookingTransaction({ id: 't1', kind: 'payment', amountCash: 78.98, amountPoints: 0, transactionDate: '2026-01-15', notes: 'Fee breakdown', paymentMethodId: 'pm1', paymentMethodNickname: 'Visa - 1234' }),
     ]);
   });
 
@@ -46,8 +47,8 @@ describe('BookingTransactionList', () => {
 
   it('shows points, negative amounts and refunds with a badge', async () => {
     (tripApi.listBookingTransactions as any).mockResolvedValue([
-      { id: 't1', bookingId: 'b1', kind: 'payment', amountCash: -20, amountPoints: 5000, transactionDate: '2026-10-24', notes: null, createdAt: '' },
-      { id: 't2', bookingId: 'b1', kind: 'refund', amountCash: 460, amountPoints: 1000, transactionDate: '2026-10-26', notes: null, createdAt: '' },
+      makeBookingTransaction({ id: 't1', kind: 'payment', amountCash: -20, amountPoints: 5000, transactionDate: '2026-10-24', notes: null }),
+      makeBookingTransaction({ id: 't2', kind: 'refund', amountCash: 460, amountPoints: 1000, transactionDate: '2026-10-26', notes: null }),
     ]);
     renderList();
     expect(await screen.findByText('-$20.00')).toBeTruthy();
@@ -91,9 +92,9 @@ describe('BookingTransactionList', () => {
   });
 
   it('adds a transaction through the dialog, then closes it and reloads', async () => {
-    (tripApi.addBookingTransaction as any).mockResolvedValue({
-      id: 't2', bookingId: 'b1', amountCash: -10, amountPoints: 0, transactionDate: '2026-02-01', notes: null, createdAt: '',
-    });
+    (tripApi.addBookingTransaction as any).mockResolvedValue(
+      makeBookingTransaction({ id: 't2', amountCash: -10, amountPoints: 0, transactionDate: '2026-02-01', notes: null }),
+    );
     const onChanged = vi.fn();
     renderList({ onChanged });
     await screen.findByText('$78.98');

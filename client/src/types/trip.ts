@@ -302,31 +302,71 @@ export type ActivityBookingPayload = StayBookingPayload & {
   journeyPrices?: JourneyPricePayload[];
 };
 
-export type TransactionKind = 'payment' | 'refund';
+export type TransactionKind = 'payment' | 'refund' | 'expense' | 'withdrawal';
+export type WithdrawalMode = 'track' | 'spend';
 
-export interface BookingTransaction {
+// One row of the trip ledger (server `TripTransaction`). Refund amounts are positive; `cost` has the sign applied.
+export interface TripTransaction {
   id: string;
-  bookingId: string;
-  /** Missing means 'payment'. Refund amounts are positive. */
-  kind?: TransactionKind;
+  tripId: string;
+  bookingId: string | null;
+  /** First element of the booking, for "Open booking". */
+  elementId: string | null;
+  kind: TransactionKind;
+  item: string | null;
+  /** Item, or the booking's label. */
+  label: string;
+  categoryId: string | null;
+  /** Category name, or 'Uncategorized'. */
+  categoryName: string;
+  categorySource: 'booking' | 'custom';
   amountCash: number;
   amountPoints: number;
+  loyaltyProgramId: string | null;
+  loyaltyProgramName: string | null;
   transactionDate: string;
   notes: string | null;
-  paymentMethodId?: string | null;
-  paymentMethodNickname?: string | null;
+  paymentMethodId: string | null;
+  paymentMethodNickname: string | null;
+  paymentMethodIsCash: boolean;
+  foreignCurrency: string | null;
+  foreignAmount: number | null;
+  exchangeRate: number | null;
+  fxFeeCash: number;
+  otherFeesCash: number;
+  otherFeesLabel: string | null;
+  withdrawalMode: WithdrawalMode | null;
+  /** USD cost: amount + fees (fees only for a tracked withdrawal). */
+  cost: number;
   createdAt: string;
+  updatedAt: string;
 }
 
-export interface AddBookingTransactionPayload {
+export type BookingTransaction = TripTransaction;
+
+export interface TransactionPayload {
+  /** Create only. */
   kind?: TransactionKind;
+  item?: string;
+  categoryId?: string | null;
   amountCash?: number;
   amountPoints?: number;
   transactionDate?: string;
   notes?: string | null;
   paymentMethodId?: string | null;
   paymentMethodName?: string;
+  loyaltyProgramId?: string | null;
+  loyaltyProgramName?: string;
+  foreignCurrency?: string | null;
+  foreignAmount?: number | null;
+  exchangeRate?: number | null;
+  fxFeeCash?: number;
+  otherFeesCash?: number;
+  otherFeesLabel?: string | null;
+  withdrawalMode?: WithdrawalMode | null;
 }
+
+export type AddBookingTransactionPayload = TransactionPayload;
 
 export interface RefundPayload {
   amountCash?: number;

@@ -3,7 +3,7 @@ import {
   TripParticipant, Booking, CreateBookingPayload, BookingTransaction, AddBookingTransactionPayload, FlightTravelerSeat,
   FlightLeg, FlightLegPayload, RoomPayload, LodgingRoom, ActivityBookingPayload, FirstTransactionPayload,
   TripDestination, DestinationWritePayload, SplitListPayload, SplitResult, CopyTripPayload, CopyTripResult,
-  CancelPayload, RebookPayload, MarkBookedPayload,
+  CancelPayload, RebookPayload, MarkBookedPayload, TripTransaction, TransactionPayload,
 } from '../types/trip';
 import { getAuthToken } from '../api';
 
@@ -364,6 +364,38 @@ export const tripApi = {
     });
     if (!response.ok) {
       throw new Error(`Failed to delete transaction: ${response.status}`);
+    }
+  },
+
+  // Trip ledger: booking payments/refunds plus manual expenses and withdrawals
+  listTripTransactions: async (tripId: string): Promise<TripTransaction[]> => {
+    const response = await fetch(`${API_BASE}/${tripId}/transactions`, { headers: authHeaders() });
+    return handleResponse(response);
+  },
+
+  createTripTransaction: async (tripId: string, payload: TransactionPayload): Promise<TripTransaction> => {
+    const response = await fetch(`${API_BASE}/${tripId}/transactions`, {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    return handleResponse(response);
+  },
+
+  updateTripTransaction: async (tripId: string, id: string, payload: TransactionPayload): Promise<TripTransaction> => {
+    const response = await fetch(`${API_BASE}/${tripId}/transactions/${id}`, {
+      method: 'PATCH',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    return handleResponse(response);
+  },
+
+  deleteTripTransaction: async (tripId: string, id: string): Promise<void> => {
+    const response = await fetch(`${API_BASE}/${tripId}/transactions/${id}`, { method: 'DELETE', headers: authHeaders() });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body?.error || `Failed to delete transaction: ${response.status}`);
     }
   },
 

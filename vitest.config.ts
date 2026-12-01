@@ -102,6 +102,8 @@ export default defineConfig({
       'client/src/__tests__/pickerValue.test.ts', // Picker value helpers
       'client/src/__tests__/CreatableAutocomplete.test.tsx', // Type-to-create picker
       'client/src/__tests__/LoyaltyProgramSelect.test.tsx', // Loyalty program picker
+      'client/src/__tests__/transactionMath.test.ts', // Foreign amount / rate / USD calculation
+      'client/src/__tests__/expenseFormat.test.ts', // Ledger formatting
       'src/**/*.test.{ts,tsx}',           // Frontend unit tests
       'server/**/*.test.ts',              // Backend unit tests
       'tests/integration/**/*.test.ts',   // Integration tests

@@ -16,12 +16,12 @@ vi.mock('../api/paymentMethodApi', () => ({
 import { tripApi } from '../api/tripApi';
 import { TransactionFormModal, transactionSummary } from '../components/TransactionFormModal';
 import { ElementDialog } from '../components/ElementDialog';
-import type { BookingTransaction } from '../types/trip';
+import { makeBookingTransaction } from '../test-utils/transactions';
 
-const txn: BookingTransaction = {
-  id: 't1', bookingId: 'b1', kind: 'payment', amountCash: 5, amountPoints: 2000, transactionDate: '2026-11-27',
-  notes: 'Fee breakdown', paymentMethodId: 'pm1', paymentMethodNickname: 'Southwest CC 1234', createdAt: '',
-};
+const txn = makeBookingTransaction({
+  id: 't1', amountCash: 5, amountPoints: 2000, transactionDate: '2026-11-27', notes: 'Fee breakdown',
+  paymentMethodId: 'pm1', paymentMethodNickname: 'Southwest CC 1234',
+});
 
 function renderModal(props: Partial<React.ComponentProps<typeof TransactionFormModal>> = {}) {
   const onClose = vi.fn();

@@ -4,6 +4,7 @@ import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
 import { Booking, TripElement, TripParticipant } from '../types/trip';
+import { makeBookingTransaction } from '../test-utils/transactions';
 
 vi.mock('../api/tripApi', () => ({
   tripApi: {
@@ -193,8 +194,8 @@ describe('BookingCard', () => {
   it('deletes a booking after confirming, naming its transactions', async () => {
     const user = userEvent.setup();
     api.listBookingTransactions.mockResolvedValue([
-      { id: 't1', bookingId: 'b1', amountCash: 400, amountPoints: 0, transactionDate: '2026-01-01', notes: null, createdAt: '' },
-      { id: 't2', bookingId: 'b1', amountCash: 12, amountPoints: 0, transactionDate: '2026-01-02', notes: null, createdAt: '' },
+      makeBookingTransaction({ id: 't1', amountCash: 400, cost: 400, transactionDate: '2026-01-01' }),
+      makeBookingTransaction({ id: 't2', amountCash: 12, cost: 12, transactionDate: '2026-01-02' }),
     ]);
     const { onBookingsChanged } = renderCard();
     await screen.findByText('$400.00');
