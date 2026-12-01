@@ -465,7 +465,7 @@ export class BookingRepository {
   async deleteBooking(id: string): Promise<void> {
     const db = await this.db;
     await withTransaction(db, async () => {
-      await db.run(`DELETE FROM booking_transactions WHERE booking_id = ?`, [id]);
+      await db.run(`DELETE FROM transactions WHERE booking_id = ?`, [id]);
       await db.run(`DELETE FROM booking_coupons WHERE booking_id = ?`, [id]);
       await db.run(`DELETE FROM booking_travelers WHERE booking_id = ?`, [id]);
       await db.run(`DELETE FROM booking_links WHERE booking_id = ?`, [id]);
@@ -535,7 +535,7 @@ export class BookingRepository {
       `SELECT COALESCE(SUM(amount_cash), 0) AS netCash, COALESCE(SUM(amount_points), 0) AS netPoints,
               COALESCE(SUM(CASE WHEN kind = 'refund' THEN -amount_cash ELSE 0 END), 0) AS refundedCash,
               COALESCE(SUM(CASE WHEN kind = 'refund' THEN -amount_points ELSE 0 END), 0) AS refundedPoints
-         FROM booking_transactions WHERE booking_id = ?`,
+         FROM transactions WHERE booking_id = ?`,
       [row.id]
     );
     const elementIds = elementRows.map((r: any) => r.elementId as string);

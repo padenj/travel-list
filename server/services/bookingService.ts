@@ -1,13 +1,13 @@
 import { getDb } from '../db';
 import { withTransaction } from '../utils/transaction';
 import { Booking, BookingRepository, CreateBookingInput } from '../repositories/bookingRepository';
-import { BookingTransactionRepository } from '../repositories/bookingTransactionRepository';
+import { TransactionRepository } from '../repositories/transactionRepository';
 import { FirstTransaction } from '../utils/firstTransaction';
 
 // Creates a booking and, optionally, its first payment in one DB transaction.
 export class BookingService {
   private bookings = new BookingRepository();
-  private transactions = new BookingTransactionRepository();
+  private transactions = new TransactionRepository();
 
   async createBooking(tripId: string, input: CreateBookingInput, first: FirstTransaction | null = null): Promise<Booking> {
     const db = await getDb();

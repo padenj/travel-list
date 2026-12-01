@@ -13,7 +13,8 @@ import { CancelInput, parseCancelInput } from '../utils/cancelInput';
 import { BookingService } from '../services/bookingService';
 import { parseFirstTransaction } from '../utils/firstTransaction';
 import { JourneyPriceInput, journeyDues, journeyPricesError, normalizeJourneyPrices, pruneJourneyPrices } from '../utils/journeyPrices';
-import { BookingTransactionRepository } from '../repositories/bookingTransactionRepository';
+import { pickTransactionInput, TransactionRepository } from '../repositories/transactionRepository';
+import { knownErrorStatus } from '../utils/httpErrors';
 import { PaymentMethodRepository } from '../repositories/paymentMethodRepository';
 import { FlightTravelerSeatRepository } from '../repositories/flightTravelerSeatRepository';
 import { authMiddleware } from '../middleware';
@@ -47,7 +48,7 @@ const tripElementRepository = new TripElementRepository();
 const tripElementConfirmationRepository = new TripElementConfirmationRepository();
 const tripParticipantRepository = new TripParticipantRepository();
 const bookingRepository = new BookingRepository();
-const bookingTransactionRepository = new BookingTransactionRepository();
+const transactionRepository = new TransactionRepository();
 const paymentMethodRepository = new PaymentMethodRepository();
 const flightTravelerSeatRepository = new FlightTravelerSeatRepository();
 const lodgingRoomRepository = new LodgingRoomRepository();
@@ -1129,8 +1130,6 @@ async function paymentMethodError(familyId: string, value: unknown, current: str
   return null;
 }
 
-const TRANSACTION_UPDATE_KEYS = ['amountCash', 'amountPoints', 'transactionDate', 'notes', 'paymentMethodId'] as const;
-
 // ===== Booking transactions =====
 
 tripRouter.get('/:tripId/bookings/:bookingId/transactions', authMiddleware, tripAccessMiddleware, async (req: Request, res: Response) => {
@@ -1139,12 +1138,18 @@ tripRouter.get('/:tripId/bookings/:bookingId/transactions', authMiddleware, trip
     if (!booking || booking.tripId !== req.trip!.id) {
       return res.status(404).json({ error: 'Booking not found' });
     }
-    const transactions = await bookingTransactionRepository.getTransactionsForBooking(req.params.bookingId);
+    const transactions = await transactionRepository.getTransactionsForBooking(req.params.bookingId);
     res.json(transactions);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch transactions' });
   }
 });
+
+// Sends a known error's message with its status, else 400 with the message (unchanged behaviour for these routes).
+function sendTransactionError(res: Response, error: unknown, fallback: string) {
+  const message = error instanceof Error ? error.message : fallback;
+  return res.status(knownErrorStatus(error) ?? 400).json({ error: message });
+}
 
 tripRouter.post('/:tripId/bookings/:bookingId/transactions', authMiddleware, tripAccessMiddleware, async (req: Request, res: Response) => {
   try {
@@ -1152,24 +1157,10 @@ tripRouter.post('/:tripId/bookings/:bookingId/transactions', authMiddleware, tri
     if (!booking || booking.tripId !== req.trip!.id) {
       return res.status(404).json({ error: 'Booking not found' });
     }
-    const { kind, amountCash, amountPoints, transactionDate, notes, paymentMethodId } = req.body;
-    if (kind !== undefined && kind !== 'payment' && kind !== 'refund') {
-      return res.status(400).json({ error: "kind must be 'payment' or 'refund'" });
-    }
-    const methodError = await paymentMethodError(req.trip!.family_id, paymentMethodId);
-    if (methodError) return res.status(400).json({ error: methodError });
-    const transaction = await bookingTransactionRepository.addTransaction(req.params.bookingId, {
-      kind,
-      amountCash,
-      amountPoints,
-      transactionDate,
-      notes,
-      paymentMethodId,
-    });
+    const transaction = await transactionRepository.addTransaction(req.params.bookingId, pickTransactionInput(req.body));
     res.status(201).json(transaction);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to add transaction';
-    res.status(400).json({ error: message });
+    sendTransactionError(res, error, 'Failed to add transaction');
   }
 });
 
@@ -1179,21 +1170,13 @@ tripRouter.patch('/:tripId/bookings/:bookingId/transactions/:id', authMiddleware
     if (!booking || booking.tripId !== req.trip!.id) {
       return res.status(404).json({ error: 'Booking not found' });
     }
-    const existing = await bookingTransactionRepository.getTransactionById(req.params.id);
+    const existing = await transactionRepository.getTransactionById(req.params.id);
     if (!existing || existing.bookingId !== req.params.bookingId) {
       return res.status(404).json({ error: 'Transaction not found' });
     }
-    const methodError = await paymentMethodError(req.trip!.family_id, req.body.paymentMethodId, existing.paymentMethodId);
-    if (methodError) return res.status(400).json({ error: methodError });
-    const updates: Record<string, unknown> = {};
-    for (const key of TRANSACTION_UPDATE_KEYS) {
-      if (Object.prototype.hasOwnProperty.call(req.body, key)) updates[key] = req.body[key];
-    }
-    const updated = await bookingTransactionRepository.updateTransaction(req.params.id, updates);
-    res.json(updated);
+    res.json(await transactionRepository.updateTransaction(req.params.id, pickTransactionInput(req.body)));
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to update transaction';
-    res.status(400).json({ error: message });
+    sendTransactionError(res, error, 'Failed to update transaction');
   }
 });
 
@@ -1203,11 +1186,11 @@ tripRouter.delete('/:tripId/bookings/:bookingId/transactions/:id', authMiddlewar
     if (!booking || booking.tripId !== req.trip!.id) {
       return res.status(404).json({ error: 'Booking not found' });
     }
-    const transactions = await bookingTransactionRepository.getTransactionsForBooking(req.params.bookingId);
+    const transactions = await transactionRepository.getTransactionsForBooking(req.params.bookingId);
     if (!transactions.some((transaction) => transaction.id === req.params.id)) {
       return res.status(404).json({ error: 'Transaction not found' });
     }
-    await bookingTransactionRepository.deleteTransaction(req.params.id);
+    await transactionRepository.deleteTransaction(req.params.id);
     res.status(204).send();
   } catch (error) {
     res.status(500).json({ error: 'Failed to delete transaction' });

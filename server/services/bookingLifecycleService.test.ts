@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { closeDb } from '../db';
 import { seedFamilyTrip } from '../test-utils/destinationFixtures';
 import { BookingRepository, BookingConflictError } from '../repositories/bookingRepository';
-import { BookingTransactionRepository } from '../repositories/bookingTransactionRepository';
+import { TransactionRepository } from '../repositories/transactionRepository';
 import { TripElementRepository } from '../repositories/tripElementRepository';
 import { TripParticipantRepository } from '../repositories/tripParticipantRepository';
 import { BookingLifecycleService, BookingStateError } from './bookingLifecycleService';
@@ -10,7 +10,7 @@ import { BookingLifecycleService, BookingStateError } from './bookingLifecycleSe
 describe('BookingLifecycleService', () => {
   let service: BookingLifecycleService;
   let bookings: BookingRepository;
-  let txns: BookingTransactionRepository;
+  let txns: TransactionRepository;
   let elements: TripElementRepository;
   let tripId: string;
   let out: string;
@@ -22,7 +22,7 @@ describe('BookingLifecycleService', () => {
     // Repositories cache the DB handle at construction, so build them per test.
     service = new BookingLifecycleService();
     bookings = new BookingRepository();
-    txns = new BookingTransactionRepository();
+    txns = new TransactionRepository();
     elements = new TripElementRepository();
     ({ tripId } = await seedFamilyTrip());
     out = (await elements.createElement(tripId, { elementType: 'flight', name: 'Out' })).id;

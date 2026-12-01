@@ -2,12 +2,12 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
 import { getDb, closeDb } from '../db';
 import { BookingRepository, BookingConflictError } from './bookingRepository';
-import { BookingTransactionRepository } from './bookingTransactionRepository';
+import { TransactionRepository } from './transactionRepository';
 import { TripParticipantRepository } from './tripParticipantRepository';
 
 describe('BookingRepository: status, journey prices, refunds', () => {
   let repo: BookingRepository;
-  let txns: BookingTransactionRepository;
+  let txns: TransactionRepository;
   let tripId: string;
   let out: string;
   let back: string;
@@ -18,7 +18,7 @@ describe('BookingRepository: status, journey prices, refunds', () => {
   beforeEach(async () => {
     const db = await getDb();
     repo = new BookingRepository();
-    txns = new BookingTransactionRepository();
+    txns = new TransactionRepository();
     const familyId = uuidv4();
     tripId = uuidv4();
     [out, back, hotel] = [uuidv4(), uuidv4(), uuidv4()];

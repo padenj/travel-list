@@ -436,20 +436,6 @@ const SCHEMAS = {
       FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE
     );
 
-    CREATE TABLE IF NOT EXISTS booking_transactions (
-      id TEXT PRIMARY KEY,
-      booking_id TEXT NOT NULL,
-      kind TEXT NOT NULL DEFAULT 'payment' CHECK (kind IN ('payment','refund')),
-      amount_cash DECIMAL NOT NULL DEFAULT 0,
-      amount_points INTEGER NOT NULL DEFAULT 0,
-      transaction_date TEXT NOT NULL,
-      notes TEXT,
-      payment_method_id TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
-      FOREIGN KEY (payment_method_id) REFERENCES payment_methods(id)
-    );
-
     CREATE TABLE IF NOT EXISTS loyalty_programs (
       id TEXT PRIMARY KEY,
       family_id TEXT NOT NULL,
@@ -641,7 +627,6 @@ const SCHEMAS = {
     CREATE INDEX IF NOT EXISTS idx_booking_links_element ON booking_links(element_id);
     CREATE INDEX IF NOT EXISTS idx_booking_travelers_participant ON booking_travelers(participant_id);
     CREATE INDEX IF NOT EXISTS idx_booking_journey_prices_element ON booking_journey_prices(element_id);
-    CREATE INDEX IF NOT EXISTS idx_booking_transactions_booking ON booking_transactions(booking_id);
     CREATE INDEX IF NOT EXISTS idx_payment_methods_family ON payment_methods(family_id);
     CREATE INDEX IF NOT EXISTS idx_loyalty_programs_family ON loyalty_programs(family_id);
     CREATE INDEX IF NOT EXISTS idx_expense_categories_family ON expense_categories(family_id);

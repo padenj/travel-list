@@ -195,9 +195,9 @@ describe('BookingRepository', () => {
       const booking = await repo.createBooking(tripId, { elementIds: [elementId], travelerIds: [participantAId] });
       const db = await getDb();
       await db.run(
-        `INSERT INTO booking_transactions (id, booking_id, amount_cash, transaction_date, created_at)
-         VALUES (?, ?, ?, ?, datetime('now'))`,
-        [uuidv4(), booking.id, 79, '2026-01-01']
+        `INSERT INTO transactions (id, trip_id, booking_id, kind, amount_cash, transaction_date, created_at)
+         VALUES (?, ?, ?, 'payment', ?, ?, datetime('now'))`,
+        [uuidv4(), tripId, booking.id, 79, '2026-01-01']
       );
 
       await repo.deleteBooking(booking.id);
@@ -205,7 +205,7 @@ describe('BookingRepository', () => {
       expect(await repo.getBookingById(booking.id)).toBeNull();
       const linkCount = await db.get(`SELECT COUNT(*) as count FROM booking_links WHERE booking_id = ?`, [booking.id]);
       const travelerCount = await db.get(`SELECT COUNT(*) as count FROM booking_travelers WHERE booking_id = ?`, [booking.id]);
-      const txnCount = await db.get(`SELECT COUNT(*) as count FROM booking_transactions WHERE booking_id = ?`, [booking.id]);
+      const txnCount = await db.get(`SELECT COUNT(*) as count FROM transactions WHERE booking_id = ?`, [booking.id]);
       expect(linkCount.count).toBe(0);
       expect(travelerCount.count).toBe(0);
       expect(txnCount.count).toBe(0);
@@ -267,14 +267,14 @@ describe('BookingRepository', () => {
       });
       const db = await getDb();
       await db.run(
-        `INSERT INTO booking_transactions (id, booking_id, amount_cash, transaction_date, created_at)
-         VALUES (?, ?, ?, ?, datetime('now', '-2 days'))`,
-        [uuidv4(), booking.id, 158, '2026-01-01']
+        `INSERT INTO transactions (id, trip_id, booking_id, kind, amount_cash, transaction_date, created_at)
+         VALUES (?, ?, ?, 'payment', ?, ?, datetime('now', '-2 days'))`,
+        [uuidv4(), tripId, booking.id, 158, '2026-01-01']
       );
       await db.run(
-        `INSERT INTO booking_transactions (id, booking_id, amount_cash, transaction_date, created_at)
-         VALUES (?, ?, ?, ?, datetime('now'))`,
-        [uuidv4(), booking.id, -20, '2026-02-01']
+        `INSERT INTO transactions (id, trip_id, booking_id, kind, amount_cash, transaction_date, created_at)
+         VALUES (?, ?, ?, 'refund', ?, ?, datetime('now'))`,
+        [uuidv4(), tripId, booking.id, -20, '2026-02-01']
       );
 
       const reloaded = await repo.getBookingById(booking.id);

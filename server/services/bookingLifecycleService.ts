@@ -1,7 +1,7 @@
 import { getDb } from '../db';
 import { withTransaction } from '../utils/transaction';
 import { Booking, BookingRepository, CreateBookingInput, UpdateBookingInput } from '../repositories/bookingRepository';
-import { BookingTransactionRepository } from '../repositories/bookingTransactionRepository';
+import { TransactionRepository } from '../repositories/transactionRepository';
 import { TripElementRepository } from '../repositories/tripElementRepository';
 import { BookingService } from './bookingService';
 import { CancelInput } from '../utils/cancelInput';
@@ -23,7 +23,7 @@ export type RebookBookingInput = Omit<CreateBookingInput, 'elementIds' | 'travel
 // Status changes on bookings. Each operation runs in one DB transaction.
 export class BookingLifecycleService {
   private bookings = new BookingRepository();
-  private transactions = new BookingTransactionRepository();
+  private transactions = new TransactionRepository();
   private elements = new TripElementRepository();
   private bookingService = new BookingService();
 

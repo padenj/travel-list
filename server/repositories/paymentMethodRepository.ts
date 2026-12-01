@@ -22,7 +22,7 @@ export class PaymentMethodError extends Error {
 
 const SELECT = `
   SELECT pm.id, pm.nickname, pm.archived_at as archivedAt, pm.is_cash as isCash, pm.created_at as createdAt, pm.updated_at as updatedAt,
-         (SELECT COUNT(*) FROM booking_transactions t WHERE t.payment_method_id = pm.id) as transactionCount
+         (SELECT COUNT(*) FROM transactions t WHERE t.payment_method_id = pm.id) as transactionCount
   FROM payment_methods pm`;
 
 function hydrate(row: any): PaymentMethod {
