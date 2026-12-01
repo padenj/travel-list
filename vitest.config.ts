@@ -104,6 +104,7 @@ export default defineConfig({
       'client/src/__tests__/LoyaltyProgramSelect.test.tsx', // Loyalty program picker
       'client/src/__tests__/transactionMath.test.ts', // Foreign amount / rate / USD calculation
       'client/src/__tests__/expenseFormat.test.ts', // Ledger formatting
+      'client/src/__tests__/transactionDraft.test.ts', // Transaction form draft, validation and payload
       'src/**/*.test.{ts,tsx}',           // Frontend unit tests
       'server/**/*.test.ts',              // Backend unit tests
       'tests/integration/**/*.test.ts',   // Integration tests
