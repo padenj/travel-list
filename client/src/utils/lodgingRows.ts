@@ -115,12 +115,12 @@ export function buildLodgingRows(elements: TripElement[], bookings: Booking[], d
     });
 }
 
-// Per stay: the amounts due if any are set, else the advertised total, else what was paid.
-export function lodgingTotals(elements: TripElement[], bookings: Booking[]): FlightTotals {
+// Per element (each owns one booking): the amounts due if any are set, else the advertised total, else what was paid.
+export function elementTotals(elements: TripElement[], bookings: Booking[], elementType: 'hotel' | 'activity'): FlightTotals {
   let cash = 0;
   let points = 0;
   for (const element of elements) {
-    if (element.elementType !== 'hotel') continue;
+    if (element.elementType !== elementType) continue;
     const b = stayBooking(element, bookings);
     if (!b || bookingStatus(b) !== 'booked') continue;
     const summary = paymentSummary(b);
@@ -136,7 +136,11 @@ export function lodgingTotals(elements: TripElement[], bookings: Booking[]): Fli
     }
   }
   cash = Math.round(cash * 100) / 100;
-  const hotelIds = new Set(elements.filter(e => e.elementType === 'hotel').map(e => e.id));
-  const paid = paidTotals(bookings, hotelIds);
+  const ids = new Set(elements.filter(e => e.elementType === elementType).map(e => e.id));
+  const paid = paidTotals(bookings, ids);
   return { cash, points, label: formatPrice(cash, points), ...paid, paidLabel: formatPaid(paid.paidCash, paid.paidPoints) };
+}
+
+export function lodgingTotals(elements: TripElement[], bookings: Booking[]): FlightTotals {
+  return elementTotals(elements, bookings, 'hotel');
 }

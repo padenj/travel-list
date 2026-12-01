@@ -72,15 +72,17 @@ export function validatePriceEntry(v: PriceEntryValue): string | null {
 
 type DueLineFields = Pick<BookingMoneyFields, 'dueAtBookingCash' | 'dueAtBookingPoints' | 'dueLaterCash' | 'dueLaterNotes'>;
 
-// "Total … · At booking … · At check-in … (note)"; empty when no due field is set.
-export function duesLine(d: DueLineFields, { withTotal = false }: { withTotal?: boolean } = {}): string {
+// "Total … · At booking … · At check-in … (note)"; empty when no due field is set. Activities pass their own `laterLabel`.
+export function duesLine(
+  d: DueLineFields, { withTotal = false, laterLabel = 'At check-in' }: { withTotal?: boolean; laterLabel?: string } = {},
+): string {
   const totals = dueTotals(d);
   if (!totals) return '';
   const atBooking = formatPrice(d.dueAtBookingCash, d.dueAtBookingPoints);
   return [
     withTotal ? `Total ${formatPrice(totals.cash, totals.points) || formatMoney(0)}` : '',
     atBooking ? `At booking ${atBooking}` : '',
-    d.dueLaterCash ? `At check-in ${formatMoney(d.dueLaterCash)}${d.dueLaterNotes ? ` (${d.dueLaterNotes})` : ''}` : '',
+    d.dueLaterCash ? `${laterLabel} ${formatMoney(d.dueLaterCash)}${d.dueLaterNotes ? ` (${d.dueLaterNotes})` : ''}` : '',
   ].filter(Boolean).join(' · ');
 }
 
