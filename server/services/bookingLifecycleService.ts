@@ -59,8 +59,9 @@ export class BookingLifecycleService {
       }
       for (const elementId of booking.elementIds) {
         const element = await this.elements.getElementById(elementId);
-        if (element?.elementType === 'hotel' && (await this.bookings.getBookingIdForElement(elementId))) {
-          throw new BookingStateError('This stay already has a booking', 409);
+        const type = element?.elementType;
+        if ((type === 'hotel' || type === 'activity') && (await this.bookings.getBookingIdForElement(elementId))) {
+          throw new BookingStateError(`This ${type === 'hotel' ? 'stay' : 'activity'} already has a booking`, 409);
         }
       }
       await this.bookings.assertNoTravelerConflicts(booking.tripId, booking.elementIds, booking.travelerIds, id);

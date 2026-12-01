@@ -210,9 +210,9 @@ tripRouter.post('/:tripId/flight-autofill', authMiddleware, tripAccessMiddleware
   }
 });
 
-const BOOKING_KIND_ERROR = 'A booking covers flights only, or exactly one stay';
+const BOOKING_KIND_ERROR = 'A booking covers flights only, one stay, or one activity';
 
-async function bookingKind(elementIds: string[]): Promise<'flight' | 'hotel' | 'invalid'> {
+async function bookingKind(elementIds: string[]): Promise<'flight' | 'hotel' | 'activity' | 'invalid'> {
   const types: string[] = [];
   for (const id of new Set(elementIds)) {
     const el = await tripElementRepository.getElementById(id);
@@ -221,6 +221,7 @@ async function bookingKind(elementIds: string[]): Promise<'flight' | 'hotel' | '
   }
   if (types.length > 0 && types.every(t => t === 'flight')) return 'flight';
   if (types.length === 1 && types[0] === 'hotel') return 'hotel';
+  if (types.length === 1 && types[0] === 'activity') return 'activity';
   return 'invalid';
 }
 
@@ -235,11 +236,12 @@ async function checkStayDestination(tripId: string, destinationId: unknown): Pro
 }
 
 const STAY_HAS_BOOKING = 'This stay already has a booking';
+const ACTIVITY_HAS_BOOKING = 'This activity already has a booking';
 
-// Stays own exactly one booking; returns an error if `elementId` is a stay already booked by another booking.
-async function stayBookingError(elementId: string, bookingId: string | null): Promise<string | null> {
+// Stays and activities own one active booking; returns an error if `elementId` is already booked by another booking.
+async function stayBookingError(elementId: string, bookingId: string | null, message = STAY_HAS_BOOKING): Promise<string | null> {
   const existing = await bookingRepository.getBookingIdForElement(elementId);
-  return existing && existing !== bookingId ? STAY_HAS_BOOKING : null;
+  return existing && existing !== bookingId ? message : null;
 }
 
 async function foreignTravelerError(tripId: string, travelerIds: unknown): Promise<string | null> {
@@ -772,6 +774,10 @@ tripRouter.post('/:tripId/bookings', authMiddleware, tripAccessMiddleware, async
       const stayError = await stayBookingError(elementIds[0], null);
       if (stayError) return res.status(400).json({ error: stayError });
     }
+    if (kind === 'activity') {
+      const activityError = await stayBookingError(elementIds[0], null, ACTIVITY_HAS_BOOKING);
+      if (activityError) return res.status(400).json({ error: activityError });
+    }
     const fieldsError = validateBookingFields(req.body);
     if (fieldsError) return res.status(400).json({ error: fieldsError });
     const { status, error: statusError } = parseCreateStatus(req.body);
@@ -891,9 +897,10 @@ tripRouter.post('/:tripId/bookings/:id/elements', authMiddleware, tripAccessMidd
     if ((await bookingKind([...booking.elementIds, elementId])) === 'invalid') {
       return res.status(400).json({ error: BOOKING_KIND_ERROR });
     }
-    if (element.elementType === 'hotel') {
-      const stayError = await stayBookingError(elementId, booking.id);
-      if (stayError) return res.status(400).json({ error: stayError });
+    if (element.elementType === 'hotel' || element.elementType === 'activity') {
+      const message = element.elementType === 'hotel' ? STAY_HAS_BOOKING : ACTIVITY_HAS_BOOKING;
+      const ownError = await stayBookingError(elementId, booking.id, message);
+      if (ownError) return res.status(400).json({ error: ownError });
     }
     await bookingRepository.linkElement(req.params.id, elementId);
     res.json(await bookingRepository.getBookingById(req.params.id));
@@ -1015,7 +1022,7 @@ async function lifecycleBookingError(
   if (body.travelerIds !== undefined) {
     if (!Array.isArray(body.travelerIds)) return { error: 'travelerIds must be an array' };
     if (kind === 'hotel') return { error: 'Stay travelers are set on rooms' };
-    if (body.travelerIds.length === 0) return { error: 'At least one travelerId is required' };
+    if (kind === 'flight' && body.travelerIds.length === 0) return { error: 'At least one travelerId is required' };
     if (body.travelerIds.some((id: unknown) => typeof id !== 'string')) return { error: 'travelerIds must be strings' };
     if (new Set(body.travelerIds).size !== body.travelerIds.length) return { error: 'travelerIds must not repeat' };
     const foreign = await findForeignBookingRef(tripId, [], body.travelerIds);
