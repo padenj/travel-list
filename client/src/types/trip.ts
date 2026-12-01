@@ -466,3 +466,18 @@ export interface SplitResult {
   destinations: TripDestination[];
   skippedCount: number;
 }
+
+export type SystemCategoryKey = 'flight' | 'lodging' | 'transit' | 'cash_withdrawal';
+
+export interface ExpenseCategory {
+  id: string;
+  name: string;
+  position: number;
+  /** Built-in (locked) categories have a key. */
+  systemKey: SystemCategoryKey | null;
+  archived: boolean;
+  /** Transactions plus bookings using the category. */
+  transactionCount: number;
+  createdAt: string;
+  updatedAt: string;
+}

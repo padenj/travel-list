@@ -29,6 +29,7 @@ describe('SplitRailLayout settings navigation', () => {
     renderAt('/settings/payment-methods', 'FamilyMember');
     expect(hrefs()).toContain('/settings/payment-methods');
     expect(hrefs()).toContain('/settings/loyalty-programs');
+    expect(hrefs()).toContain('/settings/expense-categories');
     expect(hrefs()).not.toContain('/settings/profile');
     expect(hrefs()).not.toContain('/settings/family');
     expect(hrefs()).not.toContain('/settings/security');
@@ -36,7 +37,7 @@ describe('SplitRailLayout settings navigation', () => {
 
   it('keeps every settings tab for family admins', () => {
     renderAt('/settings/profile', 'FamilyAdmin');
-    for (const path of ['/settings/profile', '/settings/family', '/settings/security', '/settings/payment-methods', '/settings/loyalty-programs']) {
+    for (const path of ['/settings/profile', '/settings/family', '/settings/security', '/settings/payment-methods', '/settings/loyalty-programs', '/settings/expense-categories']) {
       expect(hrefs()).toContain(path);
     }
   });

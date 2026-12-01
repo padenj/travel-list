@@ -204,5 +204,9 @@ Direct `fetch` uses (bypass `api.ts`):
   - client/src/components/LoyaltyProgramSelect.tsx
 - `loyaltyProgramApi.create`, `update`, `remove`: not used yet (follow-up tasks)
 
+### Expense categories (`client/src/api/expenseCategoryApi.ts`)
+- `expenseCategoryApi.list(true)`, `create`, `update`, `remove`:
+  - client/src/components/SettingsExpenseCategories.tsx
+
 ---
 Generated automatically.

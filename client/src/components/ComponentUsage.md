@@ -266,6 +266,12 @@ Family loyalty-program picker built on `CreatableAutocomplete`; a typed name tha
 
 Settings page to add, rename, archive/unarchive and delete (when unused) payment methods.
 
+### SettingsExpenseCategories
+**Used in:**
+  - `AppRoutes` (`/settings/expense-categories`)
+
+Settings page to add, rename, reorder, archive/unarchive and delete (when unused) expense categories; built-in categories are locked except for reordering.
+
 ### AddLodgingDialog
 **Used in:**
   - `pages/TripDetailPage.tsx`
