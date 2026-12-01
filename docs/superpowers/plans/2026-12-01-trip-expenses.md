@@ -18,7 +18,8 @@
 - `package.json` has `"type": "module"`, so migrations are **`.cjs`** files.
 - Run one test file: `npx vitest --run <path>`. Run everything: `npm test`.
 - **Client test files must be added to the explicit `include` list in `vitest.config.ts`** (root) or they will not run. Server tests (`server/**/*.test.ts`) are picked up automatically.
-- Type-check: `npx tsc -p server/tsconfig.json --noEmit` and `npx tsc -p client/tsconfig.json --noEmit`. The client config includes test files, so test fixtures must type-check too.
+- Type-check: `npx tsc -p tsconfig.build.json --noEmit` (server; there is no `server/tsconfig.json`; 0 errors at baseline) and `npx tsc -p client/tsconfig.json --noEmit` (includes test files, so fixtures must type-check too). The client check has **93 pre-existing errors** in unrelated files (`sw.ts`, `FamilyAdminPage.tsx`, `ManagePackingLists.tsx`, …), saved in `/tmp/te-baseline-client.txt`. "Expected: PASS" for the client check means **no new errors**: `npx tsc -p client/tsconfig.json --noEmit 2>&1 | grep 'error TS' | diff /tmp/te-baseline-client.txt - ` shows nothing new (if a file you edited already had a baseline error, e.g. `SplitRailLayout.tsx`, its line number may shift — compare the messages, not the line numbers).
+- **Form selects use `ResponsiveSelect`** (`client/src/components/ResponsiveSelect.tsx`, on `main` since the merge): Mantine `Select` on desktop, a native `<select>` on phones (≤ 48em). New single-value pickers inside forms (`ExpenseCategorySelect`, the currency picker) use it; toolbar filters and `MultiSelect` stay Mantine. Task 17 extends its props. Tests render with `renderWithMantine` (desktop by default; `setMobileViewport(true)` for the phone branch).
 - Server route tests use `makeTripApp()` from `server/__tests__/helpers/tripApp.ts`; call `vi.resetModules()` first and close the DB in `afterEach`.
 - Client component tests use `renderWithMantine` from `client/src/test-utils/renderWithMantine.tsx` and `vi.mock('../api/...')`.
 - Every commit message ends with the trailer:
@@ -76,6 +77,8 @@
 
 ### Task 0: Merge car rentals and activities, establish a green baseline
 
+> **Done (2026-12-01):** PRs #34 and #35 are merged to `main`; this branch was rebased onto `origin/main` (a3a8d14). Baseline: `npm test` 163 files / 1522 tests pass; server type-check clean; client type-check 93 pre-existing errors (see Conventions). Merged names match this plan. `main` also added `ResponsiveSelect` (native picker on phones) and switched `PaymentMethodSelect` to it; Task 11 replaces that component's body anyway.
+
 **Files:** whatever the merges touch.
 
 - [ ] **Step 1: Confirm both prerequisite branches are ready**
@@ -104,7 +107,7 @@ Resolve conflicts keeping both features. Known overlap (seen in a trial merge): 
 ```bash
 npm ci
 npm test 2>&1 | tail -20
-npx tsc -p server/tsconfig.json --noEmit 2>&1 | tail -5
+npx tsc -p tsconfig.build.json --noEmit 2>&1 | tail -5
 npx tsc -p client/tsconfig.json --noEmit 2>&1 | tail -5
 ```
 
@@ -2314,7 +2317,7 @@ Expected: no output.
 
 - [ ] **Step 9: Run the server tests and type-check**
 
-Run: `npx vitest --run server && npx tsc -p server/tsconfig.json --noEmit`
+Run: `npx vitest --run server && npx tsc -p tsconfig.build.json --noEmit`
 Expected: all PASS, no type errors. If an older route test asserted a precise 400 message for an unknown payment method on a booking transaction, it still passes — the messages are unchanged. If a test compares a whole transaction object with `toEqual` and fails only because of the new fields (`label`, `cost`, …), change it to `toMatchObject`.
 
 - [ ] **Step 10: Commit**
@@ -2568,7 +2571,7 @@ function sendBookingError(res: Response, error: unknown, fallback: string) {
 
 - [ ] **Step 7: Run the tests**
 
-Run: `npx vitest --run server && npx tsc -p server/tsconfig.json --noEmit`
+Run: `npx vitest --run server && npx tsc -p tsconfig.build.json --noEmit`
 Expected: PASS. Existing tests that expected "Unknown payment method" / "Payment method is archived" from these routes still get 400 with the same message, now from `RefError`.
 
 - [ ] **Step 8: Commit**
@@ -3000,7 +3003,7 @@ router.use('/loyalty-programs', loyaltyProgramRouter);
 
 - [ ] **Step 9: Run the tests**
 
-Run: `npx vitest --run server && npx tsc -p server/tsconfig.json --noEmit`
+Run: `npx vitest --run server && npx tsc -p tsconfig.build.json --noEmit`
 Expected: PASS.
 
 - [ ] **Step 10: Commit**
@@ -3786,7 +3789,7 @@ In the `CREATE TABLE IF NOT EXISTS bookings` statement delete the line `loyalty_
 
 - [ ] **Step 6: Run the server tests and type-check**
 
-Run: `npx vitest --run server && npx tsc -p server/tsconfig.json --noEmit`
+Run: `npx vitest --run server && npx tsc -p tsconfig.build.json --noEmit`
 Expected: PASS. Fix any server test that sent or read a booking's `loyaltyProgram` text by switching to `loyaltyProgramName` (send) / `loyaltyProgramName` (read). Element-level `loyaltyProgram` in `tripElementRepository.test.ts` is unrelated and stays.
 
 - [ ] **Step 7: Commit**
@@ -4427,7 +4430,7 @@ Append `'category_id'` to `cols` (after `'loyalty_program_id'`) and `categoryId`
 
 - [ ] **Step 4: Run the server tests and type-check**
 
-Run: `npx vitest --run server && npx tsc -p server/tsconfig.json --noEmit`
+Run: `npx vitest --run server && npx tsc -p tsconfig.build.json --noEmit`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -4915,14 +4918,41 @@ Add `'client/src/__tests__/ExpenseCategorySelect.test.tsx', // Category picker` 
 Run: `npx vitest --run client/src/__tests__/activityDraft.test.ts client/src/__tests__/ExpenseCategorySelect.test.tsx client/src/__tests__/ActivityForm.test.tsx`
 Expected: FAIL.
 
+- [ ] **Step 3a: Extend `client/src/components/ResponsiveSelect.tsx`**
+
+Add four optional props and pass them through (existing callers are unaffected):
+
+```tsx
+  required?: boolean;
+  error?: string | null;
+  /** Desktop only: clicking the selected option clears it (Mantine default true). */
+  allowDeselect?: boolean;
+  /** Desktop only, e.g. `{ zIndex: 400 }` inside a high modal. */
+  comboboxProps?: ComboboxProps;
+```
+
+(`import { ComboboxProps, NativeSelect, Select } from '@mantine/core';`.) Mobile branch: `<NativeSelect … required={required} error={error ?? undefined} />`. Desktop branch: `<Select … required={required} error={error ?? undefined} allowDeselect={allowDeselect} comboboxProps={comboboxProps} />`. Append to `client/src/__tests__/ResponsiveSelect.test.tsx`:
+
+```tsx
+  it('shows an error on both pickers', () => {
+    renderWithMantine(<ResponsiveSelect label="Category" data={data} value={null} onChange={vi.fn()} error="Choose a category" />);
+    expect(screen.getByText('Choose a category')).toBeTruthy();
+    cleanup();
+    setMobileViewport(true);
+    renderWithMantine(<ResponsiveSelect label="Category" data={data} value={null} onChange={vi.fn()} error="Choose a category" required />);
+    expect(screen.getByText('Choose a category')).toBeTruthy();
+    expect((screen.getByLabelText(/Category/) as HTMLSelectElement).required).toBe(true);
+  });
+```
+
 - [ ] **Step 3: Write `client/src/components/ExpenseCategorySelect.tsx`**
 
 ```tsx
 // client/src/components/ExpenseCategorySelect.tsx
 import { useEffect, useState } from 'react';
-import { Select } from '@mantine/core';
 import { ExpenseCategory } from '../types/trip';
 import { expenseCategoryApi } from '../api/expenseCategoryApi';
+import { ResponsiveSelect } from './ResponsiveSelect';
 
 interface ExpenseCategorySelectProps {
   value: string | null;
@@ -4956,11 +4986,10 @@ export function ExpenseCategorySelect({
     .map(c => ({ value: c.id, label: c.archived ? `${c.name} (archived)` : c.name }));
 
   return (
-    <Select
-      label={label} data={data} value={value} onChange={v => onChange(v)} error={error}
+    <ResponsiveSelect
+      label={label} data={data} value={value} onChange={onChange} error={error}
       clearable={clearable} required={required} allowDeselect={false}
       placeholder={clearable ? 'Uncategorized' : 'Choose a category'}
-      comboboxProps={{ withinPortal: true }}
     />
   );
 }
@@ -8188,7 +8217,8 @@ export function currencyOptions(current?: string | null): { value: string; label
 ```tsx
 // client/src/components/ForeignCurrencyFields.tsx
 import { useId } from 'react';
-import { Anchor, Group, Select, SimpleGrid, Stack, TextInput, UnstyledButton, Text } from '@mantine/core';
+import { Anchor, Group, SimpleGrid, Stack, TextInput, UnstyledButton, Text } from '@mantine/core';
+import { ResponsiveSelect } from './ResponsiveSelect';
 import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { MoneyDraft, clearForeign, hasForeignData } from '../utils/moneyDraft';
 import { TriadField, computedField, editTriad } from '../utils/transactionMath';
@@ -8237,7 +8267,7 @@ export function ForeignCurrencyFields({ value, onChange, defaultCurrency }: Fore
       {value.open && (
         <Stack gap="xs" id={`${uid}-panel`}>
           <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs">
-            <Select
+            <ResponsiveSelect
               label="Currency" searchable clearable data={currencyOptions(value.currency)} value={value.currency || null}
               onChange={v => set({ currency: v ?? '' })} comboboxProps={{ zIndex: 400 }}
             />
@@ -8279,7 +8309,7 @@ export function ForeignCurrencyFields({ value, onChange, defaultCurrency }: Fore
 }
 ```
 
-`comboboxProps={{ zIndex: 400 }}` keeps the currency dropdown above the modal (`zIndex={300}`).
+`comboboxProps={{ zIndex: 400 }}` keeps the currency dropdown above the modal (`zIndex={300}`). On phones `ResponsiveSelect` renders a native picker (no search), matching the other form selects.
 
 - [ ] **Step 5: Run the tests and type-check**
 
@@ -8941,7 +8971,7 @@ In `docs/superpowers/specs/2026-12-01-trip-expenses-design.md`:
 Run each and confirm the expected result before moving on:
 
 ```bash
-npx tsc -p server/tsconfig.json --noEmit     # no errors
+npx tsc -p tsconfig.build.json --noEmit     # no errors
 npx tsc -p client/tsconfig.json --noEmit     # no errors
 npm test                                     # all suites pass
 node server/migrations/run-migrations.cjs status   # 20261201_02_trip_transactions applied
