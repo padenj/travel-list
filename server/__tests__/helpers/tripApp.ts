@@ -62,6 +62,24 @@ export async function makeTripApp() {
     async paymentMethod(nickname = 'Visa - 1234'): Promise<string> {
       return (await request(app).post('/api/payment-methods').set('Authorization', auth).send({ nickname })).body.id;
     },
+    // Requests to `/api<path>` (not trip-relative). `as` overrides the Authorization header.
+    api: {
+      get: (path: string, as = auth) => request(app).get(`/api${path}`).set('Authorization', as),
+      post: (path: string, body: unknown = {}, as = auth) => request(app).post(`/api${path}`).set('Authorization', as).send(body as object),
+      patch: (path: string, body: unknown = {}, as = auth) => request(app).patch(`/api${path}`).set('Authorization', as).send(body as object),
+      del: (path: string, as = auth) => request(app).delete(`/api${path}`).set('Authorization', as),
+    },
+    // An Authorization header for an admin of a different family.
+    async otherFamilyAuth(): Promise<string> {
+      const familyId = `other-family-${Math.random().toString(36).slice(2)}`;
+      const userId = `other-user-${Math.random().toString(36).slice(2)}`;
+      await seed.db.run(`INSERT INTO families (id, name) VALUES (?, 'Other')`, [familyId]);
+      await seed.db.run(
+        `INSERT INTO users (id, name, username, role, familyId) VALUES (?, 'Zed', ?, 'FamilyAdmin', ?)`,
+        [userId, userId, familyId]
+      );
+      return `Bearer ${generateToken(await seed.db.get(`SELECT * FROM users WHERE id = ?`, [userId]))}`;
+    },
   };
   return t;
 }
