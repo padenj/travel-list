@@ -36,6 +36,22 @@ describe('payment method names on booking writes', () => {
     expect(await nicknames()).not.toContain('Amex Gold');
   });
 
+  it('rolls back a typed payment method when a later step of a rebook fails', async () => {
+    const booking = await t.post('/bookings', {
+      elementIds: [await t.flight()], travelerIds: [await t.traveler()], dueAtBookingCash: 100,
+      firstTransaction: { transactionDate: '2027-01-01' },
+    });
+    expect(booking.status).toBe(201);
+    const res = await t.post(`/bookings/${booking.body.id}/rebook`, {
+      cancel: { cancelledAt: '2027-01-02', refund: { amountCash: 40, paymentMethodName: 'Amex Gold' } },
+      booking: { dueAtBookingCash: 80, firstTransaction: { transactionDate: '2027-01-02', paymentMethodId: 'nope' } },
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('Unknown payment method');
+    expect(await nicknames()).not.toContain('Amex Gold');
+    expect((await t.get(`/bookings/${booking.body.id}`)).body.status).toBe('booked');
+  });
+
   it('rejects an unknown payment method id with 400', async () => {
     const res = await t.post('/bookings', {
       elementIds: [await t.flight()], travelerIds: [await t.traveler()], dueAtBookingCash: 100,
