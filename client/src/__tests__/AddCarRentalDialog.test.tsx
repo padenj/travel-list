@@ -11,6 +11,9 @@ vi.mock('../api/tripApi', () => ({ tripApi: { createElement: vi.fn(), createPart
 vi.mock('../api/paymentMethodApi', () => ({
   paymentMethodApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
 }));
+vi.mock('../api/loyaltyProgramApi', () => ({
+  loyaltyProgramApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
 
 const mom: TripParticipant = { id: 'p1', tripId: 't1', displayName: 'Mom', createdAt: '' };
 

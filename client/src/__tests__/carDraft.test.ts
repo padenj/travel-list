@@ -18,7 +18,7 @@ const car = (over: Partial<TripElement> = {}): TripElement => ({
   carRentalDetails: details(), bookingId: 'b1', ...over,
 });
 const booking: Booking = {
-  id: 'b1', tripId: 't1', confirmationNumber: 'R-1', advertisedPriceCash: 380, advertisedPricePoints: null, loyaltyProgram: null, notes: null,
+  id: 'b1', tripId: 't1', confirmationNumber: 'R-1', advertisedPriceCash: 380, advertisedPricePoints: null, loyaltyProgramId: null, notes: null,
   createdAt: '', updatedAt: '', elementIds: ['c1'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0, bookingSite: 'Expedia', dueLaterCash: 380,
 };
 const valid = () => ({ ...emptyCarDraft(), name: 'Hertz', pickupDate: '2027-03-01', returnDate: '2027-03-05' });

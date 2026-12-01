@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActionIcon, Alert, Badge, Button, Card, Group, Stack, Table, Text, TextInput } from '@mantine/core';
-import { IconArchive, IconArchiveOff, IconPencil, IconTrash } from '@tabler/icons-react';
+import { IconArchive, IconArchiveOff, IconLock, IconPencil, IconTrash } from '@tabler/icons-react';
 import { PaymentMethod } from '../types/trip';
 import { paymentMethodApi } from '../api/paymentMethodApi';
 
@@ -87,12 +87,13 @@ export default function SettingsPaymentMethods(): React.ReactElement {
                       <Group gap="xs">
                         <Text size="sm">{m.nickname}</Text>
                         {m.archived && <Badge size="xs" color="gray">Archived</Badge>}
+                        {m.isCash && <Badge size="xs" color="gray" leftSection={<IconLock size={10} />}>Built-in</Badge>}
                       </Group>
                     )}
                   </Table.Td>
                   <Table.Td><Text size="sm" c="dimmed">{countLabel(m.transactionCount)}</Text></Table.Td>
                   <Table.Td ta="right">
-                    {confirmingId === m.id ? (
+                    {m.isCash ? null : confirmingId === m.id ? (
                       <Group gap={4} justify="flex-end" wrap="nowrap">
                         <Text size="xs">Delete?</Text>
                         <Button size="compact-xs" color="red" onClick={async () => { await run(() => paymentMethodApi.remove(m.id)); setConfirmingId(null); }}>Confirm</Button>

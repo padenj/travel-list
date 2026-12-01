@@ -1,0 +1,114 @@
+// client/src/__tests__/ExpenseLedger.test.tsx
+/* @vitest-environment jsdom */
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { cleanup, screen, fireEvent, within } from '@testing-library/react';
+import { renderWithMantine, setMobileViewport } from '../test-utils/renderWithMantine';
+import { makeBookingTransaction, makeTransaction } from '../test-utils/transactions';
+import { ExpenseLedger } from '../components/ExpenseLedger';
+
+const rows = [
+  makeBookingTransaction({ id: 'b1', transactionDate: '2026-09-28', amountCash: 149.66, cost: 149.66, paymentMethodNickname: 'Amex 1001' }),
+  makeBookingTransaction({
+    id: 'b2', bookingId: 'b2', elementId: 'el-2', label: 'Hyatt House', transactionDate: '2026-09-28',
+    amountCash: 0, amountPoints: 25000, loyaltyProgramId: 'hy', loyaltyProgramName: 'World of Hyatt', cost: 0,
+  }),
+  makeTransaction({
+    id: 'e1', label: 'Café de Flore', item: 'Café de Flore', transactionDate: '2026-09-30', amountCash: 13.53,
+    foreignCurrency: 'EUR', foreignAmount: 12.5, exchangeRate: 1.0824, fxFeeCash: 0.41, cost: 13.94,
+    paymentMethodNickname: 'Visa 2002', notes: 'Lunch',
+  }),
+  makeTransaction({
+    id: 'w1', kind: 'withdrawal', label: 'ATM withdrawal', item: 'ATM withdrawal', categoryId: 'cw', categoryName: 'Cash withdrawal',
+    transactionDate: '2026-10-01', amountCash: 216.2, withdrawalMode: 'track', otherFeesCash: 5, otherFeesLabel: 'ATM fee', cost: 5,
+  }),
+  makeBookingTransaction({
+    id: 'r1', kind: 'refund', bookingId: 'b3', elementId: null, label: 'Southwest', categoryId: 'flight', categoryName: 'Flight',
+    transactionDate: '2026-10-02', amountCash: 50, cost: -50,
+  }),
+];
+
+function renderLedger(mobile = false) {
+  setMobileViewport(mobile);
+  const onOpen = vi.fn();
+  const onOpenBooking = vi.fn();
+  renderWithMantine(<ExpenseLedger rows={rows} onOpen={onOpen} onOpenBooking={onOpenBooking} />);
+  return { onOpen, onOpenBooking };
+}
+
+describe('ExpenseLedger — desktop', () => {
+  afterEach(() => { cleanup(); setMobileViewport(false); });
+
+  it('shows one row per transaction with the ledger columns', () => {
+    renderLedger();
+    const table = screen.getByRole('table', { name: 'Expenses' });
+    for (const h of ['Date', 'Item', 'Category', 'Amount', 'Payment method', 'Notes']) {
+      expect(within(table).getByRole('columnheader', { name: h })).toBeTruthy();
+    }
+    const cafe = screen.getByText('Café de Flore').closest('tr')!;
+    expect(within(cafe).getByText('9/30')).toBeTruthy();
+    expect(within(cafe).getByText('Food')).toBeTruthy();
+    expect(within(cafe).getByText('$13.94')).toBeTruthy();
+    expect(within(cafe).getByText('€12.50 @ 1.0824 = $13.53 + $0.41 FX fee')).toBeTruthy();
+    expect(within(cafe).getByText('Visa 2002')).toBeTruthy();
+    expect(within(cafe).getByText('Lunch')).toBeTruthy();
+  });
+
+  it('shows points as a chip without $0 and refunds as negative', () => {
+    renderLedger();
+    const hyatt = screen.getByText('Hyatt House').closest('tr')!;
+    expect(within(hyatt).getByText('25,000 World of Hyatt')).toBeTruthy();
+    expect(within(hyatt).queryByText('$0.00')).toBeNull();
+    const refund = screen.getByText('Southwest').closest('tr')!;
+    expect(within(refund).getByText('-$50.00')).toBeTruthy();
+    expect(within(refund).getByText('Refund')).toBeTruthy();
+  });
+
+  it('shows a tracked withdrawal as its fees with the cash struck through', () => {
+    renderLedger();
+    const atm = screen.getByText('ATM withdrawal').closest('tr')!;
+    expect(within(atm).getByText('$5.00')).toBeTruthy();
+    expect(within(atm).getByText('$216.20').style.textDecoration).toBe('line-through');
+    expect(within(atm).getByText(/tracking cash/)).toBeTruthy();
+    expect(within(atm).getByText('$216.20 + $5.00 ATM fee')).toBeTruthy();
+  });
+
+  it('marks booking rows and opens the booking without editing the row', () => {
+    const { onOpen, onOpenBooking } = renderLedger();
+    const hotel = screen.getByText('Coast Hotel').closest('tr')!;
+    expect(within(hotel).getByRole('img', { name: 'Booking' })).toBeTruthy();
+    fireEvent.click(within(hotel).getByRole('button', { name: 'Open booking' }));
+    expect(onOpenBooking).toHaveBeenCalledWith('el-1');
+    expect(onOpen).not.toHaveBeenCalled();
+    const refund = screen.getByText('Southwest').closest('tr')!;
+    expect(within(refund).queryByRole('button', { name: 'Open booking' })).toBeNull();
+  });
+
+  it('opens a row for editing when clicked', () => {
+    const { onOpen } = renderLedger();
+    fireEvent.click(screen.getByRole('button', { name: 'Café de Flore' }));
+    expect(onOpen).toHaveBeenCalledWith(rows[2]);
+  });
+
+  it('totals the rows with points per program in the footer', () => {
+    renderLedger();
+    const footer = screen.getByText('Total (5)').closest('tfoot')!;
+    expect(within(footer).getByText('$118.60')).toBeTruthy();
+    expect(within(footer).getByText('25,000 World of Hyatt')).toBeTruthy();
+  });
+});
+
+describe('ExpenseLedger — mobile', () => {
+  afterEach(() => { cleanup(); setMobileViewport(false); });
+
+  it('groups cards by day', () => {
+    const { onOpen } = renderLedger(true);
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByText('Mon, Sep 28')).toBeTruthy();
+    expect(screen.getByText('Wed, Sep 30')).toBeTruthy();
+    expect(screen.getAllByTestId('expense-card')).toHaveLength(5);
+    expect(screen.getByText('Food · Visa 2002 · Lunch')).toBeTruthy();
+    fireEvent.click(screen.getByText('Food · Visa 2002 · Lunch'));
+    expect(onOpen).toHaveBeenCalledWith(rows[2]);
+    expect(screen.getByText('Total (5)')).toBeTruthy();
+  });
+});

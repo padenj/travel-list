@@ -4,6 +4,7 @@ import { IconPencil, IconTrash } from '@tabler/icons-react';
 import { BookingTransaction, TransactionKind } from '../types/trip';
 import { tripApi } from '../api/tripApi';
 import { formatMoney } from '../utils/money';
+import { foreignLine, pointsLabel } from '../utils/expenseFormat';
 import { TransactionFormModal } from './TransactionFormModal';
 
 interface BookingTransactionListProps {
@@ -101,11 +102,14 @@ export function BookingTransactionList({ tripId, bookingId, addKind = 'payment',
                     <span>{t.transactionDate}</span>
                     {t.kind === 'refund' && <Badge size="xs" color="teal" variant="light">Refund</Badge>}
                   </Group>
+                  {foreignLine(t) && <Text size="xs" c="dimmed">{foreignLine(t)}</Text>}
                   {t.notes && <Text size="xs" c="dimmed" style={{ whiteSpace: 'pre-wrap' }}>{t.notes}</Text>}
                 </Table.Td>
                 <Table.Td>
                   {t.amountCash !== 0 && <span>{formatMoney(t.kind === 'refund' ? -t.amountCash : t.amountCash)}</span>}{' '}
-                  {t.amountPoints !== 0 && <span>{`${t.kind === 'refund' ? -t.amountPoints : t.amountPoints} pts`}</span>}
+                  {t.amountPoints !== 0 && (
+                    <span>{pointsLabel(t.kind === 'refund' ? -t.amountPoints : t.amountPoints, t.loyaltyProgramName)}</span>
+                  )}
                 </Table.Td>
                 <Table.Td c="dimmed">
                   {t.paymentMethodNickname && <div>{t.paymentMethodNickname}</div>}
@@ -137,6 +141,7 @@ export function BookingTransactionList({ tripId, bookingId, addKind = 'payment',
       <TransactionFormModal
         opened={modalOpen}
         tripId={tripId}
+        mode="booking"
         bookingId={bookingId}
         transaction={editingTransaction}
         kind={addKind}

@@ -27,6 +27,8 @@ import {
   IconUsers,
   IconShield,
   IconCreditCard,
+  IconAward,
+  IconTags,
   IconHelp,
   IconLogout,
   IconPlane,
@@ -63,6 +65,8 @@ const settingsTabs = [
   { id: 'family', label: 'Family', icon: IconUsers, path: '/settings/family' },
   { id: 'security', label: 'Security', icon: IconShield, path: '/settings/security' },
   { id: 'payment-methods', label: 'Payment methods', icon: IconCreditCard, path: '/settings/payment-methods' },
+  { id: 'loyalty-programs', label: 'Loyalty programs', icon: IconAward, path: '/settings/loyalty-programs' },
+  { id: 'expense-categories', label: 'Expense categories', icon: IconTags, path: '/settings/expense-categories' },
 ];
 
 export default function SplitRailLayout({ children, user, onLogout }: SplitRailLayoutProps): React.ReactElement {
@@ -92,10 +96,11 @@ export default function SplitRailLayout({ children, user, onLogout }: SplitRailL
 
   const canAccessSystemAdmin = user.role === 'SystemAdmin';
   const canAccessFamilyAdmin = user.role === 'SystemAdmin' || user.role === 'FamilyAdmin';
-  // Payment methods are shared by the whole family, so every member gets that settings page.
+  // Payment methods, loyalty programs and expense categories are shared by the whole family, so every member gets them.
+  const FAMILY_SETTINGS = new Set(['payment-methods', 'loyalty-programs', 'expense-categories']);
   const visibleSettingsTabs = canAccessFamilyAdmin
     ? settingsTabs
-    : settingsTabs.filter((tab) => tab.id === 'payment-methods');
+    : settingsTabs.filter((tab) => FAMILY_SETTINGS.has(tab.id));
   const settingsHome = visibleSettingsTabs[0].path;
 
   function getInitials(name?: string | null): string {
@@ -122,6 +127,8 @@ export default function SplitRailLayout({ children, user, onLogout }: SplitRailL
     if (path.startsWith('/settings/family')) return 'family';
     if (path.startsWith('/settings/security')) return 'security';
     if (path.startsWith('/settings/payment-methods')) return 'payment-methods';
+    if (path.startsWith('/settings/loyalty-programs')) return 'loyalty-programs';
+    if (path.startsWith('/settings/expense-categories')) return 'expense-categories';
     return 'profile';
   }
 

@@ -1,4 +1,5 @@
 import { Booking, LifecycleBookingPayload, TripElement } from '../types/trip';
+import { PickerValue, loyaltyProgramPayload, pickerFromId } from './pickerValue';
 import { DueAtBooking, FirstPaymentDraft, emptyFirstPayment, firstTransactionFor, toDues, validateFirstPayment } from './priceEntry';
 import { JourneyGridValue, gridDues, gridFromBooking, gridPayload, validateGrid } from './journeyPrices';
 import { StayDraft, stayDraftFromElement, stayPayload, validateStayDraft } from './stayDraft';
@@ -10,7 +11,7 @@ import { bookingTotal } from './bookingChain';
 export interface FlightBookingDraft {
   kind: 'flight';
   confirmationNumber: string;
-  loyaltyProgram: string;
+  loyaltyProgram: PickerValue;
   grid: JourneyGridValue;
   travelerIds: string[];
   first: FirstPaymentDraft;
@@ -46,7 +47,7 @@ export function newBookingDraft(booking: Booking, elements: TripElement[], { fre
   return {
     kind: 'flight',
     confirmationNumber: fresh ? '' : booking.confirmationNumber ?? '',
-    loyaltyProgram: booking.loyaltyProgram ?? '',
+    loyaltyProgram: pickerFromId(booking.loyaltyProgramId),
     grid: gridFromBooking(booking, journeyIds, booking.travelerIds),
     travelerIds: booking.travelerIds,
     first: emptyFirstPayment(),
@@ -89,7 +90,7 @@ export function newBookingPayload(d: NewBookingDraft): LifecycleBookingPayload {
   }
   return {
     confirmationNumber: d.confirmationNumber.trim() || null,
-    loyaltyProgram: d.loyaltyProgram.trim() || null,
+    ...loyaltyProgramPayload(d.loyaltyProgram),
     journeyPrices: gridPayload(d.grid),
     ...(firstTransaction ? { firstTransaction } : {}),
   };

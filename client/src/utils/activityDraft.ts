@@ -1,7 +1,8 @@
 // client/src/utils/activityDraft.ts
 import {
-  ActivityBookingPayload, ActivityKind, ActivitySourceType, Booking, DurationUnit, Refundability, TripElement,
+  ActivityBookingPayload, ActivityKind, ActivitySourceType, Booking, DurationUnit, ExpenseCategory, Refundability, TripElement,
 } from '../types/trip';
+import { PickerValue, loyaltyProgramPayload, pickerFromId } from './pickerValue';
 import { DueAtBooking, PriceEntryValue, emptyPriceEntry, fromDues, toDues, validatePriceEntry } from './priceEntry';
 import { JourneyGridValue, gridDues, gridFromBooking, gridPayload, syncGrid, validateGrid } from './journeyPrices';
 
@@ -30,6 +31,7 @@ export interface ActivityDraft {
   website: string;
   confirmationNumber: string;
   siteItineraryNumber: string;
+  loyaltyProgram: PickerValue;
   priceCash: string;
   pricePoints: string;
   rateNotes: string;
@@ -43,6 +45,9 @@ export interface ActivityDraft {
   cancelTime: string;
   cancellationPolicy: string;
   notes: string;
+  categoryId: string | null;
+  /** False while the category follows the kind's default (and isn't sent). */
+  categoryEdited: boolean;
 }
 
 const defaultUnit = (kind: ActivityKind): DurationUnit => (kind === 'tour' ? 'days' : 'hours');
@@ -55,9 +60,11 @@ export function emptyActivityDraft(kind: ActivityKind = 'ticket'): ActivityDraft
     kind, name: '', startDate: '', startTime: '', endDate: '', endTime: '', durationValue: '', durationUnit: defaultUnit(kind),
     locationName: '', address: '', quantity: '', quantityEdited: false, travelerIds: [],
     sourceType: null, bookingSite: '', website: '', confirmationNumber: '', siteItineraryNumber: '',
+    loyaltyProgram: null,
     priceCash: '', pricePoints: '', rateNotes: '', pricing: 'total',
     grid: syncGrid({ journeys: [], perTraveler: false }, [ACTIVITY_SELF], []),
     price: emptyPriceEntry(), refundability: null, cancelDate: '', cancelTime: '', cancellationPolicy: '', notes: '',
+    categoryId: null, categoryEdited: false,
   };
 }
 
@@ -76,6 +83,7 @@ export function draftFromActivity(element: TripElement, booking: Booking | null 
     quantity: str(a?.quantity), quantityEdited: true, travelerIds,
     sourceType: a?.sourceType ?? null, bookingSite: b?.bookingSite ?? '', website: a?.website ?? '',
     confirmationNumber: b?.confirmationNumber ?? '', siteItineraryNumber: b?.siteItineraryNumber ?? '',
+    loyaltyProgram: pickerFromId(b?.loyaltyProgramId),
     priceCash: str(b?.advertisedPriceCash), pricePoints: str(b?.advertisedPricePoints), rateNotes: b?.rateNotes ?? '',
     pricing: (b?.journeyPrices?.length ?? 0) > 0 ? 'perPerson' : 'total',
     grid: { ...fromBooking, journeys: fromBooking.journeys.map(j => ({ ...j, elementId: ACTIVITY_SELF })) },
@@ -83,6 +91,7 @@ export function draftFromActivity(element: TripElement, booking: Booking | null 
     refundability: b?.refundability ?? null,
     cancelDate: cancelBy.slice(0, 10), cancelTime: cancelBy.length > 10 ? cancelBy.slice(11, 16) : '',
     cancellationPolicy: b?.cancellationPolicy ?? '', notes: element.notes ?? '',
+    categoryId: b?.categoryId ?? null, categoryEdited: Boolean(b),
   };
 }
 
@@ -146,6 +155,7 @@ export function activityPayload(draft: ActivityDraft, planned: boolean) {
     bookingSite: blank(draft.bookingSite),
     confirmationNumber: blank(draft.confirmationNumber),
     siteItineraryNumber: blank(draft.siteItineraryNumber),
+    ...loyaltyProgramPayload(draft.loyaltyProgram),
     advertisedPriceCash: numOrNull(draft.priceCash),
     advertisedPricePoints: numOrNull(draft.pricePoints),
     rateNotes: blank(draft.rateNotes),
@@ -153,6 +163,7 @@ export function activityPayload(draft: ActivityDraft, planned: boolean) {
     cancelBy: draft.cancelDate ? (draft.cancelTime ? `${draft.cancelDate}T${draft.cancelTime}` : draft.cancelDate) : null,
     cancellationPolicy: blank(draft.cancellationPolicy),
     travelerIds: draft.travelerIds,
+    ...(draft.categoryEdited ? { categoryId: draft.categoryId } : {}),
   };
   if (!planned) {
     const dues = toDues(draft.price);
@@ -185,4 +196,15 @@ export function activityPayload(draft: ActivityDraft, planned: boolean) {
     },
     booking,
   };
+}
+
+// Matches the server's defaults (ACTIVITY_DEFAULT_CATEGORY): by name among active custom categories.
+const DEFAULT_CATEGORY_NAME: Record<ActivityKind, string> = {
+  ticket: 'Tickets', tour: 'Activities / Entertainment', reservation: 'Food',
+};
+
+export function shownCategoryId(draft: ActivityDraft, categories: Pick<ExpenseCategory, 'id' | 'name' | 'systemKey' | 'archived'>[]): string | null {
+  if (draft.categoryEdited) return draft.categoryId;
+  const name = DEFAULT_CATEGORY_NAME[draft.kind].toLowerCase();
+  return categories.find(c => !c.archived && !c.systemKey && c.name.toLowerCase() === name)?.id ?? null;
 }

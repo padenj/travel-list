@@ -143,3 +143,31 @@ describe('tripApi booking lifecycle', () => {
     }
   });
 });
+
+describe('tripApi trip transactions', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('lists, creates and updates trip transactions', async () => {
+    stubFetch(200, [{ id: 't1' }]);
+    expect(await tripApi.listTripTransactions('trip-1')).toEqual([{ id: 't1' }]);
+    expect(vi.mocked(fetch).mock.calls[0][0]).toBe('/api/trips/trip-1/transactions');
+
+    stubFetch(201, { id: 't2' });
+    await tripApi.createTripTransaction('trip-1', { kind: 'expense', item: 'Lunch', categoryId: 'food', amountCash: 10 });
+    const [url, init] = vi.mocked(fetch).mock.calls[0];
+    expect(url).toBe('/api/trips/trip-1/transactions');
+    expect(init).toMatchObject({ method: 'POST' });
+    expect(JSON.parse((init as RequestInit).body as string)).toMatchObject({ item: 'Lunch' });
+
+    stubFetch(200, { id: 't2' });
+    await tripApi.updateTripTransaction('trip-1', 't2', { notes: 'x' });
+    expect(vi.mocked(fetch).mock.calls[0][0]).toBe('/api/trips/trip-1/transactions/t2');
+  });
+
+  it('surfaces the server message when a delete fails', async () => {
+    stubFetch(404, { error: 'Transaction not found' });
+    await expect(tripApi.deleteTripTransaction('trip-1', 't9')).rejects.toThrow('Transaction not found');
+    stubFetch(204, undefined);
+    await expect(tripApi.deleteTripTransaction('trip-1', 't1')).resolves.toBeUndefined();
+  });
+});

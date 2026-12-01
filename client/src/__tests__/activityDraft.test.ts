@@ -1,9 +1,9 @@
 // client/src/__tests__/activityDraft.test.ts
 import { describe, it, expect } from 'vitest';
-import { Booking, TripElement } from '../types/trip';
+import { Booking, ExpenseCategory, TripElement } from '../types/trip';
 import {
   ACTIVITY_SELF, activityDues, activityPayload, draftFromActivity, emptyActivityDraft, setActivityKind, setActivityTravelers,
-  validateActivityDraft,
+  shownCategoryId, validateActivityDraft,
 } from '../utils/activityDraft';
 
 const filled = () => ({ ...emptyActivityDraft('ticket'), name: 'Hamilton', startDate: '2027-05-08' });
@@ -18,7 +18,7 @@ const element: TripElement = {
 };
 
 const booking: Booking = {
-  id: 'b1', tripId: 't', confirmationNumber: 'AE-1', advertisedPriceCash: 1600, advertisedPricePoints: null, loyaltyProgram: null,
+  id: 'b1', tripId: 't', confirmationNumber: 'AE-1', advertisedPriceCash: 1600, advertisedPricePoints: null, loyaltyProgramId: null,
   notes: null, createdAt: '', updatedAt: '', elementIds: ['a1'], travelerIds: ['dad', 'mom'], actualTotalCash: 0, actualTotalPoints: 0,
   status: 'booked', bookingSite: 'Alpaca', dueAtBookingCash: 1500, dueLaterCash: 100, dueLaterNotes: 'Tips',
   journeyPrices: [{ elementId: 'a1', priceCash: 750, pricePoints: null, travelerPrices: [] }],
@@ -26,6 +26,12 @@ const booking: Booking = {
 };
 
 describe('activityDraft', () => {
+  it('carries the loyalty program', () => {
+    const draft = { ...emptyActivityDraft(), loyaltyProgram: { id: 'lp1' } };
+    expect(activityPayload(draft, false).booking.loyaltyProgramId).toBe('lp1');
+    expect(emptyActivityDraft().loyaltyProgram).toBeNull();
+  });
+
   it('defaults the duration unit by kind', () => {
     expect(emptyActivityDraft('tour').durationUnit).toBe('days');
     expect(emptyActivityDraft('ticket').durationUnit).toBe('hours');
@@ -79,7 +85,7 @@ describe('activityDraft', () => {
         locationName: 'Theatre', address: null, quantity: 1, sourceType: 'website', website: null,
       },
       booking: {
-        bookingSite: 'Ticketmaster', confirmationNumber: 'TM-1', siteItineraryNumber: null, advertisedPriceCash: 200,
+        bookingSite: 'Ticketmaster', confirmationNumber: 'TM-1', siteItineraryNumber: null, loyaltyProgramId: null, advertisedPriceCash: 200,
         advertisedPricePoints: null, rateNotes: 'Row F', refundability: null, cancelBy: null, cancellationPolicy: null,
         travelerIds: ['dad'], dueAtBookingCash: 199, dueAtBookingPoints: null, dueLaterCash: null, dueLaterNotes: null, journeyPrices: [],
       },
@@ -132,5 +138,32 @@ describe('activityDraft', () => {
   it('starts an old activity with no details or booking', () => {
     const d = draftFromActivity({ ...element, activityDetails: null, notes: undefined }, null);
     expect(d).toMatchObject({ kind: 'ticket', startDate: '', pricing: 'total', travelerIds: [], notes: '' });
+  });
+
+  describe('category', () => {
+    const cats = [
+      { id: 'tickets', name: 'Tickets', systemKey: null, archived: false },
+      { id: 'fun', name: 'Activities / Entertainment', systemKey: null, archived: false },
+      { id: 'food', name: 'Food', systemKey: null, archived: true },
+      { id: 'gas', name: 'Gas', systemKey: null, archived: false },
+    ] as ExpenseCategory[];
+
+    it('shows the kind default until edited, and only sends an edited category', () => {
+      const draft = emptyActivityDraft('ticket');
+      expect(shownCategoryId(draft, cats)).toBe('tickets');
+      expect(shownCategoryId({ ...draft, kind: 'tour' }, cats)).toBe('fun');
+      expect(shownCategoryId({ ...draft, kind: 'reservation' }, cats)).toBeNull();
+      expect(activityPayload(draft, false).booking).not.toHaveProperty('categoryId');
+
+      const edited = { ...draft, categoryId: 'gas', categoryEdited: true };
+      expect(shownCategoryId(edited, cats)).toBe('gas');
+      expect(activityPayload(edited, false).booking.categoryId).toBe('gas');
+      expect(activityPayload({ ...draft, categoryId: null, categoryEdited: true }, false).booking.categoryId).toBeNull();
+    });
+
+    it('keeps an existing booking category', () => {
+      expect(draftFromActivity(element, { ...booking, categoryId: 'gas' })).toMatchObject({ categoryId: 'gas', categoryEdited: true });
+      expect(draftFromActivity(element, null)).toMatchObject({ categoryId: null, categoryEdited: false });
+    });
   });
 });

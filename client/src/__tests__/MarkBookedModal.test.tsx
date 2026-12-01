@@ -8,6 +8,9 @@ vi.mock('../api/tripApi', () => ({ tripApi: { markBooked: vi.fn() } }));
 vi.mock('../api/paymentMethodApi', () => ({
   paymentMethodApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
 }));
+vi.mock('../api/loyaltyProgramApi', () => ({
+  loyaltyProgramApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
 
 import { tripApi } from '../api/tripApi';
 import { MarkBookedModal } from '../components/MarkBookedModal';
@@ -15,7 +18,7 @@ import { todayLocal } from '../utils/priceEntry';
 
 const people: TripParticipant[] = [{ id: 'dad', tripId: 'trip-1', displayName: 'Dad', createdAt: '' }];
 const base = {
-  tripId: 'trip-1', advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '',
+  tripId: 'trip-1', advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgramId: null, notes: null, createdAt: '', updatedAt: '',
   status: 'planned' as const, actualTotalCash: 0, actualTotalPoints: 0,
 };
 const flight: TripElement = { id: 'out', tripId: 'trip-1', elementType: 'flight', name: 'MCI → SAN', sortPosition: 0, createdAt: '', updatedAt: '' };
@@ -45,7 +48,7 @@ describe('MarkBookedModal', () => {
     fireEvent.change(screen.getByLabelText('Confirmation number'), { target: { value: 'NEW1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Mark as booked' }));
     await waitFor(() => expect(tripApi.markBooked).toHaveBeenCalledWith('trip-1', 'b1', {
-      confirmationNumber: 'NEW1', loyaltyProgram: null,
+      confirmationNumber: 'NEW1', loyaltyProgramId: null,
       journeyPrices: [{ elementId: 'out', priceCash: 5.6, pricePoints: 12000 }],
       firstTransaction: { transactionDate: todayLocal(), paymentMethodId: null },
     }));

@@ -1,13 +1,15 @@
 // client/src/components/ActivityForm.tsx
 import { useState } from 'react';
 import { Button, Checkbox, Group, SegmentedControl, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core';
-import { ActivityKind, ActivitySourceType, DurationUnit, Refundability, TripParticipant } from '../types/trip';
-import { ActivityDraft, ActivityPricing, setActivityKind, setActivityTravelers, usesPerPerson } from '../utils/activityDraft';
+import { ActivityKind, ActivitySourceType, DurationUnit, ExpenseCategory, Refundability, TripParticipant } from '../types/trip';
+import { ActivityDraft, ActivityPricing, setActivityKind, setActivityTravelers, shownCategoryId, usesPerPerson } from '../utils/activityDraft';
 import {
   ACTIVITY_KIND_OPTIONS, ACTIVITY_SOURCE_OPTIONS, DUE_LATER_LABEL, DURATION_UNIT_OPTIONS, QUANTITY_LABEL, TITLE_PLACEHOLDER,
 } from '../utils/activityLabels';
 import { REFUNDABILITY_OPTIONS } from '../utils/lodging';
 import { PriceEntryValue } from '../utils/priceEntry';
+import { ExpenseCategorySelect } from './ExpenseCategorySelect';
+import { LoyaltyProgramSelect } from './LoyaltyProgramSelect';
 import { JourneyPriceGrid } from './JourneyPriceGrid';
 import { ResponsiveSelect } from './ResponsiveSelect';
 
@@ -37,6 +39,7 @@ function hasPrice(d: ActivityDraft): boolean {
 
 export function ActivityForm({ draft, onChange, participants, planned }: ActivityFormProps) {
   const [priceOpen, setPriceOpen] = useState(false);
+  const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const set = (patch: Partial<ActivityDraft>) => onChange({ ...draft, ...patch });
   const setPrice = (patch: Partial<PriceEntryValue>) => set({ price: { ...draft.price, ...patch } });
   const perPerson = usesPerPerson(draft);
@@ -103,8 +106,13 @@ export function ActivityForm({ draft, onChange, participants, planned }: Activit
         <TextInput label="Confirmation #" value={draft.confirmationNumber} onChange={e => set({ confirmationNumber: e.currentTarget.value })} />
         <TextInput label="Itinerary #" value={draft.siteItineraryNumber} onChange={e => set({ siteItineraryNumber: e.currentTarget.value })} />
       </SimpleGrid>
+      <LoyaltyProgramSelect value={draft.loyaltyProgram} onChange={v => set({ loyaltyProgram: v })} />
 
       <Heading>Price</Heading>
+      <ExpenseCategorySelect
+        clearable value={shownCategoryId(draft, categories)} onLoaded={setCategories}
+        onChange={id => set({ categoryId: id, categoryEdited: true })}
+      />
       {draft.kind === 'reservation' && <Text size="xs" c="dimmed">Leave blank if you'll pay on the day.</Text>}
       {priceHidden ? (
         <Group>

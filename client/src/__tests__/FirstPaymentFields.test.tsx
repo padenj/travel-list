@@ -13,7 +13,7 @@ vi.mock('../api/paymentMethodApi', () => ({
 import { FirstPaymentFields } from '../components/FirstPaymentFields';
 
 const draft: FirstPaymentDraft = {
-  enabled: true, transactionDate: '2027-01-05', paymentMethodId: null, amountCash: '', amountPoints: '', amountEdited: false,
+  enabled: true, transactionDate: '2027-01-05', paymentMethod: null, amountCash: '', amountPoints: '', amountEdited: false,
 };
 
 function Harness({ dues, onValue }: { dues: DueAtBooking; onValue?: (v: FirstPaymentDraft) => void }) {

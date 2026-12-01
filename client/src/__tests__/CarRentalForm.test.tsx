@@ -9,6 +9,10 @@ import { tripApi } from '../api/tripApi';
 import { CarDraft, emptyCarDraft } from '../utils/carDraft';
 import { TripDestination, TripParticipant } from '../types/trip';
 
+vi.mock('../api/loyaltyProgramApi', () => ({
+  loyaltyProgramApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
+
 vi.mock('../api/tripApi', () => ({ tripApi: { createParticipant: vi.fn() } }));
 
 const person = (id: string, displayName: string): TripParticipant => ({ id, tripId: 't1', displayName, createdAt: '' });

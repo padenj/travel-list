@@ -359,7 +359,8 @@ const SCHEMAS = {
       confirmation_number TEXT,
       advertised_price_cash DECIMAL,
       advertised_price_points INTEGER,
-      loyalty_program TEXT,
+      loyalty_program_id TEXT REFERENCES loyalty_programs(id),
+      category_id TEXT REFERENCES expense_categories(id),
       notes TEXT,
       booking_site TEXT,
       site_itinerary_number TEXT,
@@ -428,22 +429,60 @@ const SCHEMAS = {
       family_id TEXT NOT NULL,
       nickname TEXT NOT NULL,
       archived_at TEXT,
+      is_cash INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE
     );
 
-    CREATE TABLE IF NOT EXISTS booking_transactions (
+    CREATE TABLE IF NOT EXISTS loyalty_programs (
       id TEXT PRIMARY KEY,
-      booking_id TEXT NOT NULL,
-      kind TEXT NOT NULL DEFAULT 'payment' CHECK (kind IN ('payment','refund')),
+      family_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      archived_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS expense_categories (
+      id TEXT PRIMARY KEY,
+      family_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      position INTEGER NOT NULL DEFAULT 0,
+      system_key TEXT CHECK (system_key IN ('flight','lodging','transit','cash_withdrawal')),
+      archived_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS transactions (
+      id TEXT PRIMARY KEY,
+      trip_id TEXT NOT NULL,
+      booking_id TEXT,
+      kind TEXT NOT NULL CHECK (kind IN ('payment','refund','expense','withdrawal')),
+      item TEXT,
+      category_id TEXT,
       amount_cash DECIMAL NOT NULL DEFAULT 0,
       amount_points INTEGER NOT NULL DEFAULT 0,
+      loyalty_program_id TEXT,
       transaction_date TEXT NOT NULL,
       notes TEXT,
       payment_method_id TEXT,
+      foreign_currency TEXT,
+      foreign_amount DECIMAL,
+      exchange_rate DECIMAL,
+      fx_fee_cash DECIMAL NOT NULL DEFAULT 0,
+      other_fees_cash DECIMAL NOT NULL DEFAULT 0,
+      other_fees_label TEXT,
+      withdrawal_mode TEXT CHECK (withdrawal_mode IN ('track','spend')),
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE,
       FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
+      FOREIGN KEY (category_id) REFERENCES expense_categories(id),
+      FOREIGN KEY (loyalty_program_id) REFERENCES loyalty_programs(id),
       FOREIGN KEY (payment_method_id) REFERENCES payment_methods(id)
     );
 
@@ -587,8 +626,12 @@ const SCHEMAS = {
     CREATE INDEX IF NOT EXISTS idx_booking_links_element ON booking_links(element_id);
     CREATE INDEX IF NOT EXISTS idx_booking_travelers_participant ON booking_travelers(participant_id);
     CREATE INDEX IF NOT EXISTS idx_booking_journey_prices_element ON booking_journey_prices(element_id);
-    CREATE INDEX IF NOT EXISTS idx_booking_transactions_booking ON booking_transactions(booking_id);
     CREATE INDEX IF NOT EXISTS idx_payment_methods_family ON payment_methods(family_id);
+    CREATE INDEX IF NOT EXISTS idx_loyalty_programs_family ON loyalty_programs(family_id);
+    CREATE INDEX IF NOT EXISTS idx_expense_categories_family ON expense_categories(family_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_expense_categories_system ON expense_categories(family_id, system_key) WHERE system_key IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_transactions_trip ON transactions(trip_id);
+    CREATE INDEX IF NOT EXISTS idx_transactions_booking ON transactions(booking_id);
     CREATE INDEX IF NOT EXISTS idx_booking_coupons_booking ON booking_coupons(booking_id);
     CREATE INDEX IF NOT EXISTS idx_lodging_rooms_element ON lodging_rooms(element_id);
     CREATE INDEX IF NOT EXISTS idx_flight_traveler_seats_leg ON flight_traveler_seats(leg_id);

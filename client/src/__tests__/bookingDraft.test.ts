@@ -4,13 +4,13 @@ import { Booking } from '../types/trip';
 
 const booking = (over: Partial<Booking> = {}): Booking => ({
   id: 'b1', tripId: 't1', confirmationNumber: null, advertisedPriceCash: null, advertisedPricePoints: null,
-  loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '', elementIds: ['c1'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0, ...over,
+  loyaltyProgramId: null, notes: null, createdAt: '', updatedAt: '', elementIds: ['c1'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0, ...over,
 });
 
 describe('bookingDraft', () => {
   it('round-trips a booking', () => {
     const draft = bookingDraftFrom(booking({
-      bookingSite: 'Expedia', siteItineraryNumber: '72', confirmationNumber: 'R-1', loyaltyProgram: 'Gold',
+      bookingSite: 'Expedia', siteItineraryNumber: '72', confirmationNumber: 'R-1', loyaltyProgramId: 'lp1', loyaltyProgramName: 'Gold',
       advertisedPriceCash: 380, advertisedRateCash: 95, rateNotes: 'Unlimited miles',
       dueAtBookingCash: 0, dueLaterCash: 380, dueLaterNotes: 'Taxes',
       refundability: 'free', cancelBy: '2027-02-27T10:00', cancellationPolicy: 'Free until pickup',
@@ -18,12 +18,22 @@ describe('bookingDraft', () => {
     }));
     expect(draft).toMatchObject({ bookingSite: 'Expedia', rateCash: '95', priceCash: '380', cancelDate: '2027-02-27', cancelTime: '10:00' });
     expect(bookingPayload(draft)).toEqual({
-      bookingSite: 'Expedia', siteItineraryNumber: '72', confirmationNumber: 'R-1', loyaltyProgram: 'Gold',
+      bookingSite: 'Expedia', siteItineraryNumber: '72', confirmationNumber: 'R-1', loyaltyProgramId: 'lp1',
       advertisedRateCash: 95, advertisedRatePoints: null, advertisedPriceCash: 380, advertisedPricePoints: null, rateNotes: 'Unlimited miles',
       dueAtBookingCash: 0, dueAtBookingPoints: null, dueLaterCash: 380, dueLaterNotes: 'Taxes',
       refundability: 'free', cancelBy: '2027-02-27T10:00', cancellationPolicy: 'Free until pickup',
       coupons: [{ code: 'AAA', savingsCash: 20, savingsPoints: null, notes: null }],
     });
+  });
+
+  it('sends a typed loyalty program by name, and clears it when planned', () => {
+    const draft = { ...emptyBookingDraft(), loyaltyProgram: { name: 'Hyatt' } };
+    const payload = bookingPayload(draft);
+    expect(payload).toMatchObject({ loyaltyProgramName: 'Hyatt' });
+    expect(payload).not.toHaveProperty('loyaltyProgramId');
+    const planned = bookingPayload(draft, 'planned');
+    expect(planned.loyaltyProgramId).toBeNull();
+    expect(planned).not.toHaveProperty('loyaltyProgramName');
   });
 
   it('starts empty without a booking', () => {
