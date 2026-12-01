@@ -6,6 +6,7 @@ import { CAR_LABELS } from '../utils/bookingLabels';
 import { StayDraft } from '../utils/stayDraft';
 import { sortFlightsByDate } from '../utils/bookingCoverage';
 import { FirstPaymentFields } from './FirstPaymentFields';
+import { LoyaltyProgramSelect } from './LoyaltyProgramSelect';
 import { JourneyPriceGrid } from './JourneyPriceGrid';
 import { BookingSection, CancellationSection, PriceSection } from './BookingFields';
 
@@ -57,8 +58,7 @@ export function NewBookingFields({ value, onChange, elements, participants, prev
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
         <TextInput label="Confirmation number" value={current.confirmationNumber}
           onChange={e => onChange({ ...current, confirmationNumber: e.currentTarget.value })} />
-        <TextInput label="Loyalty program" value={current.loyaltyProgram}
-          onChange={e => onChange({ ...current, loyaltyProgram: e.currentTarget.value })} />
+        <LoyaltyProgramSelect value={current.loyaltyProgram} onChange={v => onChange({ ...current, loyaltyProgram: v })} />
       </SimpleGrid>
       {previousTotal && <Text size="xs" c="dimmed">{`Was ${previousTotal} total`}</Text>}
       <JourneyPriceGrid

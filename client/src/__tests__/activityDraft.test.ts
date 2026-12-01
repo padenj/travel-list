@@ -18,7 +18,7 @@ const element: TripElement = {
 };
 
 const booking: Booking = {
-  id: 'b1', tripId: 't', confirmationNumber: 'AE-1', advertisedPriceCash: 1600, advertisedPricePoints: null, loyaltyProgram: null,
+  id: 'b1', tripId: 't', confirmationNumber: 'AE-1', advertisedPriceCash: 1600, advertisedPricePoints: null, loyaltyProgramId: null,
   notes: null, createdAt: '', updatedAt: '', elementIds: ['a1'], travelerIds: ['dad', 'mom'], actualTotalCash: 0, actualTotalPoints: 0,
   status: 'booked', bookingSite: 'Alpaca', dueAtBookingCash: 1500, dueLaterCash: 100, dueLaterNotes: 'Tips',
   journeyPrices: [{ elementId: 'a1', priceCash: 750, pricePoints: null, travelerPrices: [] }],
@@ -26,6 +26,12 @@ const booking: Booking = {
 };
 
 describe('activityDraft', () => {
+  it('carries the loyalty program', () => {
+    const draft = { ...emptyActivityDraft(), loyaltyProgram: { id: 'lp1' } };
+    expect(activityPayload(draft, false).booking.loyaltyProgramId).toBe('lp1');
+    expect(emptyActivityDraft().loyaltyProgram).toBeNull();
+  });
+
   it('defaults the duration unit by kind', () => {
     expect(emptyActivityDraft('tour').durationUnit).toBe('days');
     expect(emptyActivityDraft('ticket').durationUnit).toBe('hours');
@@ -79,7 +85,7 @@ describe('activityDraft', () => {
         locationName: 'Theatre', address: null, quantity: 1, sourceType: 'website', website: null,
       },
       booking: {
-        bookingSite: 'Ticketmaster', confirmationNumber: 'TM-1', siteItineraryNumber: null, advertisedPriceCash: 200,
+        bookingSite: 'Ticketmaster', confirmationNumber: 'TM-1', siteItineraryNumber: null, loyaltyProgramId: null, advertisedPriceCash: 200,
         advertisedPricePoints: null, rateNotes: 'Row F', refundability: null, cancelBy: null, cancellationPolicy: null,
         travelerIds: ['dad'], dueAtBookingCash: 199, dueAtBookingPoints: null, dueLaterCash: null, dueLaterNotes: null, journeyPrices: [],
       },

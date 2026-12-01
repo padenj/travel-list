@@ -58,7 +58,7 @@ const participants: TripParticipant[] = [
 function makeBooking(extra: Partial<Booking> = {}): Booking {
   return {
     id: 'b1', tripId: 'trip-1', confirmationNumber: 'ABC123', advertisedPriceCash: 412, advertisedPricePoints: null,
-    loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '',
+    loyaltyProgramId: null, notes: null, createdAt: '', updatedAt: '',
     elementIds: ['el-1', 'el-2'], travelerIds: ['p1'], actualTotalCash: 0, actualTotalPoints: 0,
     ...extra,
   };
@@ -136,7 +136,7 @@ describe('BookingCard', () => {
     await user.click(screen.getByRole('button', { name: 'Save booking' }));
 
     await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith('trip-1', {
-      confirmationNumber: 'NEW1', loyaltyProgram: null, notes: null, status: 'booked',
+      confirmationNumber: 'NEW1', loyaltyProgramId: null, notes: null, status: 'booked',
       journeyPrices: [{ elementId: 'el-1', priceCash: null, pricePoints: null }],
       elementIds: ['el-1'], travelerIds: ['p2', 'p3'],
     }));

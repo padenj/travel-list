@@ -248,7 +248,11 @@ export interface Booking extends BookingMoneyFields {
   confirmationNumber: string | null;
   advertisedPriceCash: number | null;
   advertisedPricePoints: number | null;
-  loyaltyProgram: string | null;
+  loyaltyProgramId: string | null;
+  /** Optional so fixtures may omit it; the server always sends it. */
+  loyaltyProgramName?: string | null;
+  /** Activity bookings only. */
+  categoryId?: string | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;
@@ -278,7 +282,9 @@ export interface CreateBookingPayload extends BookingMoneyFields {
   confirmationNumber?: string | null;
   advertisedPriceCash?: number | null;
   advertisedPricePoints?: number | null;
-  loyaltyProgram?: string | null;
+  loyaltyProgramId?: string | null;
+  loyaltyProgramName?: string;
+  categoryId?: string | null;
   notes?: string | null;
   elementIds: string[];
   travelerIds: string[];

@@ -225,10 +225,10 @@ export function CarDetailsTab({
       )}
       {actual && <Section title="Actual car"><Text size="sm">{actual}</Text></Section>}
 
-      {(refs || booking?.loyaltyProgram) && (
+      {(refs || booking?.loyaltyProgramName) && (
         <Section title="Booking">
           {refs && <Text size="sm">{refs}</Text>}
-          {booking?.loyaltyProgram && <Text size="sm">{`Loyalty: ${booking.loyaltyProgram}`}</Text>}
+          {booking?.loyaltyProgramName && <Text size="sm">{`Loyalty: ${booking.loyaltyProgramName}`}</Text>}
         </Section>
       )}
       {price && <Section title="Price"><Text size="sm">{price}</Text></Section>}

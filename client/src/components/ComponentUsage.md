@@ -242,7 +242,10 @@ Searchable family payment-method picker with an inline "+ New payment method…"
 
 ### LoyaltyProgramSelect
 **Used in:**
-  - (not used yet; follow-up tasks add it to the booking and transaction forms)
+  - `BookingForm`
+  - `BookingSection` (in `BookingFields`)
+  - `NewBookingFields` (flight rebook / mark as booked)
+  - `ActivityForm`
 
 Family loyalty-program picker built on `CreatableAutocomplete`; a typed name that matches none is created when the form is saved. Loads archived programs too.
 

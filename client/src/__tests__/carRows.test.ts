@@ -17,7 +17,7 @@ const car = (id: string, name: string, over: Partial<CarRentalDetails> = {}, el:
 });
 const booking = (elementId: string, over: Partial<Booking> = {}): Booking => ({
   id: `b-${elementId}`, tripId: 't1', confirmationNumber: null, advertisedPriceCash: null, advertisedPricePoints: null,
-  loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '', elementIds: [elementId], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0, ...over,
+  loyaltyProgramId: null, notes: null, createdAt: '', updatedAt: '', elementIds: [elementId], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0, ...over,
 });
 const orlando: TripDestination = { id: 'd1', tripId: 't1', name: 'Orlando', color: '#f00', position: 0, packingListId: 'l1', memberIds: [] };
 

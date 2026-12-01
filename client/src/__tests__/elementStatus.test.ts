@@ -6,7 +6,7 @@ const el = (over: Partial<TripElement> = {}): TripElement => ({
   id: 'e1', tripId: 't', elementType: 'hotel', name: 'Casa', sortPosition: 0, createdAt: '', updatedAt: '', ...over,
 });
 const b = (status: Booking['status'], id = status ?? 'x'): Booking => ({
-  id, tripId: 't', confirmationNumber: null, advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null,
+  id, tripId: 't', confirmationNumber: null, advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgramId: null,
   notes: null, createdAt: '', updatedAt: '', elementIds: ['e1'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0, status,
 });
 

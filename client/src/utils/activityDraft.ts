@@ -2,6 +2,7 @@
 import {
   ActivityBookingPayload, ActivityKind, ActivitySourceType, Booking, DurationUnit, Refundability, TripElement,
 } from '../types/trip';
+import { PickerValue, loyaltyProgramPayload, pickerFromId } from './pickerValue';
 import { DueAtBooking, PriceEntryValue, emptyPriceEntry, fromDues, toDues, validatePriceEntry } from './priceEntry';
 import { JourneyGridValue, gridDues, gridFromBooking, gridPayload, syncGrid, validateGrid } from './journeyPrices';
 
@@ -30,6 +31,7 @@ export interface ActivityDraft {
   website: string;
   confirmationNumber: string;
   siteItineraryNumber: string;
+  loyaltyProgram: PickerValue;
   priceCash: string;
   pricePoints: string;
   rateNotes: string;
@@ -55,6 +57,7 @@ export function emptyActivityDraft(kind: ActivityKind = 'ticket'): ActivityDraft
     kind, name: '', startDate: '', startTime: '', endDate: '', endTime: '', durationValue: '', durationUnit: defaultUnit(kind),
     locationName: '', address: '', quantity: '', quantityEdited: false, travelerIds: [],
     sourceType: null, bookingSite: '', website: '', confirmationNumber: '', siteItineraryNumber: '',
+    loyaltyProgram: null,
     priceCash: '', pricePoints: '', rateNotes: '', pricing: 'total',
     grid: syncGrid({ journeys: [], perTraveler: false }, [ACTIVITY_SELF], []),
     price: emptyPriceEntry(), refundability: null, cancelDate: '', cancelTime: '', cancellationPolicy: '', notes: '',
@@ -76,6 +79,7 @@ export function draftFromActivity(element: TripElement, booking: Booking | null 
     quantity: str(a?.quantity), quantityEdited: true, travelerIds,
     sourceType: a?.sourceType ?? null, bookingSite: b?.bookingSite ?? '', website: a?.website ?? '',
     confirmationNumber: b?.confirmationNumber ?? '', siteItineraryNumber: b?.siteItineraryNumber ?? '',
+    loyaltyProgram: pickerFromId(b?.loyaltyProgramId),
     priceCash: str(b?.advertisedPriceCash), pricePoints: str(b?.advertisedPricePoints), rateNotes: b?.rateNotes ?? '',
     pricing: (b?.journeyPrices?.length ?? 0) > 0 ? 'perPerson' : 'total',
     grid: { ...fromBooking, journeys: fromBooking.journeys.map(j => ({ ...j, elementId: ACTIVITY_SELF })) },
@@ -146,6 +150,7 @@ export function activityPayload(draft: ActivityDraft, planned: boolean) {
     bookingSite: blank(draft.bookingSite),
     confirmationNumber: blank(draft.confirmationNumber),
     siteItineraryNumber: blank(draft.siteItineraryNumber),
+    ...loyaltyProgramPayload(draft.loyaltyProgram),
     advertisedPriceCash: numOrNull(draft.priceCash),
     advertisedPricePoints: numOrNull(draft.pricePoints),
     rateNotes: blank(draft.rateNotes),

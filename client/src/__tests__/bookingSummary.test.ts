@@ -5,7 +5,7 @@ import { bookingMoneyLine } from '../utils/bookingSummary';
 function booking(extra: Partial<Booking>): Booking {
   return {
     id: 'b1', tripId: 't', confirmationNumber: null, advertisedPriceCash: null, advertisedPricePoints: null,
-    loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '', elementIds: ['e1'], travelerIds: ['p1'], actualTotalCash: 0, actualTotalPoints: 0, ...extra,
+    loyaltyProgramId: null, notes: null, createdAt: '', updatedAt: '', elementIds: ['e1'], travelerIds: ['p1'], actualTotalCash: 0, actualTotalPoints: 0, ...extra,
   };
 }
 

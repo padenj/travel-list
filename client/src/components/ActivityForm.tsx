@@ -8,6 +8,7 @@ import {
 } from '../utils/activityLabels';
 import { REFUNDABILITY_OPTIONS } from '../utils/lodging';
 import { PriceEntryValue } from '../utils/priceEntry';
+import { LoyaltyProgramSelect } from './LoyaltyProgramSelect';
 import { JourneyPriceGrid } from './JourneyPriceGrid';
 import { ResponsiveSelect } from './ResponsiveSelect';
 
@@ -103,6 +104,7 @@ export function ActivityForm({ draft, onChange, participants, planned }: Activit
         <TextInput label="Confirmation #" value={draft.confirmationNumber} onChange={e => set({ confirmationNumber: e.currentTarget.value })} />
         <TextInput label="Itinerary #" value={draft.siteItineraryNumber} onChange={e => set({ siteItineraryNumber: e.currentTarget.value })} />
       </SimpleGrid>
+      <LoyaltyProgramSelect value={draft.loyaltyProgram} onChange={v => set({ loyaltyProgram: v })} />
 
       <Heading>Price</Heading>
       {draft.kind === 'reservation' && <Text size="xs" c="dimmed">Leave blank if you'll pay on the day.</Text>}

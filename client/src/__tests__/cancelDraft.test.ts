@@ -3,7 +3,7 @@ import { Booking } from '../types/trip';
 import { cancelDraftFor, cancelPayload, feeLine, validateCancelDraft } from '../utils/cancelDraft';
 
 const booking = (over: Partial<Booking> = {}): Booking => ({
-  id: 'b1', tripId: 't', confirmationNumber: 'ABC', advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null,
+  id: 'b1', tripId: 't', confirmationNumber: 'ABC', advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgramId: null,
   notes: null, createdAt: '', updatedAt: '', elementIds: ['e'], travelerIds: [], actualTotalCash: 480, actualTotalPoints: 15000, ...over,
 });
 const now = new Date(2027, 0, 5);

@@ -33,7 +33,7 @@ const element: TripElement = {
   carRentalDetails: details, bookingId: 'b1',
 };
 const booking: Booking = {
-  id: 'b1', tripId: 't1', confirmationNumber: 'R-1', advertisedPriceCash: 380, advertisedPricePoints: null, loyaltyProgram: 'Gold Plus',
+  id: 'b1', tripId: 't1', confirmationNumber: 'R-1', advertisedPriceCash: 380, advertisedPricePoints: null, loyaltyProgramId: 'lp1', loyaltyProgramName: 'Gold Plus',
   notes: null, createdAt: '', updatedAt: '', elementIds: ['c1'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0,
   bookingSite: 'Expedia', siteItineraryNumber: '72', advertisedRateCash: 95, rateNotes: 'Unlimited miles',
   dueLaterCash: 380, dueLaterNotes: 'Taxes at the counter', refundability: 'free', cancelBy: '2027-02-27',

@@ -37,7 +37,7 @@ const element: TripElement = {
 };
 
 const booking = (over: Partial<Booking> = {}): Booking => ({
-  id: 'b1', tripId: 't1', confirmationNumber: 'TM-1', advertisedPriceCash: 400, advertisedPricePoints: null, loyaltyProgram: null,
+  id: 'b1', tripId: 't1', confirmationNumber: 'TM-1', advertisedPriceCash: 400, advertisedPricePoints: null, loyaltyProgramId: null,
   notes: null, createdAt: '', updatedAt: '', elementIds: ['a1'], travelerIds: ['dad', 'mom'], actualTotalCash: 0, actualTotalPoints: 0,
   status: 'booked', bookingSite: 'Ticketmaster', rateNotes: 'Row F', dueAtBookingCash: 398, ...over,
 });

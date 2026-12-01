@@ -4,6 +4,8 @@ import { Booking, TripElement, TripParticipant } from '../types/trip';
 import { tripApi } from '../api/tripApi';
 import { FirstPaymentFields } from './FirstPaymentFields';
 import { JourneyPriceGrid } from './JourneyPriceGrid';
+import { LoyaltyProgramSelect } from './LoyaltyProgramSelect';
+import { PickerValue, loyaltyProgramPayload, pickerFromId } from '../utils/pickerValue';
 import { emptyFirstPayment, firstTransactionFor, validateFirstPayment } from '../utils/priceEntry';
 import { formatPrice } from '../utils/flightRows';
 import { bookingTotal } from '../utils/bookingChain';
@@ -41,7 +43,7 @@ export function BookingForm({
   const [status, setStatus] = useState<CreateStatus>('booked');
   const planned = booking ? booking.status === 'planned' : status === 'planned';
   const [confirmationNumber, setConfirmationNumber] = useState(booking?.confirmationNumber ?? '');
-  const [loyaltyProgram, setLoyaltyProgram] = useState(booking?.loyaltyProgram ?? '');
+  const [loyaltyProgram, setLoyaltyProgram] = useState<PickerValue>(() => pickerFromId(booking?.loyaltyProgramId));
   const [grid, setGrid] = useState<JourneyGridValue>(() => gridFromBooking(booking, booking?.elementIds ?? [], booking?.travelerIds ?? []));
   const [firstPayment, setFirstPayment] = useState(() => emptyFirstPayment());
   const [notes, setNotes] = useState(booking?.notes ?? '');
@@ -101,7 +103,7 @@ export function BookingForm({
       }
       const payload = {
         confirmationNumber: planned && !booking ? null : confirmationNumber.trim() || null,
-        loyaltyProgram: loyaltyProgram.trim() || null,
+        ...loyaltyProgramPayload(loyaltyProgram),
         notes: notes.trim() || null,
         ...(sendPrices ? { journeyPrices: gridPayload(priced) } : {}),
         elementIds,
@@ -132,7 +134,7 @@ export function BookingForm({
       )}
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
         {!planned && <TextInput label="Confirmation number" value={confirmationNumber} onChange={e => setConfirmationNumber(e.currentTarget.value)} />}
-        <TextInput label="Loyalty program" value={loyaltyProgram} onChange={e => setLoyaltyProgram(e.currentTarget.value)} />
+        <LoyaltyProgramSelect value={loyaltyProgram} onChange={setLoyaltyProgram} />
       </SimpleGrid>
       <Textarea mt="xs" label="Notes" autosize minRows={1} value={notes} onChange={e => setNotes(e.currentTarget.value)} />
 

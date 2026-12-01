@@ -20,7 +20,7 @@ vi.mock('../api/paymentMethodApi', () => ({
 
 const element: TripElement = { id: 'c1', tripId: 't1', elementType: 'car_rental', name: 'Hertz', sortPosition: 0, createdAt: '', updatedAt: '' };
 const booking: Booking = {
-  id: 'b1', tripId: 't1', confirmationNumber: 'R-1', advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null,
+  id: 'b1', tripId: 't1', confirmationNumber: 'R-1', advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgramId: null,
   notes: null, createdAt: '', updatedAt: '', elementIds: ['c1'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0,
 };
 
