@@ -273,3 +273,81 @@ describe('TransactionFormModal — trip mode', () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
   });
 });
+
+describe('TransactionFormModal — foreign currency & fees', () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => cleanup());
+
+  const eurLunch = makeTransaction({
+    id: 'old', transactionDate: '2026-09-28', foreignCurrency: 'EUR', foreignAmount: 10, exchangeRate: 1.08, amountCash: 10.8, cost: 10.8,
+  });
+  const eurWithdrawal = makeTransaction({
+    id: 'w1', kind: 'withdrawal', item: 'ATM withdrawal', label: 'ATM withdrawal', transactionDate: '2026-09-29', withdrawalMode: 'track',
+    foreignCurrency: 'EUR', foreignAmount: 200, exchangeRate: 1.081, amountCash: 216.2, otherFeesCash: 5, cost: 5,
+  });
+  const openPanel = () => fireEvent.click(screen.getByRole('button', { name: /Foreign currency & fees/ }));
+
+  it('adds a foreign expense: USD from amount × rate, fees in the total', async () => {
+    (tripApi.createTripTransaction as any).mockResolvedValue({});
+    renderModal({ mode: 'trip', bookingId: undefined, tripTransactions: [eurLunch] });
+    fireEvent.change(await screen.findByLabelText(/Item \/ merchant/), { target: { value: 'Café de Flore' } });
+    await pickOption('Category', 'Food');
+    openPanel();
+    expect(screen.getByLabelText('Rate (USD per EUR)')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Foreign amount'), { target: { value: '12.50' } });
+    fireEvent.change(screen.getByLabelText('Rate (USD per EUR)'), { target: { value: '1.0824' } });
+    const usd = screen.getByLabelText('Amount (USD)') as HTMLInputElement;
+    expect(usd.value).toBe('13.53');
+    expect(usd.getAttribute('data-computed')).toBe('true');
+    expect(screen.getByText('= €12.50 × 1.0824')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('FX fee (USD)'), { target: { value: '0.41' } });
+    expect(screen.getByText('Total cost $13.94 = $13.53 + $0.41 FX fee')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+    await waitFor(() => expect(tripApi.createTripTransaction).toHaveBeenCalledWith('trip-1', expect.objectContaining({
+      amountCash: 13.53, foreignCurrency: 'EUR', foreignAmount: 12.5, exchangeRate: 1.0824, fxFeeCash: 0.41, otherFeesCash: 0,
+    })));
+  });
+
+  it('opens the panel when editing a foreign row; a new USD amount recomputes the rate', async () => {
+    (tripApi.updateTripTransaction as any).mockResolvedValue({});
+    renderModal({
+      mode: 'trip', bookingId: undefined,
+      transaction: makeTransaction({ amountCash: 13.53, foreignCurrency: 'EUR', foreignAmount: 12.5, exchangeRate: 1.0824, cost: 13.53 }),
+    });
+    expect(((await screen.findByLabelText('Foreign amount')) as HTMLInputElement).value).toBe('12.5');
+    fireEvent.change(screen.getByLabelText('Amount (USD)'), { target: { value: '14' } });
+    expect((screen.getByLabelText(/Rate \(USD per EUR\)/) as HTMLInputElement).value).toBe('1.12');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(tripApi.updateTripTransaction).toHaveBeenCalledWith('trip-1', 't1', expect.objectContaining({
+      amountCash: 14, foreignAmount: 12.5, exchangeRate: 1.12,
+    })));
+  });
+
+  it('uses the tracked withdrawal rate for cash spent in that currency', async () => {
+    renderModal({ mode: 'trip', bookingId: undefined, tripTransactions: [eurLunch, eurWithdrawal] });
+    await pickOption('Payment method', 'Cash');
+    openPanel();
+    expect((screen.getByLabelText('Rate (USD per EUR)') as HTMLInputElement).value).toBe('1.081');
+    fireEvent.change(screen.getByLabelText('Foreign amount'), { target: { value: '30' } });
+    expect((screen.getByLabelText('Amount (USD)') as HTMLInputElement).value).toBe('32.43');
+  });
+
+  it('shows the withdrawal fee as the total cost of tracked cash', async () => {
+    renderModal({ mode: 'trip', bookingId: undefined, kind: 'withdrawal' });
+    fireEvent.change(await screen.findByLabelText('Amount (USD)'), { target: { value: '216.20' } });
+    openPanel();
+    fireEvent.change(screen.getByLabelText('Other fees (USD)'), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText('Other fee label'), { target: { value: 'ATM fee' } });
+    expect(screen.getByText('Total cost $5.00 = $5.00 ATM fee')).toBeTruthy();
+  });
+
+  it('rejects foreign details without a currency (booking mode)', async () => {
+    renderModal();
+    fireEvent.change(await screen.findByLabelText('Amount (cash)'), { target: { value: '10' } });
+    openPanel();
+    fireEvent.change(screen.getByLabelText('Foreign amount'), { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add transaction' }));
+    expect(await screen.findByText('Enter the currency, foreign amount and rate, or clear them')).toBeTruthy();
+    expect(tripApi.addBookingTransaction).not.toHaveBeenCalled();
+  });
+});

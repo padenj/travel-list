@@ -4,16 +4,19 @@ import {
   Alert, Button, Group, Modal, Radio, SegmentedControl, SimpleGrid, Stack, Text, TextInput, Textarea,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { TransactionKind, TripTransaction, WithdrawalMode } from '../types/trip';
+import { PaymentMethod, TransactionKind, TripTransaction, WithdrawalMode } from '../types/trip';
 import { tripApi } from '../api/tripApi';
 import { formatMoney } from '../utils/money';
-import { editTriad } from '../utils/transactionMath';
+import { computedField, editTriad, round2 } from '../utils/transactionMath';
+import { formatCurrency } from '../utils/expenseFormat';
+import { cashWithdrawalRate, defaultForeignCurrency } from '../utils/foreignDefaults';
 import {
   TransactionDraft, draftFromTransaction, isBookingKind, newTransactionDraft, setDraftKind, transactionDraftError, transactionPayload,
 } from '../utils/transactionDraft';
 import { PaymentMethodSelect } from './PaymentMethodSelect';
 import { LoyaltyProgramSelect } from './LoyaltyProgramSelect';
 import { ExpenseCategorySelect } from './ExpenseCategorySelect';
+import { ForeignCurrencyFields } from './ForeignCurrencyFields';
 import { useReportNestedModal } from '../contexts/NestedModalContext';
 
 interface TransactionFormModalProps {
@@ -27,6 +30,8 @@ interface TransactionFormModalProps {
   transaction: TripTransaction | null;
   /** Kind for a new transaction; an edited one keeps its own. Defaults: payment (booking), expense (trip). */
   kind?: TransactionKind;
+  /** The trip's ledger, for the default currency and the cash rate. */
+  tripTransactions?: TripTransaction[];
   onClose: () => void;
   onSaved: () => void;
 }
@@ -59,13 +64,32 @@ const KIND_OPTIONS = [
   { label: 'Cash withdrawal', value: 'withdrawal' },
 ];
 
-export function TransactionFormModal({ opened, tripId, mode, bookingId, transaction, kind, onClose, onSaved }: TransactionFormModalProps) {
+const NO_ROWS: TripTransaction[] = [];
+
+// "Total cost $13.94 = $13.53 + $0.41 FX fee"; null when there are no fees.
+function totalCostLine(d: TransactionDraft): string | null {
+  const fx = Number(d.money.fxFee) || 0;
+  const other = Number(d.money.otherFees) || 0;
+  if (fx <= 0 && other <= 0) return null;
+  const tracked = d.kind === 'withdrawal' && d.withdrawalMode === 'track';
+  const base = tracked ? 0 : Number(d.money.triad.usd) || 0;
+  const parts: string[] = [];
+  if (!tracked) parts.push(formatMoney(base));
+  if (fx > 0) parts.push(`${formatMoney(fx)} FX fee`);
+  if (other > 0) parts.push(`${formatMoney(other)} ${d.money.otherFeesLabel.trim() || 'other fees'}`);
+  return `Total cost ${formatMoney(round2(base + fx + other))} = ${parts.join(' + ')}`;
+}
+
+export function TransactionFormModal({
+  opened, tripId, mode, bookingId, transaction, kind, tripTransactions = NO_ROWS, onClose, onSaved,
+}: TransactionFormModalProps) {
   const isMobile = Boolean(useMediaQuery('(max-width: 48em)'));
   const newKind = kind ?? (mode === 'trip' ? 'expense' : 'payment');
   const [draft, setDraft] = useState<TransactionDraft>(() => (transaction ? draftFromTransaction(transaction) : newTransactionDraft(newKind)));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [cashMethodId, setCashMethodId] = useState<string | null>(null);
   const uid = useId();
   useReportNestedModal(opened);
 
@@ -77,6 +101,15 @@ export function TransactionFormModal({ opened, tripId, mode, bookingId, transact
     }
   }, [opened, transaction, newKind]);
 
+  // Cash spent in a currency withdrawn on this trip defaults to that withdrawal's rate.
+  const payingCash = Boolean(cashMethodId && draft.paymentMethod && 'id' in draft.paymentMethod && draft.paymentMethod.id === cashMethodId);
+  useEffect(() => {
+    if (!payingCash || draft.kind === 'withdrawal' || draft.money.triad.rate.trim()) return;
+    const rate = cashWithdrawalRate(tripTransactions, draft.money.currency);
+    if (rate === null) return;
+    setDraft(prev => ({ ...prev, money: { ...prev.money, triad: editTriad(prev.money.triad, 'rate', String(rate)) } }));
+  }, [payingCash, draft.kind, draft.money.currency, draft.money.triad.rate, tripTransactions]);
+
   const set = (patch: Partial<TransactionDraft>) => setDraft(prev => ({ ...prev, ...patch }));
   const setUsd = (value: string) => setDraft(prev => ({ ...prev, money: { ...prev.money, triad: editTriad(prev.money.triad, 'usd', value) } }));
 
@@ -86,6 +119,12 @@ export function TransactionFormModal({ opened, tripId, mode, bookingId, transact
   const title = `${transaction ? 'Edit' : 'Add'} ${noun}`;
   const showLoyalty = draft.kind !== 'withdrawal' && Number(draft.points || 0) !== 0;
   const targetBookingId = bookingId ?? transaction?.bookingId ?? undefined;
+  const usdComputed = computedField(draft.money.triad) === 'usd' && draft.money.currency !== '';
+  const usdHint = usdComputed
+    ? `= ${formatCurrency(Number(draft.money.triad.foreign), draft.money.currency)} × ${draft.money.triad.rate}`
+    : undefined;
+  const costLine = totalCostLine(draft);
+  const onMethodsLoaded = (methods: PaymentMethod[]) => setCashMethodId(methods.find(m => m.isCash)?.id ?? null);
 
   const submit = async () => {
     const invalid = transactionDraftError(draft);
@@ -155,7 +194,9 @@ export function TransactionFormModal({ opened, tripId, mode, bookingId, transact
         )}
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
           <TextInput id={`${uid}-cash`} label={booking ? `${isRefund ? 'Refund' : 'Amount'} (cash)` : 'Amount (USD)'}
-            type="number" step="0.01" value={draft.money.triad.usd} onChange={e => setUsd(e.currentTarget.value)} />
+            type="number" step="0.01" value={draft.money.triad.usd} onChange={e => setUsd(e.currentTarget.value)}
+            description={usdHint}
+            {...(usdComputed ? { 'data-computed': 'true', styles: { input: { backgroundColor: 'var(--mantine-color-gray-1)' } } } : {})} />
           {draft.kind !== 'withdrawal' && (
             <TextInput id={`${uid}-points`} label={booking ? `${isRefund ? 'Refund' : 'Amount'} (points)` : 'Points'}
               type="number" step="1" value={draft.points} onChange={e => set({ points: e.currentTarget.value })} />
@@ -168,7 +209,7 @@ export function TransactionFormModal({ opened, tripId, mode, bookingId, transact
           <Text size="xs" c="dimmed">Leave empty to use the booking's program.</Text>
         )}
         <PaymentMethodSelect
-          value={draft.paymentMethod} onChange={paymentMethod => set({ paymentMethod })}
+          value={draft.paymentMethod} onChange={paymentMethod => set({ paymentMethod })} onLoaded={onMethodsLoaded}
           label={isRefund ? 'Refund to' : draft.kind === 'withdrawal' ? 'Withdrawn from' : undefined}
         />
         {draft.kind === 'withdrawal' && (
@@ -186,6 +227,10 @@ export function TransactionFormModal({ opened, tripId, mode, bookingId, transact
         )}
         <Textarea id={`${uid}-notes`} label="Notes" rows={3} placeholder="Optional, e.g. paste the fee/tax breakdown"
           value={draft.notes} onChange={e => set({ notes: e.currentTarget.value })} />
+        <ForeignCurrencyFields
+          value={draft.money} onChange={money => set({ money })} defaultCurrency={defaultForeignCurrency(tripTransactions)}
+        />
+        {costLine && <Text size="sm" fw={500}>{costLine}</Text>}
       </Stack>
       <Group mt="md" justify="space-between" gap="xs">
         <div>

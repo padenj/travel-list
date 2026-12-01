@@ -10,6 +10,7 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     include: [
       'client/src/__tests__/TransactionFormModal.test.tsx', // Add/edit transaction modal
+      'client/src/__tests__/foreignDefaults.test.ts', // Default currency and cash rate
       'client/src/__tests__/ExpenseLedger.test.tsx', // Expenses ledger table and mobile cards
       'client/src/__tests__/ExpenseSummary.test.tsx', // Expenses summary blocks
       'client/src/__tests__/ExpensesTab.test.tsx', // Expenses tab filters, sort and editing

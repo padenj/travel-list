@@ -159,6 +159,7 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
         tripId={tripId}
         mode={modal.transaction?.bookingId ? 'booking' : 'trip'}
         transaction={modal.transaction}
+        tripTransactions={rows ?? undefined}
         onClose={close}
         onSaved={saved}
       />
