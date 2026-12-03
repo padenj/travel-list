@@ -86,6 +86,8 @@ export default defineConfig({
       'client/src/__tests__/MarkBookedModal.test.tsx', // Planned -> booked
       'client/src/__tests__/bookingLabels.test.ts', // Stay vs car booking wording
       'client/src/__tests__/bookingDraft.test.ts', // Booking half of the stay and car forms
+      'client/src/__tests__/bookingAddons.test.ts', // Flight booking add-on drafts and dues
+      'client/src/__tests__/flightBookingInfo.test.ts', // Flight booking site, references and advertised price
       'client/src/__tests__/carRental.test.ts', // Car class/location options, rental days and labels
       'client/src/__tests__/carDraft.test.ts', // Car form draft, validation and payload
       'client/src/__tests__/carRows.test.ts', // Trip page car rows and totals
