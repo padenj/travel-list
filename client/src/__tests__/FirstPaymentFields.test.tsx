@@ -16,9 +16,9 @@ const draft: FirstPaymentDraft = {
   enabled: true, transactionDate: '2027-01-05', paymentMethodId: null, amountCash: '', amountPoints: '', amountEdited: false,
 };
 
-function Harness({ dues, onValue }: { dues: DueAtBooking; onValue?: (v: FirstPaymentDraft) => void }) {
+function Harness({ dues, onValue, showPoints }: { dues: DueAtBooking; onValue?: (v: FirstPaymentDraft) => void; showPoints?: boolean }) {
   const [value, setValue] = useState(draft);
-  return <FirstPaymentFields value={value} dues={dues} onChange={next => { setValue(next); onValue?.(next); }} />;
+  return <FirstPaymentFields value={value} dues={dues} showPoints={showPoints} onChange={next => { setValue(next); onValue?.(next); }} />;
 }
 
 const valueOf = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
@@ -34,6 +34,12 @@ describe('FirstPaymentFields', () => {
     expect(valueOf('Payment date')).toBe('2027-01-05');
     expect(screen.getByRole('textbox', { name: 'Payment method' })).toBeTruthy();
     expect(screen.queryByText(/Records a payment of/)).toBeNull();
+  });
+
+  it('shows only the cash amount when showPoints is false', () => {
+    renderWithMantine(<Harness dues={{ dueAtBookingCash: 272, dueAtBookingPoints: null }} showPoints={false} />);
+    expect(valueOf('Amount (cash)')).toBe('272');
+    expect(screen.queryByLabelText('Amount (points)')).toBeNull();
   });
 
   it('keeps following the due at booking until an amount is typed', () => {

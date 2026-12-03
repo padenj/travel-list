@@ -10,13 +10,13 @@ import { FlightBookingInfo, flightInfoFrom } from '../utils/flightBookingInfo';
 let info: FlightBookingInfo;
 let addons: AddonDraft[];
 
-function InfoHarness({ planned = false }: { planned?: boolean }) {
+function InfoHarness({ planned = false, showPoints }: { planned?: boolean; showPoints?: boolean }) {
   const [value, setValue] = useState(flightInfoFrom(undefined));
   info = value;
   return (
     <>
       <FlightBookingSection value={value} onChange={setValue} planned={planned} />
-      <AdvertisedPriceFields value={value} onChange={setValue} comparison="Fare $724.99/person vs advertised $725.00 (-$0.01)" />
+      <AdvertisedPriceFields value={value} onChange={setValue} comparison="Fare $724.99/person vs advertised $725.00 (-$0.01)" showPoints={showPoints} />
     </>
   );
 }
@@ -38,6 +38,12 @@ describe('FlightBookingFields', () => {
     fireEvent.change(screen.getByLabelText('Advertised per person (cash)'), { target: { value: '725' } });
     expect(info).toMatchObject({ bookingSite: 'Expedia', siteItineraryNumber: '7212345', confirmationNumber: 'PRABC1', advertisedCash: '725' });
     expect(screen.getByText('Fare $724.99/person vs advertised $725.00 (-$0.01)')).toBeTruthy();
+  });
+
+  it('hides the advertised points when showPoints is false', () => {
+    renderWithMantine(<InfoHarness showPoints={false} />);
+    expect(screen.getByLabelText('Advertised per person (cash)')).toBeTruthy();
+    expect(screen.queryByLabelText('Advertised per person (points)')).toBeNull();
   });
 
   it('hides the itinerary and confirmation numbers for a planned booking', () => {

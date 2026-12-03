@@ -7,9 +7,9 @@ import { PriceEntry } from '../components/PriceEntry';
 import { PriceEntryValue, emptyPriceEntry } from '../utils/priceEntry';
 import { CAR_LABELS } from '../utils/bookingLabels';
 
-function Harness({ initial = emptyPriceEntry(), onValue }: { initial?: PriceEntryValue; onValue?: (v: PriceEntryValue) => void }) {
+function Harness({ initial = emptyPriceEntry(), onValue, showPoints }: { initial?: PriceEntryValue; onValue?: (v: PriceEntryValue) => void; showPoints?: boolean }) {
   const [value, setValue] = useState(initial);
-  return <PriceEntry value={value} onChange={next => { setValue(next); onValue?.(next); }} />;
+  return <PriceEntry value={value} showPoints={showPoints} onChange={next => { setValue(next); onValue?.(next); }} />;
 }
 
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -24,6 +24,12 @@ describe('PriceEntry', () => {
     type('Due at check-in (cash)', '100');
     type('Check-in note', 'Resort fee $10/nt');
     expect(screen.getByText('Total $846.58 · At booking $746.58 · At check-in $100.00 (Resort fee $10/nt)')).toBeTruthy();
+  });
+
+  it('hides due-at-booking points when showPoints is false', () => {
+    renderWithMantine(<Harness showPoints={false} />);
+    expect(screen.getByLabelText('Due at booking (cash)')).toBeTruthy();
+    expect(screen.queryByLabelText('Due at booking (points)')).toBeNull();
   });
 
   it('pay at property: nothing at booking', () => {

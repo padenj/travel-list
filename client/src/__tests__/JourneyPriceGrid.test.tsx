@@ -16,13 +16,13 @@ const people: TripParticipant[] = [
   { id: 'mom', tripId: 't', displayName: 'Mom', createdAt: '' },
 ];
 
-function Harness({ previous, extraTravelers, addonsPerPerson, extras }: {
-  previous?: JourneyPrice[]; extraTravelers?: number; addonsPerPerson?: number; extras?: React.ReactNode;
+function Harness({ previous, extraTravelers, addonsPerPerson, extras, showPoints }: {
+  previous?: JourneyPrice[]; extraTravelers?: number; addonsPerPerson?: number; extras?: React.ReactNode; showPoints?: boolean;
 }) {
   const [value, setValue] = useState<JourneyGridValue>(() => gridFromBooking(null, ['out', 'back'], ['dad', 'mom']));
   return (
     <JourneyPriceGrid value={value} onChange={setValue} flights={flights} travelers={people} previous={previous}
-      extraTravelers={extraTravelers} addonsPerPerson={addonsPerPerson} extras={extras} />
+      extraTravelers={extraTravelers} addonsPerPerson={addonsPerPerson} extras={extras} showPoints={showPoints} />
   );
 }
 
@@ -35,6 +35,20 @@ describe('JourneyPriceGrid', () => {
     fireEvent.change(screen.getByLabelText('MCI → SAN cash'), { target: { value: '5.60' } });
     fireEvent.change(screen.getByLabelText('SAN → MCI cash'), { target: { value: '5.60' } });
     expect(screen.getByText('Total (2 travelers): 24,000 pts + $22.40')).toBeTruthy();
+  });
+
+  it('hides the points inputs when showPoints is false', () => {
+    renderWithMantine(<Harness showPoints={false} />);
+    expect(screen.queryByLabelText('MCI → SAN points')).toBeNull();
+    fireEvent.change(screen.getByLabelText('MCI → SAN cash'), { target: { value: '5.60' } });
+    expect(screen.getByText('Total (2 travelers): $11.20')).toBeTruthy();
+  });
+
+  it('hides per-traveler points inputs too', () => {
+    renderWithMantine(<Harness showPoints={false} />);
+    fireEvent.click(screen.getByLabelText('Adjust per traveler'));
+    expect(screen.getByLabelText('Mom MCI → SAN cash')).toBeTruthy();
+    expect(screen.queryByLabelText('Mom MCI → SAN points')).toBeNull();
   });
 
   it('adjusts one traveler without changing the others', () => {

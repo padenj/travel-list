@@ -33,14 +33,16 @@ export function FlightBookingSection({ value, onChange, planned = false }: InfoP
 }
 
 // What the booking site advertised per person, and how the fare entered below compares.
-export function AdvertisedPriceFields({ value, onChange, comparison }: InfoProps & { comparison: string }) {
+export function AdvertisedPriceFields({ value, onChange, comparison, showPoints = true }: InfoProps & { comparison: string; showPoints?: boolean }) {
   const set = (patch: Partial<FlightBookingInfo>) => onChange({ ...value, ...patch });
   return (
     <Stack gap={4}>
       <Text size="sm" fw={600}>Advertised per person</Text>
-      <SimpleGrid cols={2} spacing="xs">
-        <TextInput label="Points" aria-label="Advertised per person (points)" type="number" step="1" size="xs"
-          value={value.advertisedPoints} onChange={e => set({ advertisedPoints: e.currentTarget.value })} />
+      <SimpleGrid cols={showPoints ? 2 : 1} spacing="xs">
+        {showPoints && (
+          <TextInput label="Points" aria-label="Advertised per person (points)" type="number" step="1" size="xs"
+            value={value.advertisedPoints} onChange={e => set({ advertisedPoints: e.currentTarget.value })} />
+        )}
         <TextInput label="Cash" aria-label="Advertised per person (cash)" type="number" step="0.01" size="xs"
           value={value.advertisedCash} onChange={e => set({ advertisedCash: e.currentTarget.value })} />
       </SimpleGrid>
