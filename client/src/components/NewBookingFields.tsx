@@ -1,4 +1,4 @@
-import { Box, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Stack, Text } from '@mantine/core';
 import { JourneyPrice, TripElement, TripParticipant } from '../types/trip';
 import { NewBookingDraft, newBookingDues } from '../utils/newBookingDraft';
 import { CarDraft } from '../utils/carDraft';
@@ -7,6 +7,9 @@ import { StayDraft } from '../utils/stayDraft';
 import { sortFlightsByDate } from '../utils/bookingCoverage';
 import { FirstPaymentFields } from './FirstPaymentFields';
 import { JourneyPriceGrid } from './JourneyPriceGrid';
+import { AdvertisedPriceFields, BookingAddonsEditor, FlightBookingSection } from './FlightBookingFields';
+import { addonsPerPerson } from '../utils/bookingAddons';
+import { fareComparison } from '../utils/flightBookingInfo';
 import { BookingSection, CancellationSection, PriceSection } from './BookingFields';
 
 interface NewBookingFieldsProps {
@@ -54,19 +57,18 @@ export function NewBookingFields({ value, onChange, elements, participants, prev
   const current = value;
   return (
     <Stack gap="xs">
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-        <TextInput label="Confirmation number" value={current.confirmationNumber}
-          onChange={e => onChange({ ...current, confirmationNumber: e.currentTarget.value })} />
-        <TextInput label="Loyalty program" value={current.loyaltyProgram}
-          onChange={e => onChange({ ...current, loyaltyProgram: e.currentTarget.value })} />
-      </SimpleGrid>
+      <FlightBookingSection value={current.info} onChange={info => onChange({ ...current, info })} />
       {previousTotal && <Text size="xs" c="dimmed">{`Was ${previousTotal} total`}</Text>}
+      <AdvertisedPriceFields value={current.info} onChange={info => onChange({ ...current, info })}
+        comparison={fareComparison(current.grid, current.info.advertisedCash)} />
       <JourneyPriceGrid
         value={current.grid}
         onChange={grid => onChange({ ...current, grid })}
         flights={sortFlightsByDate(elements)}
         travelers={participants.filter(p => current.travelerIds.includes(p.id))}
         previous={previous}
+        addonsPerPerson={addonsPerPerson(current.addons)}
+        extras={<BookingAddonsEditor value={current.addons} onChange={addons => onChange({ ...current, addons })} />}
       />
       {payment}
     </Stack>

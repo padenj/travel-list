@@ -6,11 +6,13 @@ import { CarDraft, carDraftFromElement, carPayload, validateCarDraft } from './c
 import { formatPrice } from './flightRows';
 import { sortFlightsByDate } from './bookingCoverage';
 import { bookingTotal } from './bookingChain';
+import { AddonDraft, addonDraftsFrom, addonPayload, validateAddonDrafts, withAddonDues } from './bookingAddons';
+import { FlightBookingInfo, flightInfoFrom, flightInfoPayload, validateFlightInfo } from './flightBookingInfo';
 
 export interface FlightBookingDraft {
   kind: 'flight';
-  confirmationNumber: string;
-  loyaltyProgram: string;
+  info: FlightBookingInfo;
+  addons: AddonDraft[];
   grid: JourneyGridValue;
   travelerIds: string[];
   first: FirstPaymentDraft;
@@ -43,10 +45,11 @@ export function newBookingDraft(booking: Booking, elements: TripElement[], { fre
     return { kind: 'car', car: fresh ? { ...draft, confirmationNumber: '', siteItineraryNumber: '' } : draft, first: emptyFirstPayment() };
   }
   const journeyIds = sortFlightsByDate(elements).filter(f => booking.elementIds.includes(f.id)).map(f => f.id);
+  const info = flightInfoFrom(booking);
   return {
     kind: 'flight',
-    confirmationNumber: fresh ? '' : booking.confirmationNumber ?? '',
-    loyaltyProgram: booking.loyaltyProgram ?? '',
+    info: fresh ? { ...info, confirmationNumber: '', siteItineraryNumber: '' } : info,
+    addons: addonDraftsFrom(booking.addons),
     grid: gridFromBooking(booking, journeyIds, booking.travelerIds),
     travelerIds: booking.travelerIds,
     first: emptyFirstPayment(),
@@ -59,7 +62,7 @@ export function newBookingDues(d: NewBookingDraft): DueAtBooking {
     const { dueAtBookingCash, dueAtBookingPoints } = toDues(d.kind === 'stay' ? d.stay.price : d.car.price);
     return { dueAtBookingCash, dueAtBookingPoints };
   }
-  return gridDues(d.grid, d.travelerIds);
+  return withAddonDues(gridDues(d.grid, d.travelerIds), d.addons, d.travelerIds.length);
 }
 
 // Bookings from before per-person prices only have stored dues; '' when there's nothing to show.
@@ -73,7 +76,7 @@ export function legacyTotalLabel(booking: Booking): string {
 export function validateNewBooking(d: NewBookingDraft, { requirePrice = false }: { requirePrice?: boolean } = {}): string | null {
   if (d.kind === 'stay') return validateStayDraft(d.stay) ?? validateFirstPayment(d.first);
   if (d.kind === 'car') return validateCarDraft(d.car) ?? validateFirstPayment(d.first);
-  const problem = validateGrid(d.grid) ?? validateFirstPayment(d.first);
+  const problem = validateGrid(d.grid) ?? validateFlightInfo(d.info) ?? validateAddonDrafts(d.addons) ?? validateFirstPayment(d.first);
   if (problem || !requirePrice) return problem;
   const dues = gridDues(d.grid, d.travelerIds);
   return dues.dueAtBookingCash == null && dues.dueAtBookingPoints == null ? 'Enter the new price' : null;
@@ -88,9 +91,9 @@ export function newBookingPayload(d: NewBookingDraft): LifecycleBookingPayload {
     return { ...carPayload(d.car).booking, ...(firstTransaction ? { firstTransaction } : {}) };
   }
   return {
-    confirmationNumber: d.confirmationNumber.trim() || null,
-    loyaltyProgram: d.loyaltyProgram.trim() || null,
+    ...flightInfoPayload(d.info),
     journeyPrices: gridPayload(d.grid),
+    addons: addonPayload(d.addons),
     ...(firstTransaction ? { firstTransaction } : {}),
   };
 }

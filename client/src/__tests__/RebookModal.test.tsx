@@ -55,9 +55,9 @@ describe('RebookModal', () => {
     const { onRebooked } = renderModal(flightBooking, [flight]);
     expect(await screen.findByText('Rebook ABC123', { selector: 'h2' })).toBeTruthy();
     expect(screen.getByText('Was 15,000 pts + $5.60/person')).toBeTruthy();
-    expect((screen.getByLabelText('Confirmation number') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Airline confirmation #') as HTMLInputElement).value).toBe('');
     expect((screen.getByLabelText('MCI → SAN points') as HTMLInputElement).value).toBe('15000');
-    fireEvent.change(screen.getByLabelText('Confirmation number'), { target: { value: 'NEW1' } });
+    fireEvent.change(screen.getByLabelText('Airline confirmation #'), { target: { value: 'NEW1' } });
     fireEvent.change(screen.getByLabelText('MCI → SAN points'), { target: { value: '12000' } });
     expect(screen.getByText('Total (2 travelers): 24,000 pts + $11.20')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Rebook' }));
@@ -65,11 +65,30 @@ describe('RebookModal', () => {
       cancel: { cancelledAt: today, refund: { amountCash: 11.2, amountPoints: 30000, transactionDate: today, paymentMethodId: null, notes: null } },
       booking: {
         confirmationNumber: 'NEW1', loyaltyProgram: 'Rapid Rewards',
-        journeyPrices: [{ elementId: 'out', priceCash: 5.6, pricePoints: 12000 }],
+        bookingSite: null, siteItineraryNumber: null, advertisedPriceCash: null, advertisedPricePoints: null,
+        journeyPrices: [{ elementId: 'out', priceCash: 5.6, pricePoints: 12000 }], addons: [],
         firstTransaction: { transactionDate: today, paymentMethodId: null },
       },
     }));
     await waitFor(() => expect(onRebooked).toHaveBeenCalledWith({ id: 'b9' }));
+  });
+
+  it('copies the booking site, advertised price and add-ons, but not the itinerary #', async () => {
+    (tripApi.rebookBooking as any).mockResolvedValue({ id: 'b9' });
+    renderModal({
+      ...flightBooking, bookingSite: 'Expedia', siteItineraryNumber: '7212345', advertisedPriceCash: 725,
+      addons: [{ label: 'Trip Protection Plus', priceCash: 68.44 }],
+    }, [flight]);
+    expect(((await screen.findByLabelText('Booking site')) as HTMLInputElement).value).toBe('Expedia');
+    expect((screen.getByLabelText('Site itinerary #') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Add-on 1 name') as HTMLInputElement).value).toBe('Trip Protection Plus');
+    fireEvent.click(screen.getByRole('button', { name: 'Rebook' }));
+    await waitFor(() => expect(tripApi.rebookBooking).toHaveBeenCalledWith('trip-1', flightBooking.id, expect.objectContaining({
+      booking: expect.objectContaining({
+        bookingSite: 'Expedia', siteItineraryNumber: null, advertisedPriceCash: 725,
+        addons: [{ label: 'Trip Protection Plus', priceCash: 68.44 }],
+      }),
+    })));
   });
 
   it('rebooks a stay with blank confirmation and itinerary numbers and the copied price', async () => {
@@ -173,11 +192,11 @@ describe('RebookModal', () => {
   it('resets typed values when reopened', async () => {
     const props = { tripId: 'trip-1', booking: flightBooking, elements: [flight], participants: people, onClose: vi.fn(), onRebooked: vi.fn() };
     const { rerender } = renderWithMantine(<RebookModal opened {...props} />);
-    fireEvent.change(await screen.findByLabelText('Confirmation number'), { target: { value: 'TYPED' } });
+    fireEvent.change(await screen.findByLabelText('Airline confirmation #'), { target: { value: 'TYPED' } });
     fireEvent.change(screen.getByLabelText('MCI → SAN points'), { target: { value: '1' } });
     rerender(<MantineProvider env="test"><RebookModal opened={false} {...props} /></MantineProvider>);
     rerender(<MantineProvider env="test"><RebookModal opened {...props} /></MantineProvider>);
-    await waitFor(() => expect((screen.getByLabelText('Confirmation number') as HTMLInputElement).value).toBe(''));
+    await waitFor(() => expect((screen.getByLabelText('Airline confirmation #') as HTMLInputElement).value).toBe(''));
     expect((screen.getByLabelText('MCI → SAN points') as HTMLInputElement).value).toBe('15000');
   });
 });
