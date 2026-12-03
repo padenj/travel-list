@@ -1,5 +1,6 @@
 /* @vitest-environment jsdom */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { MantineProvider } from '@mantine/core';
 import { cleanup, screen, waitFor, fireEvent } from '@testing-library/react';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
 
@@ -98,6 +99,48 @@ describe('TransactionFormModal', () => {
       amountCash: 8, amountPoints: 2000, transactionDate: '2026-11-27', notes: null, paymentMethodId: 'pm1',
     }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  });
+
+  it('hides points until "Use points" is ticked', async () => {
+    renderModal();
+    await screen.findByText('Add transaction', { selector: 'h2' });
+    expect(screen.queryByLabelText('Amount (points)')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Use points'));
+    expect(screen.getByLabelText('Amount (points)')).toBeTruthy();
+  });
+
+  it('starts ticked for a transaction with points, and unticking saves it cash only', async () => {
+    (tripApi.updateBookingTransaction as any).mockResolvedValue({});
+    renderModal({ transaction: txn });
+    const box = (await screen.findByLabelText('Use points')) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    expect(screen.queryByLabelText('Amount (points)')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(tripApi.updateBookingTransaction).toHaveBeenCalledWith(
+      'trip-1', 'b1', 't1', expect.objectContaining({ amountCash: 5, amountPoints: 0 }),
+    ));
+  });
+
+  it('re-derives the tick when reopened for a different transaction', async () => {
+    const onClose = vi.fn();
+    const onSaved = vi.fn();
+    const cashOnly = { ...txn, id: 't2', amountPoints: 0 };
+    const modal = (opened: boolean, transaction: BookingTransaction | null) => (
+      <MantineProvider env="test">
+        <TransactionFormModal opened={opened} tripId="trip-1" bookingId="b1" transaction={transaction} onClose={onClose} onSaved={onSaved} />
+      </MantineProvider>
+    );
+    const { rerender } = renderWithMantine(modal(true, txn));
+    expect(((await screen.findByLabelText('Use points')) as HTMLInputElement).checked).toBe(true);
+    rerender(modal(false, txn));
+    rerender(modal(true, cashOnly));
+    await waitFor(() => expect((screen.getByLabelText('Use points') as HTMLInputElement).checked).toBe(false));
+    expect(screen.queryByLabelText('Amount (points)')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Use points'));
+    rerender(modal(false, cashOnly));
+    rerender(modal(true, null));
+    await waitFor(() => expect((screen.getByLabelText('Use points') as HTMLInputElement).checked).toBe(false));
   });
 
   it('requires an amount', async () => {

@@ -50,6 +50,17 @@ describe('RebookModal', () => {
   afterEach(() => cleanup());
   beforeEach(() => vi.clearAllMocks());
 
+  it('keeps the refund points box separate from the new booking "Use points" box', async () => {
+    renderModal(flightBooking, [flight]);
+    await screen.findByText('Rebook ABC123', { selector: 'h2' });
+    const refundBox = screen.getByLabelText('Refund includes points') as HTMLInputElement;
+    expect(refundBox.checked).toBe(true);
+    fireEvent.click(refundBox);
+    expect(screen.queryByLabelText('Refund (points)')).toBeNull();
+    expect((screen.getByLabelText('Use points') as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByLabelText('MCI → SAN points')).toBeTruthy();
+  });
+
   it('hides points for a cash-only stay until "Use points" is ticked', async () => {
     renderModal(stayBooking, [stay]);
     await screen.findByText('Rebook H-1', { selector: 'h2' });

@@ -4,7 +4,9 @@ import { useMediaQuery } from '@mantine/hooks';
 import { BookingTransaction, TransactionKind } from '../types/trip';
 import { tripApi } from '../api/tripApi';
 import { formatMoney } from '../utils/money';
+import { hasPoints, usePointsToggle } from '../utils/pointsToggle';
 import { PaymentMethodSelect } from './PaymentMethodSelect';
+import { PointsToggle } from './PointsToggle';
 import { useReportNestedModal } from '../contexts/NestedModalContext';
 
 interface TransactionFormModalProps {
@@ -77,6 +79,14 @@ export function TransactionFormModal({ opened, tripId, bookingId, transaction, k
   const noun = isRefund ? 'refund' : 'transaction';
   const amountLabel = isRefund ? 'Refund' : 'Amount';
 
+  // Re-derive the form in the same render the modal opens or switches transaction, so "Use points" never sees the previous one.
+  const formKey = opened ? (transaction?.id ?? 'new') : null;
+  const [seenFormKey, setSeenFormKey] = useState(formKey);
+  if (seenFormKey !== formKey) {
+    setSeenFormKey(formKey);
+    if (opened) setForm(formFromTransaction(transaction));
+  }
+
   useEffect(() => {
     if (opened) {
       setForm(formFromTransaction(transaction));
@@ -85,6 +95,11 @@ export function TransactionFormModal({ opened, tripId, bookingId, transaction, k
   }, [opened, transaction]);
 
   const set = <K extends keyof TransactionForm>(key: K, value: TransactionForm[K]) => setForm(prev => ({ ...prev, [key]: value }));
+  const points = usePointsToggle({
+    hasPoints: hasPoints(form.amountPoints),
+    clear: () => set('amountPoints', ''),
+    resetKey: formKey,
+  });
 
   const submit = async () => {
     const cash = parseAmount(form.amountCash);
@@ -138,9 +153,12 @@ export function TransactionFormModal({ opened, tripId, bookingId, transaction, k
     >
       {transaction && <Text size="sm" c="dimmed" mb="sm">{transactionSummary(transaction)}</Text>}
       {error && <Alert color="red" mb="sm">{error}</Alert>}
+      <PointsToggle control={points} />
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
         <TextInput id={`${uid}-cash`} label={`${amountLabel} (cash)`} type="number" step="0.01" value={form.amountCash} onChange={e => set('amountCash', e.currentTarget.value)} />
-        <TextInput id={`${uid}-points`} label={`${amountLabel} (points)`} type="number" step="1" value={form.amountPoints} onChange={e => set('amountPoints', e.currentTarget.value)} />
+        {points.show && (
+          <TextInput id={`${uid}-points`} label={`${amountLabel} (points)`} type="number" step="1" value={form.amountPoints} onChange={e => set('amountPoints', e.currentTarget.value)} />
+        )}
         <TextInput id={`${uid}-date`} label="Date" type="date" value={form.transactionDate} onChange={e => set('transactionDate', e.currentTarget.value)} />
         <PaymentMethodSelect value={form.paymentMethodId} onChange={id => set('paymentMethodId', id)} label={isRefund ? 'Refund to' : undefined} />
       </SimpleGrid>
