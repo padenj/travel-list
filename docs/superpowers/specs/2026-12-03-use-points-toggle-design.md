@@ -38,6 +38,9 @@ should not be on screen unless the user asks for them.
     - `BookingDraft` (`ratePoints`, `pricePoints`, coupon `savingsPoints`) in `bookingDraft.ts`
     - `CancelDraft` (`refundPoints`) in `cancelDraft.ts`
     - activity draft (`pricePoints`, nested price and grid) in `activityDraft.ts`
+- `usePointsToggle({ hasPoints, clear, resetKey? })` returns a `PointsControl` (`{ show, onChange }`). `show` stays
+  true while points exist, so a hidden value can't be saved. `resetKey` forgets a tick for a new edit session or a
+  reopened dialog. `PointsToggle` takes this control.
 - Each component that renders a points input gets a `showPoints: boolean` prop (default `true`, so no caller
   changes behaviour until it opts in). It renders the points input only when `showPoints` is true. The
   grid's total line uses `formatPrice`, which already omits points when they are 0.
@@ -60,10 +63,16 @@ Each owner keeps `usePoints` state and renders `PointsToggle` at the top of its 
 | `AddLodgingDialog`, `AddCarRentalDialog` | their draft | the above plus `FirstPaymentFields` |
 | `ActivityForm`, `AddActivityDialog`, `ActivityDetailsTab` | activity draft | quote, due at booking, grid, first payment |
 | `TransactionFormModal` | the transaction's `amountPoints` | the points amount |
-| `CancelFields` | refund points (defaults to points paid) | refund points |
+| `CancelFields` | refund points (defaults to points paid) | refund points; the checkbox reads "Refund includes points" so it differs from the new booking's "Use points" in the rebook modal |
 
 Where a dialog wraps a form and a `FirstPaymentFields` (add lodging, car, activity), the dialog owns the state and
-passes `showPoints` to both so one checkbox covers the whole dialog.
+passes `showPoints` to both so one checkbox covers the whole dialog. `PriceSection`, `LodgingStayForm`,
+`CarRentalForm` and `ActivityForm` take an optional `pointsToggle` for this; without it they own their checkbox.
+
+The "Use points" box on an activity shows when a price or a payment is shown: `ActivityForm` takes a
+`paymentShown` prop (true for a booked add or "Mark as booked"), so a reservation with no price but a first payment
+can still reach points. `TransactionFormModal` re-derives its form during render when the open/transaction key
+changes, so the checkbox never sees the previous transaction's values.
 
 Ticking is local: it never changes values. Unticking calls the owner's `withoutPoints` on each draft it owns,
 including the first payment, and sets `amountEdited` as before so the cash amount keeps following the dues.
@@ -95,8 +104,7 @@ Test-first, one test group per owner:
 
 ## Docs
 
-Update `client/src/components/ComponentUsage.md` for `PointsToggle` and the new `showPoints` props, and
-`client/src/APIUsage.md` is unaffected (no new API helpers).
+Update `client/src/components/ComponentUsage.md`; `APIUsage.md` is unaffected.
 
 ## Out of scope
 
