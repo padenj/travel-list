@@ -3,6 +3,7 @@ import { formatDayOffset, formatLayover } from './flightLegs';
 import { dueTotals, paidTotals } from './dues';
 import { formatMoney } from './money';
 import { ElementStatus, bookingStatus, elementStatus } from './elementStatus';
+import { bookingReference } from './flightBookingInfo';
 
 export interface FlightRowLeg {
   id: string;
@@ -95,9 +96,7 @@ export function buildFlightRows(elements: TripElement[], bookings: Booking[]): F
           return journey ? formatPrice(journey.priceCash, journey.pricePoints) : '';
         })
         .filter(Boolean);
-      const confirmations = shown
-        .map(b => b.confirmationNumber)
-        .filter((c): c is string => Boolean(c));
+      const confirmations = shown.map(bookingReference).filter(Boolean);
 
       return {
         id: element.id,

@@ -503,4 +503,15 @@ describe('BookingCard', () => {
     const names = screen.getAllByText(/^(BBB|CCC)$/).map(n => n.textContent);
     expect(names).toEqual(['BBB', 'CCC']);
   });
+
+  it('shows the booking site, itinerary # with the confirmation, and add-ons', async () => {
+    renderCard({ bookings: [makeBooking({
+      bookingSite: 'Expedia', siteItineraryNumber: '7212345', confirmationNumber: 'PRABC1',
+      addons: [{ label: 'Trip Protection Plus', priceCash: 68.44 }],
+    })] });
+    expect(screen.getByText('7212345 / PRABC1')).toBeTruthy();
+    expect(screen.getByText('Expedia')).toBeTruthy();
+    expect(screen.getByText('Trip Protection Plus $68.44/person')).toBeTruthy();
+    await screen.findAllByText(/no transactions yet/i);
+  });
 });

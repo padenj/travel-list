@@ -145,6 +145,11 @@ describe('buildFlightRows', () => {
     const legacy = flight('el-4', 'Legacy', [leg({})], { bookingReference: 'LEGACY-REF' });
     expect(buildFlightRows([legacy], [])[0].confirmation).toBe('');
   });
+
+  it('shows the site itinerary # before the airline confirmation', () => {
+    const viaExpedia = booking('b5', ['el-1'], { confirmationNumber: 'PRABC1', siteItineraryNumber: '7212345' });
+    expect(buildFlightRows([outbound], [viaExpedia])[0].confirmation).toBe('7212345 / PRABC1');
+  });
 });
 
 describe('flightTotals', () => {
