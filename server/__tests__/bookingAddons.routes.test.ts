@@ -95,4 +95,42 @@ describe('flight booking add-ons', () => {
     const db = await getDb();
     expect(await db.get('SELECT COUNT(*) AS n FROM booking_addons')).toEqual({ n: 0 });
   });
+
+  it('keeps typed dues when a booking without prices is created with an empty add-on list', async () => {
+    const { flight, people } = await family();
+    const res = await t.post('/bookings', { elementIds: [flight], travelerIds: people, dueAtBookingCash: 500, addons: [] });
+    expect(res.status).toBe(201);
+    expect(res.body.dueAtBookingCash).toBe(500);
+  });
+
+  it('keeps typed dues on an empty add-on PATCH, replaces them with add-ons, and re-derives when the last add-on is cleared', async () => {
+    const { flight, people } = await family();
+    const created = await t.post('/bookings', { elementIds: [flight], travelerIds: people, dueAtBookingCash: 500 });
+    const id = created.body.id;
+    const noop = await t.patch(`/bookings/${id}`, { addons: [] });
+    expect(noop.status).toBe(200);
+    expect(noop.body.dueAtBookingCash).toBe(500);
+    const added = await t.patch(`/bookings/${id}`, { addons: [PROTECTION] });
+    expect(added.body.dueAtBookingCash).toBe(273.76);
+    const cleared = await t.patch(`/bookings/${id}`, { addons: [] });
+    expect(cleared.body.dueAtBookingCash).toBeNull();
+  });
+
+  it('rejects add-on changes on a cancelled booking', async () => {
+    const { res } = await expediaBooking();
+    expect((await t.post(`/bookings/${res.body.id}/cancel`, { cancelledAt: '2027-01-05' })).status).toBe(200);
+    const edited = await t.patch(`/bookings/${res.body.id}`, { addons: [PROTECTION] });
+    expect(edited.status).toBe(400);
+    expect(edited.body.error).toBe('A cancelled booking cannot be edited');
+  });
+
+  it('re-derives add-on dues when a traveler is removed from a booking without prices', async () => {
+    const { flight, people } = await family();
+    const created = await t.post('/bookings', { elementIds: [flight], travelerIds: people, addons: [PROTECTION] });
+    expect(created.body.dueAtBookingCash).toBe(273.76);
+    const removed = await t.del(`/bookings/${created.body.id}/travelers/${people[3]}`);
+    expect(removed.status).toBeLessThan(300);
+    const after = await t.get(`/bookings/${created.body.id}`);
+    expect(after.body.dueAtBookingCash).toBe(205.32);
+  });
 });

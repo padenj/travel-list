@@ -268,11 +268,15 @@ export class BookingRepository {
 
   private async writeAddons(db: any, bookingId: string, addons: BookingAddon[] | undefined): Promise<void> {
     if (addons === undefined) return;
+    const { had } = await db.get('SELECT COUNT(*) AS had FROM booking_addons WHERE booking_id = ?', [bookingId]);
     await db.run('DELETE FROM booking_addons WHERE booking_id = ?', [bookingId]);
-    for (const [i, a] of normalizeAddons(addons).entries()) {
+    const rows = normalizeAddons(addons);
+    for (const [i, a] of rows.entries()) {
       await db.run('INSERT INTO booking_addons (id, booking_id, label, price_cash, position) VALUES (?, ?, ?, ?, ?)',
         [uuidv4(), bookingId, a.label, a.priceCash, i]);
     }
+    // Nothing to derive from: keep the typed dues.
+    if (had === 0 && rows.length === 0 && (await readJourneyPrices(db, bookingId)).length === 0) return;
     await this.recomputeDues(db, bookingId);
   }
 
