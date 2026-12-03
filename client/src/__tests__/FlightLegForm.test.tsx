@@ -52,6 +52,28 @@ describe('FlightLegForm', () => {
     expect(latest.arrivalDayOffset).toBe(2);
   });
 
+  it('keeps a same-day arrival across the date line and shows the real flight time', () => {
+    renderWithMantine(<Harness initial={{ ...emptyLegDraft(), date: '2026-12-21', departureAirport: 'MNL', arrivalAirport: 'LAX' }} />);
+    fireEvent.change(screen.getByLabelText('Departs'), { target: { value: '15:15' } });
+    fireEvent.change(screen.getByLabelText('Arrives'), { target: { value: '12:10' } });
+    expect(latest.arrivalDayOffset).toBe(0);
+    expect((screen.getByRole('radio', { name: 'Same day' }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText('Flight time: 12h 55m')).toBeTruthy();
+  });
+
+  it('re-picks the arrival day when an airport changes', () => {
+    renderWithMantine(<Harness initial={{ ...emptyLegDraft(), date: '2026-12-21', departureAirport: 'MNL', arrivalAirport: '', departureTime: '15:15', arrivalTime: '12:10', arrivalDayOffset: 1 }} />);
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: 'LAX' } });
+    expect(latest.arrivalDayOffset).toBe(0);
+  });
+
+  it('offers a previous-day arrival', async () => {
+    const user = userEvent.setup();
+    renderWithMantine(<Harness />);
+    await user.click(screen.getByRole('radio', { name: '-1' }));
+    expect(latest.arrivalDayOffset).toBe(-1);
+  });
+
   it('looks up the flight with the parsed code and date and fills the draft', async () => {
     const user = userEvent.setup();
     (tripApi.lookupFlightAutofill as any).mockResolvedValue({

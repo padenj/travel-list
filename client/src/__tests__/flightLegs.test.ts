@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { FlightLeg } from '../types/trip';
 import {
-  FlightLegDraft, addDays, applyLookup, autoArrivalOffset, draftLayover, draftToPayload, emptyLegDraft,
-  formatClock, formatFlightCode, formatLegLine, legToDraft, legToPayload, parseFlightCode, validateDraft,
+  ArrivalDayOffset, FlightLegDraft, addDays, applyLookup, autoArrivalOffset, draftFlightMinutes, draftLayover, draftToPayload, emptyLegDraft,
+  formatClock, formatFlightCode, formatLegLine, legFlightMinutes, legToDraft, legToPayload, parseFlightCode, validateDraft,
 } from '../utils/flightLegs';
+import { airportTimeZone, localToUtcMs } from '../utils/airportTime';
 
 const leg = (over: Partial<FlightLeg> = {}): FlightLeg => ({
   id: 'l1', elementId: 'e1', legOrder: 1,
@@ -17,6 +18,16 @@ const draft = (over: Partial<FlightLegDraft> = {}): FlightLegDraft => ({
   flightCode: 'WN1234', date: '2026-08-29', departureTime: '08:00', arrivalTime: '10:00', arrivalDayOffset: 0,
   departureAirport: 'DEN', arrivalAirport: 'DAL', checkPriceUrl: '',
   ...over,
+});
+
+// PR102: 15:15 in Manila (UTC+8) lands 12:10 the same calendar day in Los Angeles (UTC-8).
+const mnlLax = (over: Partial<FlightLegDraft> = {}) => draft({
+  flightCode: 'PR102', date: '2026-12-21', departureAirport: 'MNL', departureTime: '15:15', arrivalAirport: 'LAX', arrivalTime: '12:10', ...over,
+});
+
+// Just after midnight in Tokyo (UTC+9) lands the previous calendar day in Honolulu (UTC-10).
+const hndHnl = (over: Partial<FlightLegDraft> = {}) => draft({
+  flightCode: 'HA864', date: '2026-12-22', departureAirport: 'HND', departureTime: '00:05', arrivalAirport: 'HNL', arrivalTime: '12:05', arrivalDayOffset: -1, ...over,
 });
 
 describe('parseFlightCode', () => {
@@ -53,11 +64,14 @@ describe('dates and offsets', () => {
     expect(addDays('2026-08-29', 0)).toBe('2026-08-29');
   });
 
-  it('auto-sets +1 when arrival is earlier than departure and back to same day otherwise', () => {
-    expect(autoArrivalOffset('23:00', '01:30', 0)).toBe(1);
-    expect(autoArrivalOffset('08:00', '10:00', 1)).toBe(0);
-    expect(autoArrivalOffset('08:00', '', 1)).toBe(1);
-    expect(autoArrivalOffset('23:00', '01:30', 2)).toBe(2);
+  it('auto-sets +1 when arrival is earlier than departure and back to same day otherwise (unknown time zones)', () => {
+    const unknown = (departureTime: string, arrivalTime: string, arrivalDayOffset: ArrivalDayOffset) =>
+      autoArrivalOffset(draft({ departureAirport: 'ZZZ', departureTime, arrivalTime, arrivalDayOffset }));
+    expect(unknown('23:00', '01:30', 0)).toBe(1);
+    expect(unknown('08:00', '10:00', 1)).toBe(0);
+    expect(unknown('08:00', '', 1)).toBe(1);
+    expect(unknown('23:00', '01:30', 2)).toBe(2);
+    expect(unknown('23:00', '01:30', -1)).toBe(-1);
   });
 
   it('defaults a new leg from the previous one', () => {
@@ -75,6 +89,14 @@ describe('leg <-> draft <-> payload', () => {
   it('computes the arrival-day offset and hides TBD airports', () => {
     const d = legToDraft(leg({ departureAirport: 'TBD', departureDatetime: '2026-08-31T23:00', arrivalDatetime: '2026-09-01T01:30' }));
     expect(d).toMatchObject({ date: '2026-08-31', departureTime: '23:00', arrivalTime: '01:30', arrivalDayOffset: 1, departureAirport: '' });
+  });
+
+  it('round-trips an arrival on the previous calendar day', () => {
+    const stored = leg({ departureAirport: 'HND', departureDatetime: '2026-12-22T00:05', arrivalAirport: 'HNL', arrivalDatetime: '2026-12-21T12:05' });
+    const d = legToDraft(stored);
+    expect(d.arrivalDayOffset).toBe(-1);
+    expect(draftToPayload(d)).toMatchObject({ departureDatetime: '2026-12-22T00:05', arrivalDatetime: '2026-12-21T12:05' });
+    expect(formatLegLine(stored)).toBe('WN1234 · HND 12:05a → HNL 12:05p -1');
   });
 
   it('recombines a draft into a payload, splitting the flight code', () => {
@@ -136,9 +158,62 @@ describe('validateDraft', () => {
     expect(validateDraft(draft({ departureTime: '' }))).toBe('Enter the departure and arrival times');
   });
 
-  it('rejects a same-day arrival before departure', () => {
-    expect(validateDraft(draft({ departureTime: '23:00', arrivalTime: '01:30' }))).toBe('Arrival is before departure — choose +1 for a next-day arrival');
+  it('rejects an arrival before departure once both time zones are applied', () => {
+    expect(validateDraft(draft({ departureTime: '23:00', arrivalTime: '01:30' }))).toBe('Arrival is before departure — check the arrival day');
     expect(validateDraft(draft({ departureTime: '23:00', arrivalTime: '01:30', arrivalDayOffset: 1 }))).toBeNull();
+    // DEN 08:00 MDT is 14:00Z; DAL 08:30 CDT is 13:30Z.
+    expect(validateDraft(draft({ departureTime: '08:00', arrivalTime: '08:30' }))).toBe('Arrival is before departure — check the arrival day');
+  });
+
+  it('accepts a same-day arrival that is earlier on the clock when crossing the date line', () => {
+    expect(validateDraft(mnlLax())).toBeNull();
+  });
+
+  it('accepts an arrival on the previous calendar day', () => {
+    expect(validateDraft(hndHnl())).toBeNull();
+  });
+
+  it('rejects an arrival day that makes the flight longer than a day', () => {
+    expect(validateDraft(mnlLax({ arrivalDayOffset: 1 }))).toBe('Flight time would be 36h 55m — check the arrival day');
+  });
+
+  it('falls back to the clock times when an airport time zone is unknown', () => {
+    expect(validateDraft(draft({ departureAirport: 'ZZZ', departureTime: '23:00', arrivalTime: '01:30' }))).toBeNull();
+    expect(validateDraft(draft({ departureAirport: 'ZZZ', departureTime: '08:00', arrivalTime: '08:30' }))).toBeNull();
+  });
+});
+
+describe('time zones', () => {
+  it('maps IATA codes to IANA time zones', () => {
+    expect(airportTimeZone('MNL')).toBe('Asia/Manila');
+    expect(airportTimeZone(' lax ')).toBe('America/Los_Angeles');
+    expect(airportTimeZone('ZZZ')).toBeNull();
+    expect(airportTimeZone('')).toBeNull();
+  });
+
+  it('converts airport-local wall-clock times to UTC, honoring DST', () => {
+    expect(localToUtcMs('2026-12-21T15:15', 'Asia/Manila')).toBe(Date.parse('2026-12-21T07:15:00Z'));
+    expect(localToUtcMs('2026-12-21T12:10', 'America/Los_Angeles')).toBe(Date.parse('2026-12-21T20:10:00Z'));
+    expect(localToUtcMs('2026-07-01T12:00', 'America/Los_Angeles')).toBe(Date.parse('2026-07-01T19:00:00Z'));
+    expect(localToUtcMs('nope', 'America/Los_Angeles')).toBeNull();
+  });
+
+  it('computes the real flight time across time zones and the date line', () => {
+    expect(draftFlightMinutes(mnlLax())).toBe(12 * 60 + 55);
+    expect(draftFlightMinutes(hndHnl())).toBe(7 * 60);
+    expect(draftFlightMinutes(draft())).toBe(60);
+    expect(draftFlightMinutes(draft({ departureAirport: 'ZZZ' }))).toBeNull();
+    expect(draftFlightMinutes(draft({ arrivalTime: '' }))).toBeNull();
+    expect(legFlightMinutes(leg({
+      departureAirport: 'MNL', departureDatetime: '2026-12-21T15:15', arrivalAirport: 'LAX', arrivalDatetime: '2026-12-21T12:10',
+    }))).toBe(12 * 60 + 55);
+  });
+
+  it('picks the arrival day from the time zones when both airports are known', () => {
+    expect(autoArrivalOffset(mnlLax({ arrivalDayOffset: 1 }))).toBe(0);
+    expect(autoArrivalOffset(hndHnl({ arrivalDayOffset: 0 }))).toBe(-1);
+    expect(autoArrivalOffset(draft({ departureAirport: 'DEN', arrivalAirport: 'MCO', departureTime: '23:00', arrivalTime: '04:30' }))).toBe(1);
+    expect(autoArrivalOffset(draft({ departureAirport: 'DEN', arrivalAirport: 'MCO', departureTime: '23:00', arrivalTime: '04:30', arrivalDayOffset: 2 }))).toBe(1);
   });
 });
 

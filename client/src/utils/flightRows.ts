@@ -1,5 +1,5 @@
 import { Booking, TripElement } from '../types/trip';
-import { formatLayover } from './flightLegs';
+import { formatDayOffset, formatLayover } from './flightLegs';
 import { dueTotals, paidTotals } from './dues';
 import { formatMoney } from './money';
 import { ElementStatus, bookingStatus, elementStatus } from './elementStatus';
@@ -76,7 +76,7 @@ function legTimes(departure?: string, arrival?: string): string {
   const to = formatClock(arrival);
   if (!from && !to) return '';
   const offset = dayOffset(departure, arrival);
-  return `${from} → ${to}${offset > 0 ? ` +${offset}` : ''}`;
+  return `${from} → ${to}${formatDayOffset(offset)}`;
 }
 
 export function buildFlightRows(elements: TripElement[], bookings: Booking[]): FlightRow[] {

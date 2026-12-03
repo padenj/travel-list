@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Anchor, Button, Group, Input, SegmentedControl, SimpleGrid, Text, TextInput } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import { tripApi } from '../api/tripApi';
-import { ArrivalDayOffset, FlightLegDraft, applyLookup, autoArrivalOffset, parseFlightCode } from '../utils/flightLegs';
+import {
+  ArrivalDayOffset, FlightLegDraft, applyLookup, autoArrivalOffset, draftFlightMinutes, formatLayover, parseFlightCode,
+} from '../utils/flightLegs';
 
 interface FlightLegFormProps {
   tripId: string;
@@ -14,6 +16,7 @@ interface FlightLegFormProps {
 type LookupStatus = { kind: 'ok' | 'empty' | 'error'; text: string; url?: string };
 
 const OFFSET_OPTIONS = [
+  { label: '-1', value: '-1' },
   { label: 'Same day', value: '0' },
   { label: '+1', value: '1' },
   { label: '+2', value: '2' },
@@ -34,10 +37,13 @@ export function FlightLegForm({ tripId, draft, onChange, idPrefix }: FlightLegFo
 
   const set = (patch: Partial<FlightLegDraft>) => onChange({ ...draft, ...patch });
 
-  const setTime = (field: 'departureTime' | 'arrivalTime', value: string) => {
-    const next = { ...draft, [field]: value };
-    onChange({ ...next, arrivalDayOffset: autoArrivalOffset(next.departureTime, next.arrivalTime, draft.arrivalDayOffset) });
+  // Times and airports decide the arrival day (airport time zones handle date-line crossings).
+  const setSchedule = (patch: Partial<Pick<FlightLegDraft, 'departureTime' | 'arrivalTime' | 'departureAirport' | 'arrivalAirport'>>) => {
+    const next = { ...draft, ...patch };
+    onChange({ ...next, arrivalDayOffset: autoArrivalOffset(next) });
   };
+
+  const flightMinutes = draftFlightMinutes(draft);
 
   // Clears a stale "Filled from FlightStats…" message once the flight code or date changes.
   const setFlightCode = (value: string) => {
@@ -130,9 +136,9 @@ export function FlightLegForm({ tripId, draft, onChange, idPrefix }: FlightLegFo
           autoCorrect="off"
           spellCheck={false}
           value={draft.departureAirport}
-          onChange={e => set({ departureAirport: e.currentTarget.value.toUpperCase() })}
+          onChange={e => setSchedule({ departureAirport: e.currentTarget.value.toUpperCase() })}
         />
-        <TextInput id={id('departs')} label="Departs" type="time" value={draft.departureTime} onChange={e => setTime('departureTime', e.currentTarget.value)} />
+        <TextInput id={id('departs')} label="Departs" type="time" value={draft.departureTime} onChange={e => setSchedule({ departureTime: e.currentTarget.value })} />
         <TextInput
           id={id('to')}
           label="To"
@@ -142,9 +148,9 @@ export function FlightLegForm({ tripId, draft, onChange, idPrefix }: FlightLegFo
           autoCorrect="off"
           spellCheck={false}
           value={draft.arrivalAirport}
-          onChange={e => set({ arrivalAirport: e.currentTarget.value.toUpperCase() })}
+          onChange={e => setSchedule({ arrivalAirport: e.currentTarget.value.toUpperCase() })}
         />
-        <TextInput id={id('arrives')} label="Arrives" type="time" value={draft.arrivalTime} onChange={e => setTime('arrivalTime', e.currentTarget.value)} />
+        <TextInput id={id('arrives')} label="Arrives" type="time" value={draft.arrivalTime} onChange={e => setSchedule({ arrivalTime: e.currentTarget.value })} />
       </SimpleGrid>
 
       <Input.Wrapper label="Arrival day" labelElement="div" labelProps={{ id: id('arrival-day-label') }} mt="xs">
@@ -157,6 +163,9 @@ export function FlightLegForm({ tripId, draft, onChange, idPrefix }: FlightLegFo
           aria-labelledby={id('arrival-day-label')}
         />
       </Input.Wrapper>
+      {flightMinutes !== null && flightMinutes > 0 && (
+        <Text size="xs" c="dimmed" mt={4}>{`Flight time: ${formatLayover(flightMinutes)}`}</Text>
+      )}
 
       <TextInput
         id={id('price-url')}

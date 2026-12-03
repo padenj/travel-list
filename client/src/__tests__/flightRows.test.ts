@@ -92,6 +92,13 @@ describe('buildFlightRows', () => {
     expect(rows[1].legs[0].times).toBe('7:35 PM → 12:10 AM +1');
   });
 
+  it('marks an arrival on the previous calendar day', () => {
+    const dateLine = flight('el-4', 'HND → HNL', [
+      leg({ id: 'l4', departureAirport: 'HND', departureDatetime: '2026-12-22T00:05', arrivalAirport: 'HNL', arrivalDatetime: '2026-12-21T12:05' }),
+    ]);
+    expect(buildFlightRows([dateLine], [])[0].legs[0].times).toBe('12:05 AM → 12:05 PM -1');
+  });
+
   it('sorts flights without legs last and shows no date', () => {
     const empty = flight('el-3', 'Home', []);
     const rows = buildFlightRows([empty, outbound], []);
