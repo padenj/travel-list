@@ -77,6 +77,7 @@ export default defineConfig({
       'client/src/__tests__/PriceEntry.test.tsx', // "What you'll pay" fields
       'client/src/__tests__/FirstPaymentFields.test.tsx', // "Also record payment" on create
       'client/src/__tests__/JourneyPriceGrid.test.tsx', // Per-person flight price entry
+      'client/src/__tests__/FlightBookingFields.test.tsx', // Flight booking site/references, advertised price, add-ons editor
       'client/src/__tests__/CancelBookingModal.test.tsx', // Cancel with refund
       'client/src/__tests__/elementStatus.test.ts', // Planned/booked/cancelled/dismissed element status
       'client/src/__tests__/bookingChain.test.ts', // Rebook chain and savings

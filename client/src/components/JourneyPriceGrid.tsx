@@ -1,3 +1,4 @@
+import { ReactNode } from 'react';
 import { Box, Checkbox, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { JourneyPrice, TripElement, TripParticipant } from '../types/trip';
 import { flightOptionLabel } from '../utils/bookingCoverage';
@@ -19,6 +20,10 @@ interface JourneyPriceGridProps {
   previous?: JourneyPrice[];
   /** Row label for an element; defaults to the flight's label. */
   rowLabel?: (elementId: string) => string;
+  /** Cash per traveler added to the total (flight add-ons). */
+  addonsPerPerson?: number;
+  /** Rendered above the total line (e.g. the add-ons editor). */
+  extras?: ReactNode;
 }
 
 function PriceInputs({ label, value, onChange }: { label: string; value: PriceDraft; onChange: (v: PriceDraft) => void }) {
@@ -43,11 +48,12 @@ function wasText(j: JourneyPrice): string {
 }
 
 // "Price per person": one row per ticked flight; optionally one row per traveler under each.
-export function JourneyPriceGrid({ value, onChange, flights, travelers, extraTravelers = 0, previous, rowLabel }: JourneyPriceGridProps) {
+export function JourneyPriceGrid({ value, onChange, flights, travelers, extraTravelers = 0, previous, rowLabel, addonsPerPerson = 0, extras }: JourneyPriceGridProps) {
   const ids = travelers.map(t => t.id);
   const countIds = [...ids, ...Array.from({ length: extraTravelers }, (_, i) => `__new${i}`)];
-  const total = gridTotals(value, countIds);
+  const base = gridTotals(value, countIds);
   const n = countIds.length;
+  const totalLabel = formatPrice(Math.round((base.cash + addonsPerPerson * n) * 100) / 100, base.points);
 
   return (
     <Stack gap="xs">
@@ -82,7 +88,8 @@ export function JourneyPriceGrid({ value, onChange, flights, travelers, extraTra
         disabled={travelers.length === 0}
         onChange={e => onChange(setPerTraveler(value, e.currentTarget.checked))}
       />
-      <Text size="sm">{`Total (${n} traveler${n === 1 ? '' : 's'}): ${total.label || '$0.00'}`}</Text>
+      {extras}
+      <Text size="sm">{`Total (${n} traveler${n === 1 ? '' : 's'}): ${totalLabel || '$0.00'}`}</Text>
     </Stack>
   );
 }
