@@ -107,9 +107,19 @@ export default defineConfig({
       'tests/e2e/**/*.test.ts'           // End-to-end tests
     ],
     exclude: ['node_modules', 'dist', 'build'],
+    // Cap parallel workers; an uncapped run (one per CPU) exhausts system memory.
+    // Vitest 2 defaults to the forks pool, so the cap is set there (and on threads in case the pool is switched).
+    maxWorkers: 2,
+    minWorkers: 1,
     poolOptions: {
+      forks: {
+        maxForks: 2,
+        minForks: 1
+      },
       threads: {
-        singleThread: true
+        singleThread: true,
+        maxThreads: 2,
+        minThreads: 1
       }
     }
   },
