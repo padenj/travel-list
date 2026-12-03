@@ -1,6 +1,7 @@
 import { Booking } from '../types/trip';
 import { JourneyGridValue } from './journeyPrices';
 import { formatMoney } from './money';
+import { hasPoints } from './pointsToggle';
 
 /** A flight booking's references and advertised per-person price, as typed. */
 export interface FlightBookingInfo {
@@ -34,6 +35,12 @@ export function validateFlightInfo(info: FlightBookingInfo): string | null {
   const points = Number(info.advertisedPoints);
   if (info.advertisedPoints.trim() && (!Number.isInteger(points) || points < 0)) return 'Points must be a whole number, 0 or more';
   return null;
+}
+
+export const flightInfoHasPoints = (info: FlightBookingInfo): boolean => hasPoints(info.advertisedPoints);
+
+export function flightInfoWithoutPoints(info: FlightBookingInfo): FlightBookingInfo {
+  return { ...info, advertisedPoints: '' };
 }
 
 // `references: false` (a new planned booking) sends no itinerary or confirmation number.

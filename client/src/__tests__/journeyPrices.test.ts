@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Booking, TripElement } from '../types/trip';
 import {
-  JourneyGridValue, gridDues, gridFromBooking, gridPayload, gridTotals, journeyPriceLabel, journeyPriceLines, mergeGrid, setJourneyDefault, setPerTraveler, setTravelerPrice, syncGrid, validateGrid,
+  JourneyGridValue, gridDues, gridHasPoints, gridWithoutPoints, gridFromBooking, gridPayload, gridTotals, journeyPriceLabel, journeyPriceLines, mergeGrid, setJourneyDefault, setPerTraveler, setTravelerPrice, syncGrid, validateGrid,
 } from '../utils/journeyPrices';
 
 const booking = (over: Partial<Booking> = {}): Booking => ({
@@ -158,5 +158,25 @@ describe('journeyPriceLines', () => {
       { elementId: 'back', priceCash: null, pricePoints: null, travelerPrices: [] },
     ] });
     expect(journeyPriceLines(priced, elements)).toEqual([{ elementId: 'out', text: 'MCI → SAN 12,000 pts + $5.60/person' }]);
+  });
+});
+
+describe('grid points', () => {
+  const grid: JourneyGridValue = {
+    journeys: [{ elementId: 'out', price: { cash: '5', points: '' }, travelers: { dad: { cash: '5', points: '9000' } } }],
+    perTraveler: true,
+  };
+
+  it('finds points on a journey default or on a traveler', () => {
+    expect(gridHasPoints(grid)).toBe(true);
+    expect(gridHasPoints({ ...grid, journeys: [{ ...grid.journeys[0], price: { cash: '5', points: '100' }, travelers: {} }] })).toBe(true);
+    expect(gridHasPoints({ ...grid, journeys: [{ ...grid.journeys[0], travelers: {} }] })).toBe(false);
+  });
+
+  it('empties every points value and keeps cash', () => {
+    const cleared = gridWithoutPoints(grid);
+    expect(gridHasPoints(cleared)).toBe(false);
+    expect(cleared.journeys[0].travelers.dad).toEqual({ cash: '5', points: '' });
+    expect(cleared.perTraveler).toBe(true);
   });
 });

@@ -1,5 +1,6 @@
 import { Booking, JourneyPrice, JourneyPricePayload, TripElement } from '../types/trip';
 import { formatPrice } from './flightRows';
+import { hasPoints } from './pointsToggle';
 
 export interface PriceDraft { cash: string; points: string }
 
@@ -161,4 +162,20 @@ export function journeyPriceLines(booking: Booking, elements: TripElement[]): { 
     const name = elements.find(e => e.id === j.elementId)?.name ?? 'Flight';
     return [{ elementId: j.elementId, text: `${name} ${label}/person` }];
   });
+}
+
+// A grid has points when any journey default or per-traveler price does.
+export function gridHasPoints(value: JourneyGridValue): boolean {
+  return value.journeys.some(j => hasPoints(j.price.points, ...Object.values(j.travelers).map(t => t.points)));
+}
+
+export function gridWithoutPoints(value: JourneyGridValue): JourneyGridValue {
+  return {
+    ...value,
+    journeys: value.journeys.map(j => ({
+      ...j,
+      price: { ...j.price, points: '' },
+      travelers: Object.fromEntries(Object.entries(j.travelers).map(([id, p]) => [id, { ...p, points: '' }])),
+    })),
+  };
 }

@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { Booking, TripElement } from '../types/trip';
 import {
-  ACTIVITY_SELF, activityDues, activityPayload, draftFromActivity, emptyActivityDraft, setActivityKind, setActivityTravelers,
+  ACTIVITY_SELF, activityDues, activityHasPoints, activityWithoutPoints, activityPayload, draftFromActivity, emptyActivityDraft, setActivityKind, setActivityTravelers,
   validateActivityDraft,
 } from '../utils/activityDraft';
 
@@ -132,5 +132,20 @@ describe('activityDraft', () => {
   it('starts an old activity with no details or booking', () => {
     const d = draftFromActivity({ ...element, activityDetails: null, notes: undefined }, null);
     expect(d).toMatchObject({ kind: 'ticket', startDate: '', pricing: 'total', travelerIds: [], notes: '' });
+  });
+});
+
+describe('activity draft points', () => {
+  it('detects points in the quote, due at booking and per-person grid, and clears them', () => {
+    const base = emptyActivityDraft('ticket');
+    expect(activityHasPoints(base)).toBe(false);
+    expect(activityHasPoints({ ...base, pricePoints: '100' })).toBe(true);
+    expect(activityHasPoints({ ...base, price: { ...base.price, atBookingPoints: '100' } })).toBe(true);
+    const grid = { ...base.grid, journeys: base.grid.journeys.map(j => ({ ...j, price: { cash: '5', points: '100' } })) };
+    expect(activityHasPoints({ ...base, grid })).toBe(true);
+    const cleared = activityWithoutPoints({ ...base, pricePoints: '100', priceCash: '9', price: { ...base.price, atBookingPoints: '100' }, grid });
+    expect(activityHasPoints(cleared)).toBe(false);
+    expect(cleared.priceCash).toBe('9');
+    expect(cleared.grid.journeys[0].price.cash).toBe('5');
   });
 });

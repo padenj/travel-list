@@ -1,13 +1,14 @@
 import { Booking, LifecycleBookingPayload, TripElement } from '../types/trip';
-import { DueAtBooking, FirstPaymentDraft, emptyFirstPayment, firstTransactionFor, toDues, validateFirstPayment } from './priceEntry';
-import { JourneyGridValue, gridDues, gridFromBooking, gridPayload, validateGrid } from './journeyPrices';
+import { DueAtBooking, FirstPaymentDraft, emptyFirstPayment, firstPaymentHasPoints, firstPaymentWithoutPoints, firstTransactionFor, toDues, validateFirstPayment } from './priceEntry';
+import { JourneyGridValue, gridDues, gridFromBooking, gridHasPoints, gridPayload, gridWithoutPoints, validateGrid } from './journeyPrices';
 import { StayDraft, stayDraftFromElement, stayPayload, validateStayDraft } from './stayDraft';
 import { CarDraft, carDraftFromElement, carPayload, validateCarDraft } from './carDraft';
 import { formatPrice } from './flightRows';
 import { sortFlightsByDate } from './bookingCoverage';
 import { bookingTotal } from './bookingChain';
 import { AddonDraft, addonDraftsFrom, addonPayload, validateAddonDrafts, withAddonDues } from './bookingAddons';
-import { FlightBookingInfo, flightInfoFrom, flightInfoPayload, validateFlightInfo } from './flightBookingInfo';
+import { FlightBookingInfo, flightInfoFrom, flightInfoHasPoints, flightInfoPayload, flightInfoWithoutPoints, validateFlightInfo } from './flightBookingInfo';
+import { bookingDraftHasPoints, bookingDraftWithoutPoints } from './bookingDraft';
 
 export interface FlightBookingDraft {
   kind: 'flight';
@@ -63,6 +64,21 @@ export function newBookingDues(d: NewBookingDraft): DueAtBooking {
     return { dueAtBookingCash, dueAtBookingPoints };
   }
   return withAddonDues(gridDues(d.grid, d.travelerIds), d.addons, d.travelerIds.length);
+}
+
+// The "Use points" box starts ticked when the draft or its first payment already holds points.
+export function newBookingHasPoints(d: NewBookingDraft): boolean {
+  const own = d.kind === 'stay' ? bookingDraftHasPoints(d.stay)
+    : d.kind === 'car' ? bookingDraftHasPoints(d.car)
+      : gridHasPoints(d.grid) || flightInfoHasPoints(d.info);
+  return own || firstPaymentHasPoints(d.first);
+}
+
+export function newBookingWithoutPoints(d: NewBookingDraft): NewBookingDraft {
+  const first = firstPaymentWithoutPoints(d.first);
+  if (d.kind === 'stay') return { ...d, stay: bookingDraftWithoutPoints(d.stay), first };
+  if (d.kind === 'car') return { ...d, car: bookingDraftWithoutPoints(d.car), first };
+  return { ...d, grid: gridWithoutPoints(d.grid), info: flightInfoWithoutPoints(d.info), first };
 }
 
 // Bookings from before per-person prices only have stored dues; '' when there's nothing to show.

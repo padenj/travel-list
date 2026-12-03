@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Booking } from '../types/trip';
-import { bookingReference, fareComparison, flightInfoFrom, flightInfoPayload, validateFlightInfo } from '../utils/flightBookingInfo';
+import { bookingReference, fareComparison, flightInfoFrom, flightInfoHasPoints, flightInfoWithoutPoints, flightInfoPayload, validateFlightInfo } from '../utils/flightBookingInfo';
 import { JourneyGridValue } from '../utils/journeyPrices';
 
 const booking = {
@@ -48,5 +48,14 @@ describe('flight booking info', () => {
     expect(bookingReference(booking)).toBe('7212345 / PRABC1');
     expect(bookingReference({ siteItineraryNumber: null, confirmationNumber: 'ABC123' })).toBe('ABC123');
     expect(bookingReference({ siteItineraryNumber: null, confirmationNumber: null })).toBe('');
+  });
+});
+
+describe('flight info points', () => {
+  it('detects and clears the advertised points', () => {
+    const info = { ...flightInfoFrom(undefined), advertisedCash: '725', advertisedPoints: '750' };
+    expect(flightInfoHasPoints(info)).toBe(true);
+    expect(flightInfoHasPoints(flightInfoFrom(undefined))).toBe(false);
+    expect(flightInfoWithoutPoints(info)).toMatchObject({ advertisedCash: '725', advertisedPoints: '' });
   });
 });

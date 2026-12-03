@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bookingDraftFrom, bookingPayload, emptyBookingDraft, validateBookingDraft } from '../utils/bookingDraft';
+import { bookingDraftHasPoints, bookingDraftWithoutPoints, bookingDraftFrom, bookingPayload, emptyBookingDraft, validateBookingDraft } from '../utils/bookingDraft';
 import { Booking } from '../types/trip';
 
 const booking = (over: Partial<Booking> = {}): Booking => ({
@@ -49,5 +49,32 @@ describe('bookingDraft', () => {
     expect(planned).not.toHaveProperty('dueLaterCash');
     expect(bookingPayload(draft)).not.toHaveProperty('status');
     expect(bookingPayload(draft, 'booked')).toMatchObject({ status: 'booked', dueLaterCash: 380 });
+  });
+});
+
+describe('booking draft points', () => {
+  const withPoints = {
+    ...emptyBookingDraft(),
+    ratePoints: '1000', pricePoints: '9000',
+    price: { ...emptyBookingDraft().price, atBookingPoints: '9000' },
+    coupons: [{ code: 'X', savingsCash: '5', savingsPoints: '300', notes: '' }],
+  };
+
+  it('finds points in the quote, rate, due at booking and coupons', () => {
+    expect(bookingDraftHasPoints(withPoints)).toBe(true);
+    expect(bookingDraftHasPoints(emptyBookingDraft())).toBe(false);
+    for (const field of ['ratePoints', 'pricePoints'] as const) {
+      expect(bookingDraftHasPoints({ ...emptyBookingDraft(), [field]: '5' })).toBe(true);
+    }
+    expect(bookingDraftHasPoints({ ...emptyBookingDraft(), price: { ...emptyBookingDraft().price, atBookingPoints: '5' } })).toBe(true);
+    expect(bookingDraftHasPoints({ ...emptyBookingDraft(), coupons: [{ code: '', savingsCash: '', savingsPoints: '5', notes: '' }] })).toBe(true);
+  });
+
+  it('empties every points field and keeps the rest', () => {
+    const cleared = bookingDraftWithoutPoints({ ...withPoints, priceCash: '747', rateCash: '100' });
+    expect(bookingDraftHasPoints(cleared)).toBe(false);
+    expect(cleared.priceCash).toBe('747');
+    expect(cleared.rateCash).toBe('100');
+    expect(cleared.coupons[0]).toMatchObject({ code: 'X', savingsCash: '5', savingsPoints: '' });
   });
 });
