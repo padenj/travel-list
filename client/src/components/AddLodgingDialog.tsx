@@ -7,7 +7,11 @@ import { LodgingStayForm } from './LodgingStayForm';
 import { emptyStayDraft, isStayDraftDirty, stayPayload, validateStayDraft } from '../utils/stayDraft';
 import { DiscardChangesModal } from './DiscardChangesModal';
 import { FirstPaymentFields } from './FirstPaymentFields';
-import { emptyFirstPayment, firstTransactionFor, toDues, validateFirstPayment } from '../utils/priceEntry';
+import {
+  emptyFirstPayment, firstPaymentHasPoints, firstPaymentWithoutPoints, firstTransactionFor, toDues, validateFirstPayment,
+} from '../utils/priceEntry';
+import { usePointsToggle } from '../utils/pointsToggle';
+import { bookingDraftHasPoints, bookingDraftWithoutPoints } from '../utils/bookingDraft';
 
 type NewStayStatus = 'planned' | 'booked';
 
@@ -34,6 +38,14 @@ export function AddLodgingDialog({ tripId, opened, destinations, onClose, onCrea
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  const points = usePointsToggle({
+    hasPoints: bookingDraftHasPoints(draft) || firstPaymentHasPoints(firstPayment),
+    clear: () => {
+      setDraft(bookingDraftWithoutPoints(draft));
+      setFirstPayment(firstPaymentWithoutPoints(firstPayment));
+    },
+    resetKey: opened,
+  });
 
   const reset = () => {
     setStatus('booked');
@@ -87,10 +99,10 @@ export function AddLodgingDialog({ tripId, opened, destinations, onClose, onCrea
           aria-label="Booking status" fullWidth size="xs" mb="sm" data={STATUS_OPTIONS}
           value={status} onChange={value => setStatus(value as NewStayStatus)}
         />
-        <LodgingStayForm draft={draft} onChange={setDraft} destinations={destinations} planned={planned} />
+        <LodgingStayForm draft={draft} onChange={setDraft} destinations={destinations} planned={planned} pointsToggle={points} />
         {!planned && (
           <Stack mt="sm">
-            <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} dues={toDues(draft.price)} />
+            <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} dues={toDues(draft.price)} showPoints={points.show} />
           </Stack>
         )}
         <Group mt="md" justify="flex-end">

@@ -7,7 +7,11 @@ import { CarRentalForm } from './CarRentalForm';
 import { carPayload, emptyCarDraft, isCarDraftDirty, validateCarDraft } from '../utils/carDraft';
 import { DiscardChangesModal } from './DiscardChangesModal';
 import { FirstPaymentFields } from './FirstPaymentFields';
-import { emptyFirstPayment, firstTransactionFor, toDues, validateFirstPayment } from '../utils/priceEntry';
+import {
+  emptyFirstPayment, firstPaymentHasPoints, firstPaymentWithoutPoints, firstTransactionFor, toDues, validateFirstPayment,
+} from '../utils/priceEntry';
+import { usePointsToggle } from '../utils/pointsToggle';
+import { bookingDraftHasPoints, bookingDraftWithoutPoints } from '../utils/bookingDraft';
 
 type NewCarStatus = 'planned' | 'booked';
 
@@ -38,6 +42,14 @@ export function AddCarRentalDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  const points = usePointsToggle({
+    hasPoints: bookingDraftHasPoints(draft) || firstPaymentHasPoints(firstPayment),
+    clear: () => {
+      setDraft(bookingDraftWithoutPoints(draft));
+      setFirstPayment(firstPaymentWithoutPoints(firstPayment));
+    },
+    resetKey: opened,
+  });
 
   const reset = () => {
     setStatus('booked');
@@ -94,10 +106,11 @@ export function AddCarRentalDialog({
         <CarRentalForm
           tripId={tripId} draft={draft} onChange={setDraft} destinations={destinations}
           participants={participants} onParticipantsChanged={onParticipantsChanged} planned={planned}
+          pointsToggle={points}
         />
         {!planned && (
           <Stack mt="sm">
-            <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} dues={toDues(draft.price)} />
+            <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} dues={toDues(draft.price)} showPoints={points.show} />
           </Stack>
         )}
         <Group mt="md" justify="flex-end">
