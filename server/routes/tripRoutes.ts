@@ -13,6 +13,7 @@ import { CancelInput, parseCancelInput } from '../utils/cancelInput';
 import { BookingService } from '../services/bookingService';
 import { parseFirstTransaction } from '../utils/firstTransaction';
 import { JourneyPriceInput, journeyDues, journeyPricesError, normalizeJourneyPrices, pruneJourneyPrices } from '../utils/journeyPrices';
+import { BookingAddon, addonsError, normalizeAddons, withAddonDues } from '../utils/bookingAddons';
 import { BookingTransactionRepository } from '../repositories/bookingTransactionRepository';
 import { PaymentMethodRepository } from '../repositories/paymentMethodRepository';
 import { FlightTravelerSeatRepository } from '../repositories/flightTravelerSeatRepository';
@@ -759,6 +760,23 @@ function checkJourneyPrices(
   return { dues: journeyDues(normalizeJourneyPrices(value as JourneyPriceInput[]), travelerIds) };
 }
 
+// Validates `addons` (flights only). `value` is the normalized list, or undefined when the request leaves add-ons alone.
+function checkAddons(value: unknown, kind: string): { error?: string; value?: BookingAddon[] } {
+  if (value === undefined) return {};
+  const error = addonsError(value, kind);
+  return error ? { error } : { value: normalizeAddons(value as BookingAddon[]) };
+}
+
+// A flight booking's dues once the request is applied: its per-person prices plus add-ons for every traveler.
+function flightDuesWithAddons(
+  body: any, current: Booking | null, elementIds: string[], travelerIds: string[], addons: BookingAddon[],
+): { dueAtBookingCash: number | null; dueAtBookingPoints: number | null } {
+  const prices = body.journeyPrices !== undefined
+    ? normalizeJourneyPrices(body.journeyPrices as JourneyPriceInput[])
+    : pruneJourneyPrices(current?.journeyPrices ?? [], elementIds, travelerIds);
+  return withAddonDues(journeyDues(prices, travelerIds), addons, travelerIds.length);
+}
+
 function parseCreateStatus(body: any): { status?: 'planned' | 'booked'; error?: string } {
   const status = body?.status ?? 'booked';
   if (status !== 'planned' && status !== 'booked') return { error: "Status must be 'planned' or 'booked'" };
@@ -811,7 +829,12 @@ tripRouter.post('/:tripId/bookings', authMiddleware, tripAccessMiddleware, async
     if (statusError) return res.status(400).json({ error: statusError });
     const prices = checkJourneyPrices(req.body.journeyPrices, kind, elementIds, travelerIds ?? []);
     if (prices.error) return res.status(400).json({ error: prices.error });
-    const first = parseFirstTransaction(req.body.firstTransaction, prices.dues ?? req.body);
+    const addons = checkAddons(req.body.addons, kind);
+    if (addons.error) return res.status(400).json({ error: addons.error });
+    const dues = addons.value?.length
+      ? flightDuesWithAddons(req.body, null, elementIds, travelerIds ?? [], addons.value)
+      : prices.dues ?? req.body;
+    const first = parseFirstTransaction(req.body.firstTransaction, dues);
     if (first.error) return res.status(400).json({ error: first.error });
     if (first.value) {
       const methodError = await paymentMethodError(req.trip!.family_id, first.value.paymentMethodId);
@@ -820,6 +843,7 @@ tripRouter.post('/:tripId/bookings', authMiddleware, tripAccessMiddleware, async
     const booking = await bookingService.createBooking(req.trip!.id, {
       ...pickBookingInput(req.body), elementIds, travelerIds: travelerIds ?? [], status,
       ...(req.body.journeyPrices !== undefined ? { journeyPrices: req.body.journeyPrices } : {}),
+      ...(addons.value !== undefined ? { addons: addons.value } : {}),
     } as any, first.value);
     res.status(201).json(booking);
   } catch (error) {
@@ -886,10 +910,13 @@ tripRouter.patch('/:tripId/bookings/:id', authMiddleware, tripAccessMiddleware, 
     if (fieldsError) return res.status(400).json({ error: fieldsError });
     const prices = checkJourneyPrices(req.body?.journeyPrices, kind, elementIds ?? booking.elementIds, travelerIds ?? booking.travelerIds);
     if (prices.error) return res.status(400).json({ error: prices.error });
+    const addons = checkAddons(req.body?.addons, kind);
+    if (addons.error) return res.status(400).json({ error: addons.error });
     const updates: Record<string, unknown> = { ...pickBookingInput(req.body ?? {}) };
     if (elementIds !== undefined) updates.elementIds = elementIds;
     if (travelerIds !== undefined) updates.travelerIds = travelerIds;
     if (req.body?.journeyPrices !== undefined) updates.journeyPrices = req.body.journeyPrices;
+    if (addons.value !== undefined) updates.addons = addons.value;
     const updated = await bookingRepository.updateBooking(req.params.id, updates);
     res.json(updated);
   } catch (error) {
