@@ -50,6 +50,68 @@ describe('RebookModal', () => {
   afterEach(() => cleanup());
   beforeEach(() => vi.clearAllMocks());
 
+  it('hides points for a cash-only stay until "Use points" is ticked', async () => {
+    renderModal(stayBooking, [stay]);
+    await screen.findByText('Rebook H-1', { selector: 'h2' });
+    expect((screen.getByLabelText('Use points') as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByLabelText('Due at booking (points)')).toBeNull();
+    expect(screen.queryByLabelText('Amount (points)')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Use points'));
+    expect(screen.getByLabelText('Due at booking (points)')).toBeTruthy();
+    expect(screen.getByLabelText('Amount (points)')).toBeTruthy();
+  });
+
+  it('unticking "Use points" clears stay points, including those copied into an edited first payment', async () => {
+    (tripApi.rebookBooking as any).mockResolvedValue({ id: 'b9' });
+    renderModal(stayBooking, [stay]);
+    await screen.findByText('Rebook H-1', { selector: 'h2' });
+    fireEvent.click(screen.getByLabelText('Use points'));
+    fireEvent.change(screen.getByLabelText('Due at booking (points)'), { target: { value: '8000' } });
+    fireEvent.change(screen.getByLabelText('Amount (cash)'), { target: { value: '300' } });
+    expect((screen.getByLabelText('Amount (points)') as HTMLInputElement).value).toBe('8000');
+    fireEvent.click(screen.getByLabelText('Use points'));
+    expect(screen.queryByLabelText('Due at booking (points)')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Use points'));
+    expect((screen.getByLabelText('Due at booking (points)') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Amount (points)') as HTMLInputElement).value).toBe('');
+    fireEvent.click(screen.getByLabelText('Use points'));
+    fireEvent.click(screen.getByRole('button', { name: 'Rebook' }));
+    await waitFor(() => expect(tripApi.rebookBooking).toHaveBeenCalled());
+    const sent = (tripApi.rebookBooking as any).mock.calls[0][2].booking;
+    expect(sent.dueAtBookingPoints).toBeFalsy();
+    expect(sent.firstTransaction.amountCash).toBe(300);
+    expect(sent.firstTransaction.amountPoints).toBeFalsy();
+  });
+
+  it('starts ticked for a flight that has points; unticking rebooks it cash only', async () => {
+    (tripApi.rebookBooking as any).mockResolvedValue({ id: 'b9' });
+    renderModal(flightBooking, [flight]);
+    const box = await screen.findByLabelText('Use points') as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    expect(screen.queryByLabelText('MCI → SAN points')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Rebook' }));
+    await waitFor(() => expect(tripApi.rebookBooking).toHaveBeenCalled());
+    const sent = (tripApi.rebookBooking as any).mock.calls[0][2].booking;
+    expect(sent.journeyPrices).toEqual([expect.objectContaining({ elementId: 'out', priceCash: 5.6 })]);
+    expect(sent.journeyPrices[0].pricePoints).toBeFalsy();
+  });
+
+  it('unticking "Use points" clears flight points copied into an edited first payment', async () => {
+    (tripApi.rebookBooking as any).mockResolvedValue({ id: 'b9' });
+    renderModal(flightBooking, [flight]);
+    await screen.findByLabelText('Use points');
+    fireEvent.change(screen.getByLabelText('Amount (cash)'), { target: { value: '4' } });
+    expect((screen.getByLabelText('Amount (points)') as HTMLInputElement).value).toBe('30000');
+    fireEvent.click(screen.getByLabelText('Use points'));
+    expect(screen.queryByLabelText('Amount (points)')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Rebook' }));
+    await waitFor(() => expect(tripApi.rebookBooking).toHaveBeenCalled());
+    const sent = (tripApi.rebookBooking as any).mock.calls[0][2].booking;
+    expect(sent.firstTransaction.amountCash).toBe(4);
+    expect(sent.firstTransaction.amountPoints).toBeFalsy();
+  });
+
   it('rebooks a flight: cancels with a refund and books the same flights at the new price', async () => {
     (tripApi.rebookBooking as any).mockResolvedValue({ id: 'b9' });
     const { onRebooked } = renderModal(flightBooking, [flight]);
@@ -147,6 +209,7 @@ describe('RebookModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Rebook' }));
     expect(await screen.findByText('Enter the new price')).toBeTruthy();
     expect(tripApi.rebookBooking).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText('Use points'));
     fireEvent.change(screen.getByLabelText('MCI → SAN points'), { target: { value: '12000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Rebook' }));
     await waitFor(() => expect(tripApi.rebookBooking).toHaveBeenCalled());
