@@ -370,6 +370,24 @@ describe('BookingCard', () => {
     expect((screen.getByLabelText('Advertised per person (points)') as HTMLInputElement).value).toBe('');
   }, 15000);
 
+  it('unticking "Use points" also clears points copied into an edited first payment', async () => {
+    const user = userEvent.setup();
+    renderCard();
+    await user.click(screen.getByRole('button', { name: '+ Booking' }));
+    await user.click(screen.getByLabelText('Use points'));
+    await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs points'), '12000');
+    await user.clear(screen.getByLabelText('Amount (cash)'));
+    await user.type(screen.getByLabelText('Amount (cash)'), '400');
+    await user.click(screen.getByLabelText('Use points'));
+    expect(screen.queryByLabelText('Amount (points)')).toBeNull();
+    expect((screen.getByLabelText('Use points') as HTMLInputElement).checked).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Save booking' }));
+    await waitFor(() => expect(api.createBooking).toHaveBeenCalled());
+    const payload = api.createBooking.mock.calls[0][1];
+    expect(payload.firstTransaction.amountPoints).toBeFalsy();
+    expect(payload.journeyPrices[0].pricePoints).toBeFalsy();
+  }, 20000);
+
   it('records a cash-only first payment that includes the add-on', async () => {
     const user = userEvent.setup();
     renderCard();
