@@ -1092,7 +1092,7 @@ async function lifecycleBookingError(
   const addons = checkAddons(body.addons, kind);
   if (addons.error) return { error: addons.error };
   const addonList = addons.value ?? current?.addons ?? [];
-  const dues = kind === 'flight' && addonList.length > 0
+  const dues = kind === 'flight' && (addonList.length > 0 || (current?.addons.length ?? 0) > 0)
     ? flightDuesWithAddons(body, current, elementIds, travelerIds, addonList)
     : prices.dues ?? duesAfterUpdate(body, current, travelerIds);
   const first = parseFirstTransaction(body.firstTransaction, dues);

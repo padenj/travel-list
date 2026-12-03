@@ -154,6 +154,13 @@ describe('flight booking add-ons', () => {
     expect(booked.body).toMatchObject({ status: 'booked', addons: [PROTECTION], actualTotalCash: 3173.72 });
   });
 
+  it('pays the reduced total when marking booked while clearing the add-ons', async () => {
+    const { res } = await expediaBooking({ status: 'planned', confirmationNumber: null });
+    const booked = await t.post(`/bookings/${res.body.id}/book`, { addons: [], firstTransaction: { transactionDate: '2026-12-02' } });
+    expect(booked.status).toBe(200);
+    expect(booked.body).toMatchObject({ addons: [], dueAtBookingCash: 2899.96, actualTotalCash: 2899.96 });
+  });
+
   it('rejects invalid add-ons when rebooking', async () => {
     const { res } = await expediaBooking();
     const bad = await t.post(`/bookings/${res.body.id}/rebook`, { cancel: { cancelledAt: '2026-12-02' }, booking: { addons: [{ label: 'Bags', priceCash: -5 }] } });
