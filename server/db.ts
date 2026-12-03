@@ -511,6 +511,16 @@ const SCHEMAS = {
       FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS booking_addons (
+      id TEXT PRIMARY KEY,
+      booking_id TEXT NOT NULL,
+      label TEXT NOT NULL,
+      price_cash DECIMAL NOT NULL,
+      position INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS car_rental_element_details (
       element_id TEXT PRIMARY KEY,
       car_class TEXT,
@@ -590,6 +600,7 @@ const SCHEMAS = {
     CREATE INDEX IF NOT EXISTS idx_booking_transactions_booking ON booking_transactions(booking_id);
     CREATE INDEX IF NOT EXISTS idx_payment_methods_family ON payment_methods(family_id);
     CREATE INDEX IF NOT EXISTS idx_booking_coupons_booking ON booking_coupons(booking_id);
+    CREATE INDEX IF NOT EXISTS idx_booking_addons_booking ON booking_addons(booking_id);
     CREATE INDEX IF NOT EXISTS idx_lodging_rooms_element ON lodging_rooms(element_id);
     CREATE INDEX IF NOT EXISTS idx_flight_traveler_seats_leg ON flight_traveler_seats(leg_id);
   `
