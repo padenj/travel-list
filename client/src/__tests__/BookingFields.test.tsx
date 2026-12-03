@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 import { useState } from 'react';
 import { describe, it, expect, afterEach } from 'vitest';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
 import { BookingSection, CancellationSection, PriceSection } from '../components/BookingFields';
 import { BookingDraft, emptyBookingDraft } from '../utils/bookingDraft';
@@ -33,6 +33,7 @@ describe('BookingFields', () => {
     expect(screen.getByLabelText('Rental confirmation #')).toBeTruthy();
     expect(screen.queryByLabelText('Hotel confirmation #')).toBeNull();
     expect(screen.getByLabelText('Daily (cash)')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Use points'));
     expect(screen.getByLabelText('Daily (points)')).toBeTruthy();
     expect(screen.getByText('Daily is optional; shown as total ÷ days when blank.')).toBeTruthy();
     expect(screen.getByLabelText('Due at pickup (cash)')).toBeTruthy();

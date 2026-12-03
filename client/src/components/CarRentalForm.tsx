@@ -6,6 +6,7 @@ import { CarClass, CarLocationType, TripDestination, TripParticipant } from '../
 import { tripApi } from '../api/tripApi';
 import { CarDraft, setPrimaryDriver, toggleDriver, withPickupDate, withReturnSameAsPickup } from '../utils/carDraft';
 import { CAR_CLASS_OPTIONS, CAR_LOCATION_TYPE_OPTIONS, RENTAL_COMPANIES } from '../utils/carRental';
+import { PointsControl } from '../utils/pointsToggle';
 import { CAR_LABELS } from '../utils/bookingLabels';
 import { BookingSection, CancellationSection, FormSection as Section, PriceSection } from './BookingFields';
 import { ResponsiveSelect } from './ResponsiveSelect';
@@ -22,12 +23,14 @@ interface CarRentalFormProps {
   planned?: boolean;
   /** The car actually received; shown when editing, not when adding. */
   showActualCar?: boolean;
+  /** Shared "Use points" state when a parent also shows a first payment. */
+  pointsToggle?: PointsControl;
 }
 
 const LOCATION_OPTIONS = [...CAR_LOCATION_TYPE_OPTIONS, { value: '', label: 'Unset' }];
 
 export function CarRentalForm({
-  tripId, draft, onChange, destinations, participants, onParticipantsChanged, planned = false, showActualCar = false,
+  tripId, draft, onChange, destinations, participants, onParticipantsChanged, planned = false, showActualCar = false, pointsToggle,
 }: CarRentalFormProps) {
   const uid = useId();
   const [newDriver, setNewDriver] = useState('');
@@ -168,7 +171,7 @@ export function CarRentalForm({
 
         <div>
           {!planned && <BookingSection draft={draft} onChange={onChange} labels={CAR_LABELS} />}
-          <PriceSection draft={draft} onChange={onChange} labels={CAR_LABELS} planned={planned} />
+          <PriceSection draft={draft} onChange={onChange} labels={CAR_LABELS} planned={planned} pointsToggle={pointsToggle} />
           {!planned && <CancellationSection draft={draft} onChange={onChange} labels={CAR_LABELS} />}
           {showActualCar && (
             <Section title="Actual car">

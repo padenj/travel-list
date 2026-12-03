@@ -3,6 +3,7 @@ import { Chip, Group, SimpleGrid, TextInput, Textarea } from '@mantine/core';
 import { PropertyAmenity, TripDestination } from '../types/trip';
 import { StayDraft, addDays } from '../utils/stayDraft';
 import { CHECK_IN_QUICK, CHECK_OUT_QUICK, PROPERTY_AMENITY_OPTIONS } from '../utils/lodging';
+import { PointsControl } from '../utils/pointsToggle';
 import { HourPicker } from './HourPicker';
 import { ResponsiveSelect } from './ResponsiveSelect';
 import { FormSection as Section, BookingSection, CancellationSection, PriceSection } from './BookingFields';
@@ -13,9 +14,11 @@ interface LodgingStayFormProps {
   destinations: TripDestination[];
   /** A stay being considered: no booking or cancellation fields, and only the quote part of the price. */
   planned?: boolean;
+  /** Shared "Use points" state when a parent also shows a first payment. */
+  pointsToggle?: PointsControl;
 }
 
-export function LodgingStayForm({ draft, onChange, destinations, planned = false }: LodgingStayFormProps) {
+export function LodgingStayForm({ draft, onChange, destinations, planned = false, pointsToggle }: LodgingStayFormProps) {
   const uid = useId();
   const set = <K extends keyof StayDraft>(key: K, value: StayDraft[K]) => onChange({ ...draft, [key]: value });
 
@@ -55,7 +58,7 @@ export function LodgingStayForm({ draft, onChange, destinations, planned = false
         </div>
 
         <div>
-          <PriceSection draft={draft} onChange={onChange} planned={planned} />
+          <PriceSection draft={draft} onChange={onChange} planned={planned} pointsToggle={pointsToggle} />
           {!planned && <CancellationSection draft={draft} onChange={onChange} />}
         </div>
       </SimpleGrid>
