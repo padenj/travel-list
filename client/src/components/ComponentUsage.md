@@ -251,6 +251,13 @@ Searchable family payment-method picker with an inline "+ New payment method…"
 
 "Also record payment" checkbox with amount (cash/points), payment date and method; shown for every booked create. The amounts follow the due at booking (`dues` prop) until the user types one, then keep the typed value. Typed amounts are checked inline. Sent as `firstTransaction` via `firstTransactionFor`, with amounts only when typed.
 
+### FlightBookingFields
+**Used in:**
+  - `BookingForm`
+  - `NewBookingFields` (flights)
+
+Three pieces: `FlightBookingSection` (booking site with suggestions, site itinerary #, airline confirmation #, loyalty program; `planned` hides the two numbers), `AdvertisedPriceFields` (advertised price per person with a "Fare … vs advertised …" hint) and `BookingAddonsEditor` (named per-person add-ons such as trip protection, counted for every traveler). Drafts live in `utils/flightBookingInfo.ts` and `utils/bookingAddons.ts`.
+
 ### SettingsPaymentMethods
 **Used in:**
   - `AppRoutes` (`/settings/payment-methods`)
@@ -362,13 +369,13 @@ Thin container for one flight's bookings. Receives the trip-wide `bookings` list
   - `BookingCard` (create)
   - `BookingBlock` (edit)
 
-Create/edit form: Planned | Booked (create only; Planned hides the confirmation number and first payment), confirmation, loyalty program, flight checkboxes (whole flights, date-sorted), traveler checkboxes with conflict hints "(on ABC123)" and inline "+ New traveler", per-person prices per flight (`JourneyPriceGrid`), optional first payment (create only) and notes. Server errors (e.g. 409 conflicts) show inline.
+Create/edit form: Planned | Booked (create only; Planned hides the confirmation number and first payment), booking site, site itinerary #, airline confirmation # and loyalty program (`FlightBookingFields`), advertised price per person, flight checkboxes (whole flights, date-sorted), traveler checkboxes with conflict hints "(on ABC123)" and inline "+ New traveler", per-person prices per flight (`JourneyPriceGrid`) plus per-person add-ons (included in the total and first payment), optional first payment (create only) and notes. Server errors (e.g. 409 conflicts) show inline.
 
 ### BookingBlock
 **Used in:**
   - `BookingCard` (one per booking)
 
-Read-mode booking: confirmation, status badge (when not booked), traveler chips, per-person flight prices (`journeyPriceLines`), money line (or the paid / refunded / cancelled line), `BookingHistory`, "Covers:" flights and every covered leg. Actions: Rebook / Cancel booking (booked), Mark as booked (planned), Undo cancel (cancelled); edit (swaps to `BookingForm`, or a notes-only box when cancelled) and delete with a confirm naming the transaction count. Renders `BookingTransactionList` and disables its own actions via `actionsDisabled` while a sibling booking's form is open.
+Read-mode booking: booking site, confirmation, status badge (when not booked), traveler chips, per-person flight prices (`journeyPriceLines`), add-on lines (`addonLines`), money line (or the paid / refunded / cancelled line), `BookingHistory`, "Covers:" flights and every covered leg. Actions: Rebook / Cancel booking (booked), Mark as booked (planned), Undo cancel (cancelled); edit (swaps to `BookingForm`, or a notes-only box when cancelled) and delete with a confirm naming the transaction count. Renders `BookingTransactionList` and disables its own actions via `actionsDisabled` while a sibling booking's form is open.
 
 ### BookingHistory
 **Used in:**
@@ -479,7 +486,7 @@ Inline alert shown when a person is already in another destination, with a "Move
   - `NewBookingFields` (flights)
   - `ActivityForm` (per-person activity price)
 
-Per-person price (points + cash) for each ticked flight, "Adjust per traveler" overrides (grids are kept in step with the ticked flights and travelers by `mergeGrid` in `utils/journeyPrices.ts`), a "Was …/person" hint when rebooking, and a live "Total (n travelers)" line.
+Per-person price (points + cash) for each ticked flight, "Adjust per traveler" overrides (grids are kept in step with the ticked flights and travelers by `mergeGrid` in `utils/journeyPrices.ts`), a "Was …/person" hint when rebooking, and a live "Total (n travelers)" line. Optional `addonsPerPerson` is added to the total and `extras` renders above it.
 
 ### BookingFields
 **Used in:**
@@ -509,7 +516,7 @@ Cancellation date, "No refund yet", refund cash/points, refund date, refund-to p
   - `RebookModal`
   - `MarkBookedModal`
 
-New-booking inputs: confirmation number plus `JourneyPriceGrid` for flights, or the booking sections for stays and cars (`CAR_LABELS` for cars), plus "Also record payment" (always shown; its amounts follow `newBookingDues`). Takes a `previousTotal` prop (the "Was …" hint when rebooking) and falls back to `legacyTotalLabel` for bookings with only a legacy total. Drafts are built and validated by `utils/newBookingDraft.ts` (`validateNewBooking(..., { requirePrice })`; a flight price is required when rebooking, optional when marking booked).
+New-booking inputs: confirmation number plus `FlightBookingFields` and `JourneyPriceGrid` (with per-person add-ons) for flights, or the booking sections for stays and cars (`CAR_LABELS` for cars), plus "Also record payment" (always shown; its amounts follow `newBookingDues`). Takes a `previousTotal` prop (the "Was …" hint when rebooking) and falls back to `legacyTotalLabel` for bookings with only a legacy total. Drafts are built and validated by `utils/newBookingDraft.ts` (`validateNewBooking(..., { requirePrice })`; a flight price is required when rebooking, optional when marking booked).
 
 ### RebookModal
 **Used in:**

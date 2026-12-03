@@ -170,6 +170,7 @@ Keep this checklist updated as you complete migration verification and removal s
 - `listBookingTransactions`, `addBookingTransaction`, `updateBookingTransaction`, `deleteBookingTransaction`:
   - client/src/components/BookingTransactionList.tsx (rendered inside `BookingBlock.tsx`, `BookingHistory.tsx` and `BookingPaymentsTab.tsx` (stays, cars and activities); add/edit send `paymentMethodId` and `kind` — `payment` or `refund`)
 - `createElement`, `createBooking`, `rebookBooking` and `markBooked` also accept `firstTransaction`, built by `firstTransactionFor` in `utils/priceEntry.ts` (see `AddLodgingDialog.tsx`, `AddActivityDialog.tsx`, `ActivityDetailsTab.tsx`, `BookingForm.tsx`, `utils/newBookingDraft.ts`): `{ transactionDate, paymentMethodId }`, plus `amountCash` / `amountPoints` only when the user typed an amount under "Also record payment".
+- Bookings carry `addons` (`{ label, priceCash }` per person, flights only) on create, update, rebook and mark-as-booked; dues include them for every traveler.
 - Stay payloads (`stayPayload` in `utils/stayDraft.ts`) send `rateNotes` and no longer send `payAt` or `advertisedIncludesTaxes`; a planned stay's payload leaves the dues out.
 - Car payloads (`carPayload` in `utils/carDraft.ts`) send the car fields in `typeSpecificData` (airport codes only for on-airport/shuttle locations; return fields null when returning to the pickup location; `drivers` as `{ participantId, isPrimary }`) and the booking from `bookingPayload` in `utils/bookingDraft.ts`. A planned car's payload leaves the dues out.
 
