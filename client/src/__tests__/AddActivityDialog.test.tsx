@@ -1,5 +1,6 @@
 // client/src/__tests__/AddActivityDialog.test.tsx
 /* @vitest-environment jsdom */
+import { useState } from 'react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -78,5 +79,54 @@ describe('AddActivityDialog', { timeout: 30000 }, () => {
     const payload = vi.mocked(tripApi.createElement).mock.calls[0][1];
     expect(payload).toMatchObject({ typeSpecificData: { kind: 'reservation' }, booking: { status: 'planned', advertisedPriceCash: 80 } });
     expect(payload.booking).not.toHaveProperty('dueAtBookingCash');
+  });
+  it('hides points for the price and the first payment until "Use points" is ticked', async () => {
+    renderDialog();
+    expect(screen.queryByLabelText('Due at booking (points)')).toBeNull();
+    expect(screen.queryByLabelText('Amount (points)')).toBeNull();
+    await userEvent.click(screen.getByLabelText('Use points'));
+    expect(screen.getByLabelText('Due at booking (points)')).toBeTruthy();
+    expect(screen.getByLabelText('Amount (points)')).toBeTruthy();
+    await userEvent.click(screen.getByLabelText('Use points'));
+    expect(screen.queryByLabelText('Amount (points)')).toBeNull();
+  });
+
+  it('sends no points, not even in the first payment, after "Use points" is unticked', async () => {
+    vi.mocked(tripApi.createElement).mockResolvedValue({ id: 'a1' } as any);
+    renderDialog();
+    await fillBasics();
+    await userEvent.click(screen.getByLabelText('Use points'));
+    fireEvent.change(screen.getByLabelText('Due at booking (points)'), { target: { value: '5000' } });
+    fireEvent.change(screen.getByLabelText('Amount (cash)'), { target: { value: '100' } });
+    expect((screen.getByLabelText('Amount (points)') as HTMLInputElement).value).toBe('5000');
+    await userEvent.click(screen.getByLabelText('Use points'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save activity' }));
+    await waitFor(() => expect(tripApi.createElement).toHaveBeenCalled());
+    const payload = vi.mocked(tripApi.createElement).mock.calls[0][1] as any;
+    expect(payload.booking.dueAtBookingPoints ?? 0).toBe(0);
+    expect(payload.firstTransaction).toMatchObject({ amountCash: 100 });
+    expect(payload.firstTransaction.amountPoints ?? 0).toBe(0);
+  });
+
+  it('forgets the "Use points" tick when the dialog is closed and reopened', async () => {
+    // An outside button flips `opened` so the dialog stays mounted, as in the app.
+    function Harness() {
+      const [opened, setOpened] = useState(true);
+      return (
+        <>
+          <button onClick={() => setOpened(o => !o)}>toggle dialog</button>
+          <AddActivityDialog tripId="t1" opened={opened} participants={people} onClose={() => {}} onCreated={() => {}} />
+        </>
+      );
+    }
+    renderWithMantine(<Harness />);
+    await userEvent.click(screen.getByLabelText('Use points'));
+    expect(screen.getByLabelText('Due at booking (points)')).toBeTruthy();
+    fireEvent.click(screen.getByText('toggle dialog'));
+    await waitFor(() => expect(screen.queryByLabelText('Use points')).toBeNull());
+    fireEvent.click(screen.getByText('toggle dialog'));
+    await screen.findByLabelText('Use points');
+    expect((screen.getByLabelText('Use points') as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByLabelText('Due at booking (points)')).toBeNull();
   });
 });

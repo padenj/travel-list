@@ -1,7 +1,7 @@
 // client/src/__tests__/ActivityDetailsTab.test.tsx
 /* @vitest-environment jsdom */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
 import { ActivityDetailsTab } from '../components/ActivityDetailsTab';
@@ -121,5 +121,43 @@ describe('ActivityDetailsTab', { timeout: 30000 }, () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete activity' }));
     await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(tripApi.deleteElement).toHaveBeenCalledWith('t1', 'a1'));
+  });
+  it('starts with "Use points" ticked when the activity already has points', async () => {
+    renderTab(booking({ advertisedPricePoints: 5000 }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit activity' }));
+    expect((screen.getByLabelText('Use points') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Quote total (points)') as HTMLInputElement).value).toBe('5000');
+  });
+
+  it('keeps points hidden when editing an activity without any', async () => {
+    renderTab(booking());
+    await userEvent.click(screen.getByRole('button', { name: 'Edit activity' }));
+    expect((screen.getByLabelText('Use points') as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByLabelText('Quote total (points)')).toBeNull();
+  });
+
+  it('clears the quote points when "Use points" is unticked', async () => {
+    const onChanged = renderTab(booking({ advertisedPricePoints: 5000 }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit activity' }));
+    await userEvent.click(screen.getByLabelText('Use points'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(vi.mocked(tripApi.updateElement).mock.calls[0][2].booking?.advertisedPricePoints ?? null).toBeNull();
+  });
+
+  it('sends no points, not even in the first payment, when marking booked after unticking "Use points"', async () => {
+    const onChanged = renderTab(booking({ status: 'planned', dueAtBookingCash: null }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as booked' }));
+    await userEvent.click(screen.getByLabelText('Use points'));
+    fireEvent.change(screen.getByLabelText('Due at booking (points)'), { target: { value: '5000' } });
+    fireEvent.change(screen.getByLabelText('Amount (cash)'), { target: { value: '100' } });
+    expect((screen.getByLabelText('Amount (points)') as HTMLInputElement).value).toBe('5000');
+    await userEvent.click(screen.getByLabelText('Use points'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save as booked' }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(vi.mocked(tripApi.updateElement).mock.calls[0][2].booking?.dueAtBookingPoints ?? 0).toBe(0);
+    const [, , body] = vi.mocked(tripApi.markBooked).mock.calls[0] as any[];
+    expect(body.firstTransaction).toMatchObject({ amountCash: 100 });
+    expect(body.firstTransaction.amountPoints ?? 0).toBe(0);
   });
 });

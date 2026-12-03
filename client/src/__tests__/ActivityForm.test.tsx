@@ -71,6 +71,41 @@ describe('ActivityForm', { timeout: 30000 }, () => {
     expect(screen.queryByLabelText('Cancellation policy')).toBeNull();
   });
 
+  it('hides points until "Use points" is ticked, and unticking clears them', async () => {
+    renderWithMantine(<Harness />);
+    expect(screen.queryByLabelText('Quote total (points)')).toBeNull();
+    expect(screen.queryByLabelText('Due at booking (points)')).toBeNull();
+    await userEvent.click(screen.getByLabelText('Use points'));
+    fireEvent.change(input('Quote total (points)'), { target: { value: '5000' } });
+    fireEvent.change(input('Due at booking (points)'), { target: { value: '5000' } });
+    expect(latest.pricePoints).toBe('5000');
+    await userEvent.click(screen.getByLabelText('Use points'));
+    expect(screen.queryByLabelText('Quote total (points)')).toBeNull();
+    expect(latest.pricePoints).toBe('');
+    expect(latest.price.atBookingPoints).toBe('');
+  });
+
+  it('hides the per-person points too, and clears them when unticked', async () => {
+    renderWithMantine(<Harness />);
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Dad' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Per person' }));
+    expect(screen.queryByLabelText('Per person points')).toBeNull();
+    await userEvent.click(screen.getByLabelText('Use points'));
+    fireEvent.change(input('Per person points'), { target: { value: '300' } });
+    expect(latest.grid.journeys[0].price.points).toBe('300');
+    await userEvent.click(screen.getByLabelText('Use points'));
+    expect(screen.queryByLabelText('Per person points')).toBeNull();
+    expect(latest.grid.journeys[0].price.points).toBe('');
+  });
+
+  it('offers "Use points" only once a reservation price is shown', async () => {
+    renderWithMantine(<Harness />);
+    await userEvent.click(screen.getByRole('radio', { name: 'Reservation' }));
+    expect(screen.queryByLabelText('Use points')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Add a price' }));
+    expect(screen.getByLabelText('Use points')).toBeTruthy();
+  });
+
   it('explains where travelers come from when the trip has none', () => {
     renderWithMantine(<Harness participants={[]} />);
     expect(screen.getByText("Add travelers to the trip to choose who's going.")).toBeTruthy();

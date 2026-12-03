@@ -8,12 +8,14 @@ import { ActivityForm } from './ActivityForm';
 import { CancelBookingModal } from './CancelBookingModal';
 import { FirstPaymentFields } from './FirstPaymentFields';
 import {
-  ActivityDraft, activityDues, activityPayload, draftFromActivity, isActivityDraftDirty, validateActivityDraft,
+  ActivityDraft, activityDues, activityHasPoints, activityPayload, activityWithoutPoints, draftFromActivity, isActivityDraftDirty,
+  validateActivityDraft,
 } from '../utils/activityDraft';
 import { activityDuesLine, activityWhenLabel, activityWhoLabel } from '../utils/activityRows';
 import { ACTIVITY_KIND_LABEL, sourceLabel } from '../utils/activityLabels';
 import { cancelDeadlineState, cancelLabel, formatQuotePrice } from '../utils/lodging';
-import { emptyFirstPayment, firstTransactionFor, validateFirstPayment } from '../utils/priceEntry';
+import { emptyFirstPayment, firstPaymentHasPoints, firstPaymentWithoutPoints, firstTransactionFor, validateFirstPayment } from '../utils/priceEntry';
+import { usePointsToggle } from '../utils/pointsToggle';
 import { formatPrice } from '../utils/flightRows';
 import { ELEMENT_STATUS_COLOR, ELEMENT_STATUS_LABEL, elementStatus, isArchived } from '../utils/elementStatus';
 import { previousBookingLine } from '../utils/bookingChain';
@@ -76,6 +78,14 @@ export function ActivityDetailsTab({
   const [draft, setDraft] = useState<ActivityDraft | null>(null);
   const [initialDraft, setInitialDraft] = useState<ActivityDraft | null>(null);
   const [firstPayment, setFirstPayment] = useState(() => emptyFirstPayment());
+  const points = usePointsToggle({
+    hasPoints: Boolean(draft && activityHasPoints(draft)) || firstPaymentHasPoints(firstPayment),
+    clear: () => {
+      if (draft) setDraft(activityWithoutPoints(draft));
+      setFirstPayment(firstPaymentWithoutPoints(firstPayment));
+    },
+    resetKey: draft === null,
+  });
   const [saving, setSaving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -187,10 +197,10 @@ export function ActivityDetailsTab({
     return (
       <Stack gap={0}>
         {error && <Alert color="red" mb="xs">{error}</Alert>}
-        <ActivityForm draft={draft} onChange={setDraft} participants={participants} planned={plannedForm} />
+        <ActivityForm draft={draft} onChange={setDraft} participants={participants} planned={plannedForm} pointsToggle={points} />
         {mode === 'book' && (
           <Stack mt="sm">
-            <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} dues={activityDues(draft)} />
+            <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} dues={activityDues(draft)} showPoints={points.show} />
           </Stack>
         )}
         <Group mt="sm" justify="flex-end">
