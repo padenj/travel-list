@@ -23,6 +23,7 @@ export function validateAddonDrafts(drafts: AddonDraft[]): string | null {
   for (const d of drafts) {
     if (isBlank(d)) continue;
     if (!d.label.trim()) return 'Each add-on needs a name';
+    if (d.label.trim().length > 100) return 'Add-on names must be 100 characters or fewer';
     if (amount(d) === null) return 'Add-on amounts must be 0 or more';
   }
   return null;
@@ -34,7 +35,7 @@ export function addonPayload(drafts: AddonDraft[]): BookingAddon[] {
 }
 
 export function addonsPerPerson(drafts: AddonDraft[]): number {
-  return round2(drafts.reduce((sum, d) => sum + (amount(d) ?? 0), 0));
+  return round2(drafts.reduce((sum, d) => sum + round2(amount(d) ?? 0), 0));
 }
 
 // Mirrors the server: add-ons are added to the cash due for every traveler.
