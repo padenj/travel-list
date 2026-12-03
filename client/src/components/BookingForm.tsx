@@ -3,14 +3,16 @@ import { Alert, Box, Button, Checkbox, Group, Paper, SegmentedControl, Stack, Te
 import { Booking, TripElement, TripParticipant } from '../types/trip';
 import { tripApi } from '../api/tripApi';
 import { FirstPaymentFields } from './FirstPaymentFields';
+import { PointsToggle } from './PointsToggle';
 import { JourneyPriceGrid } from './JourneyPriceGrid';
 import { AdvertisedPriceFields, BookingAddonsEditor, FlightBookingSection } from './FlightBookingFields';
-import { emptyFirstPayment, firstTransactionFor, validateFirstPayment } from '../utils/priceEntry';
+import { emptyFirstPayment, firstPaymentHasPoints, firstPaymentWithoutPoints, firstTransactionFor, validateFirstPayment } from '../utils/priceEntry';
 import { formatPrice } from '../utils/flightRows';
 import { bookingTotal } from '../utils/bookingChain';
-import { JourneyGridValue, gridDues, gridFromBooking, gridPayload, mergeGrid, syncGrid, validateGrid } from '../utils/journeyPrices';
+import { JourneyGridValue, gridDues, gridFromBooking, gridHasPoints, gridPayload, gridWithoutPoints, mergeGrid, syncGrid, validateGrid } from '../utils/journeyPrices';
 import { AddonDraft, addonDraftsFrom, addonPayload, addonsPerPerson, validateAddonDrafts, withAddonDues } from '../utils/bookingAddons';
-import { fareComparison, flightInfoFrom, flightInfoPayload, validateFlightInfo } from '../utils/flightBookingInfo';
+import { fareComparison, flightInfoFrom, flightInfoHasPoints, flightInfoPayload, flightInfoWithoutPoints, validateFlightInfo } from '../utils/flightBookingInfo';
+import { usePointsToggle } from '../utils/pointsToggle';
 import { bookedTravelers, bookingLabel, flightOptionLabel, sortFlightsByDate } from '../utils/bookingCoverage';
 
 interface BookingFormProps {
@@ -47,6 +49,14 @@ export function BookingForm({
   const [addons, setAddons] = useState<AddonDraft[]>(() => addonDraftsFrom(booking?.addons));
   const [grid, setGrid] = useState<JourneyGridValue>(() => gridFromBooking(booking, booking?.elementIds ?? [], booking?.travelerIds ?? []));
   const [firstPayment, setFirstPayment] = useState(() => emptyFirstPayment());
+  const points = usePointsToggle({
+    hasPoints: gridHasPoints(grid) || flightInfoHasPoints(info) || firstPaymentHasPoints(firstPayment),
+    clear: () => {
+      setGrid(gridWithoutPoints(grid));
+      setInfo(flightInfoWithoutPoints(info));
+      setFirstPayment(firstPaymentWithoutPoints(firstPayment));
+    },
+  });
   const [notes, setNotes] = useState(booking?.notes ?? '');
   const [elementIds, setElementIds] = useState<string[]>(() => {
     const initial = booking ? booking.elementIds : defaultElementId ? [defaultElementId] : [];
@@ -175,7 +185,10 @@ export function BookingForm({
       />
 
       <Box mt="sm">
-        <AdvertisedPriceFields value={info} onChange={setInfo} comparison={fareComparison(priced, info.advertisedCash)} />
+        <PointsToggle control={points} />
+      </Box>
+      <Box mt="sm">
+        <AdvertisedPriceFields value={info} onChange={setInfo} comparison={fareComparison(priced, info.advertisedCash)} showPoints={points.show} />
       </Box>
       <Box mt="sm">
         <JourneyPriceGrid
@@ -186,6 +199,7 @@ export function BookingForm({
           extraTravelers={extraTravelers}
           addonsPerPerson={addonsPerPerson(addons)}
           extras={<BookingAddonsEditor value={addons} onChange={setAddons} />}
+          showPoints={points.show}
         />
       </Box>
       {storedTotalLabel && (
@@ -195,7 +209,7 @@ export function BookingForm({
       )}
       {offerPayment && (
         <Box mt="xs">
-          <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} dues={dues} />
+          <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} dues={dues} showPoints={points.show} />
         </Box>
       )}
 
