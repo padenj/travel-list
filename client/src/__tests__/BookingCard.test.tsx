@@ -132,12 +132,13 @@ describe('BookingCard', () => {
     expect(checkbox('Bob').checked).toBe(true);
     expect(checkbox('Carol').checked).toBe(true);
 
-    await user.type(screen.getByLabelText('Confirmation number'), 'NEW1');
+    await user.type(screen.getByLabelText('Airline confirmation #'), 'NEW1');
     await user.click(screen.getByRole('button', { name: 'Save booking' }));
 
     await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith('trip-1', {
       confirmationNumber: 'NEW1', loyaltyProgram: null, notes: null, status: 'booked',
-      journeyPrices: [{ elementId: 'el-1', priceCash: null, pricePoints: null }],
+      bookingSite: null, siteItineraryNumber: null, advertisedPriceCash: null, advertisedPricePoints: null,
+      journeyPrices: [{ elementId: 'el-1', priceCash: null, pricePoints: null }], addons: [],
       elementIds: ['el-1'], travelerIds: ['p2', 'p3'],
     }));
     expect(onBookingsChanged).toHaveBeenCalled();
@@ -160,7 +161,7 @@ describe('BookingCard', () => {
     const { onBookingsChanged } = renderCard();
     await user.click(screen.getByRole('button', { name: 'Edit booking' }));
 
-    expect((screen.getByLabelText('Confirmation number') as HTMLInputElement).value).toBe('ABC123');
+    expect((screen.getByLabelText('Airline confirmation #') as HTMLInputElement).value).toBe('ABC123');
     expect(checkbox('Alice').checked).toBe(true);
     expect(checkbox('Alice').disabled).toBe(false);
     expect(checkbox('Bob (on XYZ999)').disabled).toBe(true);
@@ -268,7 +269,7 @@ describe('BookingCard', () => {
     renderCard();
     await user.click(screen.getByRole('button', { name: '+ Booking' }));
     expect(screen.queryByLabelText('Due at booking (cash)')).toBeNull();
-    expect(screen.queryByLabelText(/Advertised price per person/)).toBeNull();
+    expect(screen.getByLabelText('Advertised per person (cash)')).toBeTruthy();
     await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs points'), '12000');
     await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs cash'), '5.60');
     expect(screen.getByText('Total (2 travelers): 24,000 pts + $11.20')).toBeTruthy();
@@ -310,7 +311,7 @@ describe('BookingCard', () => {
     renderCard();
     await user.click(screen.getByRole('button', { name: '+ Booking' }));
     await user.click(screen.getByRole('radio', { name: 'Planned' }));
-    expect(screen.queryByLabelText('Confirmation number')).toBeNull();
+    expect(screen.queryByLabelText('Airline confirmation #')).toBeNull();
     await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs cash'), '150');
     expect(screen.queryByLabelText('Also record payment')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Save booking' }));
@@ -340,6 +341,40 @@ describe('BookingCard', () => {
     })));
   }, 15000);
 
+  it('records an Expedia booking: site, itinerary #, advertised price, fare and add-ons', async () => {
+    const user = userEvent.setup();
+    renderCard();
+    await user.click(screen.getByRole('button', { name: '+ Booking' }));
+    await user.type(screen.getByLabelText('Booking site'), 'Expedia');
+    await user.type(screen.getByLabelText('Site itinerary #'), '7212345');
+    await user.type(screen.getByLabelText('Airline confirmation #'), 'PRABC1');
+    await user.type(screen.getByLabelText('Advertised per person (cash)'), '725');
+    await user.type(screen.getByLabelText('DEN → MCO · Aug 29 · 2 legs cash'), '724.99');
+    expect(screen.getByText('Fare $724.99/person vs advertised $725.00 (-$0.01)')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: '+ Add-on' }));
+    await user.type(screen.getByLabelText('Add-on 1 name'), 'Trip Protection Plus');
+    await user.type(screen.getByLabelText('Add-on 1 cash'), '68.44');
+    expect(screen.getByText('Total (2 travelers): $1,586.86')).toBeTruthy();
+    expect((screen.getByLabelText('Amount (cash)') as HTMLInputElement).value).toBe('1586.86');
+    await user.click(screen.getByRole('button', { name: 'Save booking' }));
+    await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith('trip-1', expect.objectContaining({
+      bookingSite: 'Expedia', siteItineraryNumber: '7212345', confirmationNumber: 'PRABC1', advertisedPriceCash: 725,
+      journeyPrices: [{ elementId: 'el-1', priceCash: 724.99, pricePoints: null }],
+      addons: [{ label: 'Trip Protection Plus', priceCash: 68.44 }],
+    })));
+  }, 20000);
+
+  it('blocks an add-on without a name', async () => {
+    const user = userEvent.setup();
+    renderCard();
+    await user.click(screen.getByRole('button', { name: '+ Booking' }));
+    await user.click(screen.getByRole('button', { name: '+ Add-on' }));
+    await user.type(screen.getByLabelText('Add-on 1 cash'), '10');
+    await user.click(screen.getByRole('button', { name: 'Save booking' }));
+    expect(await screen.findByText('Each add-on needs a name')).toBeTruthy();
+    expect(api.createBooking).not.toHaveBeenCalled();
+  }, 15000);
+
   it('keeps an older booking\'s totals when no per-person prices are entered', async () => {
     const user = userEvent.setup();
     renderCard({ bookings: [makeBooking({ dueAtBookingCash: 754.4 }), b2] });
@@ -353,7 +388,7 @@ describe('BookingCard', () => {
     const user = userEvent.setup();
     renderCard({ bookings: [makeBooking({ dueAtBookingCash: 754.4, dueLaterCash: 70 }), b2] });
     await user.click(screen.getAllByRole('button', { name: /edit booking/i })[0]);
-    expect(screen.getByText('Current total $824.40 (entered as a total). Entering per-person prices replaces it.')).toBeTruthy();
+    expect(screen.getByText('Current total $824.40 (entered as a total). Entering per-person prices or add-ons replaces it.')).toBeTruthy();
   }, 15000);
 
   it('does not show the legacy total line for a booking with per-person prices', async () => {
@@ -424,7 +459,7 @@ describe('BookingCard', () => {
     expect(screen.queryByRole('button', { name: 'Cancel booking' })).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Edit booking' }));
-    expect(screen.queryByLabelText('Confirmation number')).toBeNull();
+    expect(screen.queryByLabelText('Airline confirmation #')).toBeNull();
     await user.type(screen.getByLabelText('Booking notes'), 'Fee $20');
     await user.click(screen.getByRole('button', { name: 'Save notes' }));
     await waitFor(() => expect(api.updateBooking).toHaveBeenCalledWith('trip-1', 'b1', { notes: 'Fee $20' }));

@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
-import { Alert, Box, Button, Checkbox, Group, Paper, SegmentedControl, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core';
+import { Alert, Box, Button, Checkbox, Group, Paper, SegmentedControl, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { Booking, TripElement, TripParticipant } from '../types/trip';
 import { tripApi } from '../api/tripApi';
 import { FirstPaymentFields } from './FirstPaymentFields';
 import { JourneyPriceGrid } from './JourneyPriceGrid';
+import { AdvertisedPriceFields, BookingAddonsEditor, FlightBookingSection } from './FlightBookingFields';
 import { emptyFirstPayment, firstTransactionFor, validateFirstPayment } from '../utils/priceEntry';
 import { formatPrice } from '../utils/flightRows';
 import { bookingTotal } from '../utils/bookingChain';
 import { JourneyGridValue, gridDues, gridFromBooking, gridPayload, mergeGrid, syncGrid, validateGrid } from '../utils/journeyPrices';
+import { AddonDraft, addonDraftsFrom, addonPayload, addonsPerPerson, validateAddonDrafts, withAddonDues } from '../utils/bookingAddons';
+import { fareComparison, flightInfoFrom, flightInfoPayload, validateFlightInfo } from '../utils/flightBookingInfo';
 import { bookedTravelers, bookingLabel, flightOptionLabel, sortFlightsByDate } from '../utils/bookingCoverage';
 
 interface BookingFormProps {
@@ -40,8 +43,8 @@ export function BookingForm({
   const flights = useMemo(() => sortFlightsByDate(elements), [elements]);
   const [status, setStatus] = useState<CreateStatus>('booked');
   const planned = booking ? booking.status === 'planned' : status === 'planned';
-  const [confirmationNumber, setConfirmationNumber] = useState(booking?.confirmationNumber ?? '');
-  const [loyaltyProgram, setLoyaltyProgram] = useState(booking?.loyaltyProgram ?? '');
+  const [info, setInfo] = useState(() => flightInfoFrom(booking));
+  const [addons, setAddons] = useState<AddonDraft[]>(() => addonDraftsFrom(booking?.addons));
   const [grid, setGrid] = useState<JourneyGridValue>(() => gridFromBooking(booking, booking?.elementIds ?? [], booking?.travelerIds ?? []));
   const [firstPayment, setFirstPayment] = useState(() => emptyFirstPayment());
   const [notes, setNotes] = useState(booking?.notes ?? '');
@@ -65,7 +68,8 @@ export function BookingForm({
   const journeyIds = flights.filter(f => elementIds.includes(f.id)).map(f => f.id);
   const priced = syncGrid(grid, journeyIds, travelerIds);
   const extraTravelers = newTravelerName.trim() ? 1 : 0;
-  const dues = gridDues(priced, [...travelerIds, ...(extraTravelers ? ['__new'] : [])]);
+  const dueIds = [...travelerIds, ...(extraTravelers ? ['__new'] : [])];
+  const dues = withAddonDues(gridDues(priced, dueIds), addons, dueIds.length);
   const storedTotal = booking && !(booking.journeyPrices?.length) ? bookingTotal(booking) : null;
   const storedTotalLabel = storedTotal ? formatPrice(storedTotal.cash, storedTotal.points) : '';
   const offerPayment = !booking && !planned;
@@ -79,14 +83,16 @@ export function BookingForm({
       setError('Select or add at least one traveler');
       return;
     }
-    const priceProblem = validateGrid(priced) ?? (offerPayment ? validateFirstPayment(firstPayment) : null);
+    const priceProblem = validateGrid(priced) ?? validateFlightInfo(info) ?? validateAddonDrafts(addons)
+      ?? (offerPayment ? validateFirstPayment(firstPayment) : null);
     if (priceProblem) {
       setError(priceProblem);
       return;
     }
     // Older bookings may have totals but no per-person prices; don't wipe them by saving an empty grid.
     const pricesEntered = dues.dueAtBookingCash != null || dues.dueAtBookingPoints != null;
-    const sendPrices = !booking || pricesEntered || (booking.journeyPrices?.length ?? 0) > 0;
+    const addonList = addonPayload(addons);
+    const sendPrices = !booking || pricesEntered || (booking.journeyPrices?.length ?? 0) > 0 || (booking.addons?.length ?? 0) > 0;
     try {
       setSaving(true);
       setError(null);
@@ -100,10 +106,9 @@ export function BookingForm({
         ids.push(created.id);
       }
       const payload = {
-        confirmationNumber: planned && !booking ? null : confirmationNumber.trim() || null,
-        loyaltyProgram: loyaltyProgram.trim() || null,
+        ...flightInfoPayload(info, { references: !(planned && !booking) }),
         notes: notes.trim() || null,
-        ...(sendPrices ? { journeyPrices: gridPayload(priced) } : {}),
+        ...(sendPrices ? { journeyPrices: gridPayload(priced), addons: addonList } : {}),
         elementIds,
         travelerIds: ids,
       };
@@ -130,10 +135,7 @@ export function BookingForm({
           value={status} onChange={v => setStatus(v as CreateStatus)}
         />
       )}
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-        {!planned && <TextInput label="Confirmation number" value={confirmationNumber} onChange={e => setConfirmationNumber(e.currentTarget.value)} />}
-        <TextInput label="Loyalty program" value={loyaltyProgram} onChange={e => setLoyaltyProgram(e.currentTarget.value)} />
-      </SimpleGrid>
+      <FlightBookingSection value={info} onChange={setInfo} planned={planned} />
       <Textarea mt="xs" label="Notes" autosize minRows={1} value={notes} onChange={e => setNotes(e.currentTarget.value)} />
 
       <Text size="sm" fw={600} mt="sm">Flights</Text>
@@ -173,17 +175,22 @@ export function BookingForm({
       />
 
       <Box mt="sm">
+        <AdvertisedPriceFields value={info} onChange={setInfo} comparison={fareComparison(priced, info.advertisedCash)} />
+      </Box>
+      <Box mt="sm">
         <JourneyPriceGrid
           value={priced}
           onChange={next => setGrid(mergeGrid(grid, next))}
           flights={flights}
           travelers={participants.filter(p => travelerIds.includes(p.id))}
           extraTravelers={extraTravelers}
+          addonsPerPerson={addonsPerPerson(addons)}
+          extras={<BookingAddonsEditor value={addons} onChange={setAddons} />}
         />
       </Box>
       {storedTotalLabel && (
         <Text size="xs" c="dimmed" mt="xs">
-          Current total {storedTotalLabel} (entered as a total). Entering per-person prices replaces it.
+          Current total {storedTotalLabel} (entered as a total). Entering per-person prices or add-ons replaces it.
         </Text>
       )}
       {offerPayment && (
