@@ -197,7 +197,7 @@ export function ActivityDetailsTab({
     return (
       <Stack gap={0}>
         {error && <Alert color="red" mb="xs">{error}</Alert>}
-        <ActivityForm draft={draft} onChange={setDraft} participants={participants} planned={plannedForm} pointsToggle={points} />
+        <ActivityForm draft={draft} onChange={setDraft} participants={participants} planned={plannedForm} pointsToggle={points} paymentShown={mode === 'book'} />
         {mode === 'book' && (
           <Stack mt="sm">
             <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} dues={activityDues(draft)} showPoints={points.show} />

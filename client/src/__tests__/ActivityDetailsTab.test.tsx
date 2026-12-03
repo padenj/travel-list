@@ -160,4 +160,17 @@ describe('ActivityDetailsTab', { timeout: 30000 }, () => {
     expect(body.firstTransaction).toMatchObject({ amountCash: 100 });
     expect(body.firstTransaction.amountPoints ?? 0).toBe(0);
   });
+
+  it('reaches payment points when marking a priceless reservation as booked', async () => {
+    const reservation: TripElement = { ...element, activityDetails: { ...element.activityDetails!, kind: 'reservation' } };
+    renderWithMantine(
+      <ActivityDetailsTab tripId="t1" element={reservation} booking={booking({ status: 'planned', advertisedPriceCash: null, dueAtBookingCash: null, rateNotes: null })}
+        participants={people} onChanged={vi.fn()} onDeleted={vi.fn()} onEditingChange={vi.fn()} onDirtyChange={vi.fn()} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as booked' }));
+    expect(screen.getByRole('button', { name: 'Add a price' })).toBeTruthy();
+    expect(screen.queryByLabelText('Amount (points)')).toBeNull();
+    await userEvent.click(screen.getByLabelText('Use points'));
+    expect(screen.getByLabelText('Amount (points)')).toBeTruthy();
+  });
 });

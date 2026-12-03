@@ -24,6 +24,8 @@ interface ActivityFormProps {
   planned: boolean;
   /** Shared "Use points" state when a parent also shows a first payment. */
   pointsToggle?: PointsControl;
+  /** The parent shows a first payment, so "Use points" stays reachable while the price is hidden. */
+  paymentShown?: boolean;
 }
 
 const PRICING_OPTIONS = [
@@ -41,7 +43,7 @@ function hasPrice(d: ActivityDraft): boolean {
   return Boolean(d.priceCash || d.pricePoints || d.rateNotes || p.atBookingCash || p.atBookingPoints || p.atCheckInCash || grid);
 }
 
-export function ActivityForm({ draft, onChange, participants, planned, pointsToggle }: ActivityFormProps) {
+export function ActivityForm({ draft, onChange, participants, planned, pointsToggle, paymentShown }: ActivityFormProps) {
   const [priceOpen, setPriceOpen] = useState(false);
   const set = (patch: Partial<ActivityDraft>) => onChange({ ...draft, ...patch });
   const setPrice = (patch: Partial<PriceEntryValue>) => set({ price: { ...draft.price, ...patch } });
@@ -117,13 +119,13 @@ export function ActivityForm({ draft, onChange, participants, planned, pointsTog
 
       <Heading>Price</Heading>
       {draft.kind === 'reservation' && <Text size="xs" c="dimmed">Leave blank if you'll pay on the day.</Text>}
+      {(!priceHidden || paymentShown) && <PointsToggle control={points} />}
       {priceHidden ? (
         <Group>
           <Button variant="subtle" size="compact-xs" onClick={() => setPriceOpen(true)}>Add a price</Button>
         </Group>
       ) : (
         <>
-          <PointsToggle control={points} />
           <SimpleGrid cols={points.show ? 2 : 1} spacing="xs">
             <TextInput label="Quote total (cash)" type="number" step="0.01" value={draft.priceCash}
               onChange={e => set({ priceCash: e.currentTarget.value })} />

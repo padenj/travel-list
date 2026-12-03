@@ -103,7 +103,7 @@ export function AddActivityDialog({ tripId, opened, participants, onClose, onCre
           aria-label="Booking status" fullWidth size="xs" mb="sm" data={STATUS_OPTIONS}
           value={status} onChange={value => setStatus(value as NewActivityStatus)}
         />
-        <ActivityForm key={formKey} draft={draft} onChange={setDraft} participants={participants} planned={planned} pointsToggle={points} />
+        <ActivityForm key={formKey} draft={draft} onChange={setDraft} participants={participants} planned={planned} pointsToggle={points} paymentShown={!planned} />
         {!planned && (
           <Stack mt="sm">
             <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} dues={activityDues(draft)} showPoints={points.show} />

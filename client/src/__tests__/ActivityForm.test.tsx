@@ -16,10 +16,10 @@ const people: TripParticipant[] = [
 
 let latest: ActivityDraft;
 
-function Harness({ planned = false, participants = people }: { planned?: boolean; participants?: TripParticipant[] }) {
+function Harness({ planned = false, participants = people, paymentShown }: { planned?: boolean; participants?: TripParticipant[]; paymentShown?: boolean }) {
   const [draft, setDraft] = useState(() => emptyActivityDraft('ticket'));
   latest = draft;
-  return <ActivityForm draft={draft} onChange={setDraft} participants={participants} planned={planned} />;
+  return <ActivityForm draft={draft} onChange={setDraft} participants={participants} planned={planned} paymentShown={paymentShown} />;
 }
 
 const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
@@ -103,7 +103,16 @@ describe('ActivityForm', { timeout: 30000 }, () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Reservation' }));
     expect(screen.queryByLabelText('Use points')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Add a price' }));
-    expect(screen.getByLabelText('Use points')).toBeTruthy();
+    expect(screen.getAllByLabelText('Use points')).toHaveLength(1);
+  });
+
+  it('offers "Use points" for a reservation with the price hidden when a payment is shown', async () => {
+    renderWithMantine(<Harness paymentShown />);
+    await userEvent.click(screen.getByRole('radio', { name: 'Reservation' }));
+    expect(screen.getByRole('button', { name: 'Add a price' })).toBeTruthy();
+    expect(screen.getAllByLabelText('Use points')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Add a price' }));
+    expect(screen.getAllByLabelText('Use points')).toHaveLength(1);
   });
 
   it('explains where travelers come from when the trip has none', () => {

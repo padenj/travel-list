@@ -91,6 +91,22 @@ describe('AddActivityDialog', { timeout: 30000 }, () => {
     expect(screen.queryByLabelText('Amount (points)')).toBeNull();
   });
 
+  it('reaches payment points for a booked reservation whose price is hidden', async () => {
+    renderDialog();
+    await userEvent.click(screen.getByRole('radio', { name: 'Reservation' }));
+    expect(screen.getByRole('button', { name: 'Add a price' })).toBeTruthy();
+    expect(screen.queryByLabelText('Amount (points)')).toBeNull();
+    await userEvent.click(screen.getByLabelText('Use points'));
+    expect(screen.getByLabelText('Amount (points)')).toBeTruthy();
+  });
+
+  it('offers no "Use points" for a planned reservation with the price hidden', async () => {
+    renderDialog();
+    await userEvent.click(screen.getByRole('radio', { name: 'Reservation' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Planned' }));
+    expect(screen.queryByLabelText('Use points')).toBeNull();
+  });
+
   it('sends no points, not even in the first payment, after "Use points" is unticked', async () => {
     vi.mocked(tripApi.createElement).mockResolvedValue({ id: 'a1' } as any);
     renderDialog();
