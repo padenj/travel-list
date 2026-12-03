@@ -133,4 +133,31 @@ describe('flight booking add-ons', () => {
     const after = await t.get(`/bookings/${created.body.id}`);
     expect(after.body.dueAtBookingCash).toBe(205.32);
   });
+
+  it('rebooks with add-ons and a first payment of the add-on-inclusive total', async () => {
+    const { res, flight } = await expediaBooking();
+    const rebooked = await t.post(`/bookings/${res.body.id}/rebook`, {
+      cancel: { cancelledAt: '2026-12-02' },
+      booking: {
+        bookingSite: 'Expedia', journeyPrices: [{ elementId: flight, priceCash: 700 }], addons: [PROTECTION],
+        firstTransaction: { transactionDate: '2026-12-02' },
+      },
+    });
+    expect(rebooked.status).toBe(201);
+    expect(rebooked.body).toMatchObject({ bookingSite: 'Expedia', addons: [PROTECTION], dueAtBookingCash: 3073.76, actualTotalCash: 3073.76 });
+  });
+
+  it('keeps a planned booking\'s add-ons when marking it as booked', async () => {
+    const { res } = await expediaBooking({ status: 'planned', confirmationNumber: null });
+    const booked = await t.post(`/bookings/${res.body.id}/book`, { confirmationNumber: 'PRABC1', firstTransaction: { transactionDate: '2026-12-02' } });
+    expect(booked.status).toBe(200);
+    expect(booked.body).toMatchObject({ status: 'booked', addons: [PROTECTION], actualTotalCash: 3173.72 });
+  });
+
+  it('rejects invalid add-ons when rebooking', async () => {
+    const { res } = await expediaBooking();
+    const bad = await t.post(`/bookings/${res.body.id}/rebook`, { cancel: { cancelledAt: '2026-12-02' }, booking: { addons: [{ label: 'Bags', priceCash: -5 }] } });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error).toBe('Add-on amounts must be 0 or more');
+  });
 });

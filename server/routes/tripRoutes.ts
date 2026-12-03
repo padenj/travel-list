@@ -1089,7 +1089,12 @@ async function lifecycleBookingError(
   if (fieldsError) return { error: fieldsError };
   const prices = checkJourneyPrices(body.journeyPrices, kind, elementIds, travelerIds);
   if (prices.error) return { error: prices.error };
-  const dues = prices.dues ?? duesAfterUpdate(body, current, travelerIds);
+  const addons = checkAddons(body.addons, kind);
+  if (addons.error) return { error: addons.error };
+  const addonList = addons.value ?? current?.addons ?? [];
+  const dues = kind === 'flight' && addonList.length > 0
+    ? flightDuesWithAddons(body, current, elementIds, travelerIds, addonList)
+    : prices.dues ?? duesAfterUpdate(body, current, travelerIds);
   const first = parseFirstTransaction(body.firstTransaction, dues);
   if (first.error) return { error: first.error };
   if (first.value) {
@@ -1104,6 +1109,7 @@ function lifecycleBookingInput(body: any): Record<string, unknown> {
     ...pickBookingInput(body),
     ...(body.travelerIds !== undefined ? { travelerIds: body.travelerIds } : {}),
     ...(body.journeyPrices !== undefined ? { journeyPrices: body.journeyPrices } : {}),
+    ...(body.addons !== undefined ? { addons: normalizeAddons(body.addons) } : {}),
   };
 }
 
