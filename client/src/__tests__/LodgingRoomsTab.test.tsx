@@ -85,9 +85,10 @@ describe('LodgingRoomsTab', () => {
     await userEvent.click(screen.getByRole('button', { name: '+ Room' }));
     expect(onEditingChange).toHaveBeenLastCalledWith(true);
     await userEvent.type(screen.getByLabelText('Room description'), 'x');
-    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    // The dirty flag reaches the parent through two chained effects, so it can lag a slow runner.
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
-    expect(onEditingChange).toHaveBeenLastCalledWith(false);
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
+    await waitFor(() => expect(onEditingChange).toHaveBeenLastCalledWith(false));
   });
 });
