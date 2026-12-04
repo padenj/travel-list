@@ -9,6 +9,9 @@ vi.mock('../api/tripApi', () => ({ tripApi: { rebookBooking: vi.fn() } }));
 vi.mock('../api/paymentMethodApi', () => ({
   paymentMethodApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
 }));
+vi.mock('../api/loyaltyProgramApi', () => ({
+  loyaltyProgramApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
 
 import { tripApi } from '../api/tripApi';
 import { RebookModal } from '../components/RebookModal';
@@ -24,7 +27,7 @@ const base = {
 };
 const flight: TripElement = { id: 'out', tripId: 'trip-1', elementType: 'flight', name: 'MCI → SAN', sortPosition: 0, createdAt: '', updatedAt: '' };
 const flightBooking: Booking = {
-  ...base, id: 'b1', confirmationNumber: 'ABC123', loyaltyProgram: 'Rapid Rewards', elementIds: ['out'], travelerIds: ['dad', 'mom'],
+  ...base, id: 'b1', confirmationNumber: 'ABC123', loyaltyProgramId: 'lp1', loyaltyProgramName: 'Rapid Rewards', elementIds: ['out'], travelerIds: ['dad', 'mom'],
   actualTotalCash: 11.2, actualTotalPoints: 30000,
   journeyPrices: [{ elementId: 'out', priceCash: 5.6, pricePoints: 15000, travelerPrices: [] }],
 };
@@ -33,7 +36,7 @@ const stay = {
   hotelDetails: { address: null, phone: null, website: null, checkInDate: '2027-03-01', checkInTime: null, checkOutDate: '2027-03-03', checkOutTime: null, destinationId: null },
 } as TripElement;
 const stayBooking: Booking = {
-  ...base, id: 'b2', confirmationNumber: 'H-1', loyaltyProgram: null, elementIds: ['h1'], travelerIds: [],
+  ...base, id: 'b2', confirmationNumber: 'H-1', loyaltyProgramId: null, elementIds: ['h1'], travelerIds: [],
   bookingSite: 'Expedia', siteItineraryNumber: 'IT-1', dueAtBookingCash: 500, actualTotalCash: 500, actualTotalPoints: 0,
 };
 
@@ -137,7 +140,7 @@ describe('RebookModal', () => {
     await waitFor(() => expect(tripApi.rebookBooking).toHaveBeenCalledWith('trip-1', 'b1', {
       cancel: { cancelledAt: today, refund: { amountCash: 11.2, amountPoints: 30000, transactionDate: today, paymentMethodId: null, notes: null } },
       booking: {
-        confirmationNumber: 'NEW1', loyaltyProgram: 'Rapid Rewards',
+        confirmationNumber: 'NEW1', loyaltyProgramId: 'lp1',
         bookingSite: null, siteItineraryNumber: null, advertisedPriceCash: null, advertisedPricePoints: null,
         journeyPrices: [{ elementId: 'out', priceCash: 5.6, pricePoints: 12000 }], addons: [],
         firstTransaction: { transactionDate: today, paymentMethodId: null },

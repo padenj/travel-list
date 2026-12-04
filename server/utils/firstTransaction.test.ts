@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseFirstTransaction } from './firstTransaction';
+import { parseCancelInput } from './cancelInput';
 
 const date = '2027-01-05';
 
@@ -38,5 +39,26 @@ describe('parseFirstTransaction', () => {
   it('still checks the date and the method first', () => {
     expect(parseFirstTransaction({ transactionDate: '01/05/2027', amountCash: 5 }, {}).error).toBe('Payment date must be YYYY-MM-DD');
     expect(parseFirstTransaction({ transactionDate: date, paymentMethodId: 5, amountCash: 5 }, {}).error).toBe('Unknown payment method');
+  });
+});
+
+describe('payment method names on first payments and refunds', () => {
+  it('accepts a name instead of an id', () => {
+    expect(parseFirstTransaction({ transactionDate: '2027-01-01', paymentMethodName: ' Chase ', amountCash: 5 }, {}).value)
+      .toEqual({ transactionDate: '2027-01-01', paymentMethodId: null, paymentMethodName: 'Chase', amountCash: 5, amountPoints: 0 });
+  });
+
+  it('rejects both, or a blank name', () => {
+    expect(parseFirstTransaction({ transactionDate: '2027-01-01', paymentMethodId: 'a', paymentMethodName: 'b', amountCash: 5 }, {}).error)
+      .toBe('Send paymentMethodId or paymentMethodName, not both');
+    expect(parseFirstTransaction({ transactionDate: '2027-01-01', paymentMethodName: ' ', amountCash: 5 }, {}).error)
+      .toBe('Enter a payment method name');
+  });
+
+  it('carries a refund name through', () => {
+    expect(parseCancelInput({ cancelledAt: '2027-01-02', refund: { amountCash: 5, paymentMethodName: 'Chase' } }).value?.refund)
+      .toMatchObject({ paymentMethodId: null, paymentMethodName: 'Chase' });
+    expect(parseCancelInput({ cancelledAt: '2027-01-02', refund: { amountCash: 5, paymentMethodId: 'a', paymentMethodName: 'b' } }).error)
+      .toBe('Send paymentMethodId or paymentMethodName, not both');
   });
 });

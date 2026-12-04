@@ -35,10 +35,10 @@ describe('payment method routes', () => {
   it('creates, lists sorted, and trims nicknames', async () => {
     const b = await pm.create({ nickname: '  Visa - 1234 ' });
     expect(b.status).toBe(201);
-    expect(b.body).toMatchObject({ nickname: 'Visa - 1234', archived: false, transactionCount: 0 });
+    expect(b.body).toMatchObject({ nickname: 'Visa - 1234', archived: false, isCash: false, transactionCount: 0 });
     await pm.create({ nickname: 'Amex - 9' });
     const list = await pm.list();
-    expect(list.body.map((m: { nickname: string }) => m.nickname)).toEqual(['Amex - 9', 'Visa - 1234']);
+    expect(list.body.map((m: { nickname: string }) => m.nickname)).toEqual(['Amex - 9', 'Cash', 'Visa - 1234']);
   });
 
   it('rejects blank, long and duplicate (case-insensitive) nicknames', async () => {
@@ -54,9 +54,9 @@ describe('payment method routes', () => {
     const id = (await pm.create({ nickname: 'Visa' })).body.id;
     const archived = await pm.update(id, { archived: true });
     expect(archived.body.archived).toBe(true);
-    expect((await pm.list()).body).toEqual([]);
+    expect((await pm.list()).body.map((m: { nickname: string }) => m.nickname)).toEqual(['Cash']);
     const all = await pm.list('?includeArchived=1');
-    expect(all.body).toHaveLength(1);
+    expect(all.body).toHaveLength(2);
     expect((await pm.create({ nickname: 'visa' })).status).toBe(201);
     expect((await pm.update(id, { archived: false })).status).toBe(409);
   });
@@ -84,7 +84,7 @@ describe('payment method routes', () => {
     await request(app).post(`/api/trips/${tripId}/bookings/${booking.body.id}/transactions`).set('Authorization', auth)
       .send({ amountCash: 10, transactionDate: '2027-01-01', paymentMethodId: used });
 
-    expect((await pm.list()).body[0].transactionCount).toBe(1);
+    expect((await pm.list()).body.find((m: { id: string }) => m.id === used).transactionCount).toBe(1);
     const res = await pm.remove(used);
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('Payment method is used by 1 transaction. Archive it instead.');
@@ -94,7 +94,7 @@ describe('payment method routes', () => {
     const otherFamily = 'other-fam';
     await seed.db.run(`INSERT INTO families (id, name) VALUES (?, 'Other')`, [otherFamily]);
     await seed.db.run(`INSERT INTO payment_methods (id, family_id, nickname) VALUES ('pm-x', ?, 'Theirs')`, [otherFamily]);
-    expect((await pm.list()).body).toEqual([]);
+    expect((await pm.list()).body.map((m: { nickname: string }) => m.nickname)).toEqual(['Cash']);
     expect((await pm.update('pm-x', { nickname: 'Mine' })).status).toBe(404);
     expect((await pm.remove('pm-x')).status).toBe(404);
   });
@@ -167,5 +167,29 @@ describe('payment method routes', () => {
     const res = await request(app).patch(`${txns(bookingId)}/${t}`).set('Authorization', auth).send({ bookingId: 'x', notes: 'n' });
     expect(res.status).toBe(200);
     expect(res.body.bookingId).toBe(bookingId);
+  });
+
+  it('lists the family Cash method once, flagged isCash', async () => {
+    const first = await pm.list();
+    const cash = first.body.filter((m: { isCash: boolean }) => m.isCash);
+    expect(cash).toEqual([expect.objectContaining({ nickname: 'Cash', isCash: true, archived: false })]);
+    const again = await pm.list();
+    expect(again.body.filter((m: { isCash: boolean }) => m.isCash).length).toBe(1);
+  });
+
+  it('flags an existing "cash" method instead of creating another', async () => {
+    const own = await pm.create({ nickname: 'cash' });
+    const list = await pm.list();
+    expect(list.body.filter((m: { nickname: string }) => m.nickname.toLowerCase() === 'cash')).toEqual([
+      expect.objectContaining({ id: own.body.id, isCash: true }),
+    ]);
+  });
+
+  it("can't rename, archive or delete Cash", async () => {
+    const cash = (await pm.list()).body.find((m: { isCash: boolean }) => m.isCash);
+    for (const res of [await pm.update(cash.id, { nickname: 'Money' }), await pm.update(cash.id, { archived: true }), await pm.remove(cash.id)]) {
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe("The Cash payment method can't be changed");
+    }
   });
 });

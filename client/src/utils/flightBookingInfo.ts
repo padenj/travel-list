@@ -2,13 +2,14 @@ import { Booking } from '../types/trip';
 import { JourneyGridValue } from './journeyPrices';
 import { formatMoney } from './money';
 import { hasPoints } from './pointsToggle';
+import { PickerValue, loyaltyProgramPayload, pickerFromId } from './pickerValue';
 
 /** A flight booking's references and advertised per-person price, as typed. */
 export interface FlightBookingInfo {
   bookingSite: string;
   siteItineraryNumber: string;
   confirmationNumber: string;
-  loyaltyProgram: string;
+  loyaltyProgram: PickerValue;
   advertisedCash: string;
   advertisedPoints: string;
 }
@@ -23,7 +24,7 @@ export function flightInfoFrom(b?: Booking | null): FlightBookingInfo {
     bookingSite: b?.bookingSite ?? '',
     siteItineraryNumber: b?.siteItineraryNumber ?? '',
     confirmationNumber: b?.confirmationNumber ?? '',
-    loyaltyProgram: b?.loyaltyProgram ?? '',
+    loyaltyProgram: pickerFromId(b?.loyaltyProgramId),
     advertisedCash: str(b?.advertisedPriceCash),
     advertisedPoints: str(b?.advertisedPricePoints),
   };
@@ -49,7 +50,7 @@ export function flightInfoPayload(info: FlightBookingInfo, { references = true }
     bookingSite: textOrNull(info.bookingSite),
     siteItineraryNumber: references ? textOrNull(info.siteItineraryNumber) : null,
     confirmationNumber: references ? textOrNull(info.confirmationNumber) : null,
-    loyaltyProgram: textOrNull(info.loyaltyProgram),
+    ...loyaltyProgramPayload(info.loyaltyProgram),
     advertisedPriceCash: numOrNull(info.advertisedCash),
     advertisedPricePoints: numOrNull(info.advertisedPoints),
   };

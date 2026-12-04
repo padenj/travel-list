@@ -4,6 +4,7 @@ import { IconTrash } from '@tabler/icons-react';
 import { FLIGHT_BOOKING_SITES } from '../utils/bookingLabels';
 import { AddonDraft } from '../utils/bookingAddons';
 import { FlightBookingInfo } from '../utils/flightBookingInfo';
+import { LoyaltyProgramSelect } from './LoyaltyProgramSelect';
 
 interface InfoProps {
   value: FlightBookingInfo;
@@ -26,8 +27,7 @@ export function FlightBookingSection({ value, onChange, planned = false }: InfoP
         <TextInput id={`${uid}-conf`} label="Airline confirmation #" value={value.confirmationNumber}
           onChange={e => set({ confirmationNumber: e.currentTarget.value })} />
       )}
-      <TextInput id={`${uid}-loyalty`} label="Loyalty program" value={value.loyaltyProgram}
-        onChange={e => set({ loyaltyProgram: e.currentTarget.value })} />
+      <LoyaltyProgramSelect value={value.loyaltyProgram} onChange={loyaltyProgram => set({ loyaltyProgram })} />
     </SimpleGrid>
   );
 }

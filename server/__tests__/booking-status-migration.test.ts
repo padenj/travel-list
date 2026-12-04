@@ -190,8 +190,8 @@ describe('20261128_01_booking_status_and_rebook migration', () => {
     try {
       expect(await cols(fresh as unknown as Database, 'bookings')).toEqual(expect.arrayContaining(['status', 'replaces_booking_id', 'cancelled_at']));
       expect(await cols(fresh as unknown as Database, 'trip_elements')).toContain('dismissed_at');
-      expect(await cols(fresh as unknown as Database, 'booking_transactions')).toContain('kind');
-      expect(await cols(fresh as unknown as Database, 'booking_transactions')).not.toContain('confirmation_number');
+      expect(await cols(fresh as unknown as Database, 'transactions')).toContain('kind');
+      expect(await cols(fresh as unknown as Database, 'transactions')).not.toContain('confirmation_number');
       expect(await cols(fresh as unknown as Database, 'booking_journey_prices')).toEqual(
         ['booking_id', 'element_id', 'price_cash', 'price_points', 'created_at', 'updated_at']);
       expect(await cols(fresh as unknown as Database, 'booking_traveler_prices')).toEqual(

@@ -38,7 +38,7 @@ function booking(id: string, elementIds: string[], extra: Partial<Booking> = {})
     confirmationNumber: null,
     advertisedPriceCash: null,
     advertisedPricePoints: null,
-    loyaltyProgram: null,
+    loyaltyProgramId: null,
     notes: null,
     createdAt: '',
     updatedAt: '',

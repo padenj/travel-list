@@ -4,6 +4,7 @@ import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
 import { Booking, TripElement, TripParticipant } from '../types/trip';
+import { makeBookingTransaction } from '../test-utils/transactions';
 
 vi.mock('../api/tripApi', () => ({
   tripApi: {
@@ -22,9 +23,13 @@ vi.mock('../api/tripApi', () => ({
 vi.mock('../api/paymentMethodApi', () => ({
   paymentMethodApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
 }));
+vi.mock('../api/loyaltyProgramApi', () => ({
+  loyaltyProgramApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
 
 import { tripApi } from '../api/tripApi';
 import { paymentMethodApi } from '../api/paymentMethodApi';
+import { loyaltyProgramApi } from '../api/loyaltyProgramApi';
 import { BookingCard } from '../components/BookingCard';
 
 const api = tripApi as any;
@@ -58,7 +63,7 @@ const participants: TripParticipant[] = [
 function makeBooking(extra: Partial<Booking> = {}): Booking {
   return {
     id: 'b1', tripId: 'trip-1', confirmationNumber: 'ABC123', advertisedPriceCash: 412, advertisedPricePoints: null,
-    loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '',
+    loyaltyProgramId: null, notes: null, createdAt: '', updatedAt: '',
     elementIds: ['el-1', 'el-2'], travelerIds: ['p1'], actualTotalCash: 0, actualTotalPoints: 0,
     ...extra,
   };
@@ -96,6 +101,7 @@ describe('BookingCard', () => {
     vi.resetAllMocks();
     api.listBookingTransactions.mockResolvedValue([]);
     vi.mocked(paymentMethodApi.list).mockResolvedValue([]);
+    vi.mocked(loyaltyProgramApi.list).mockResolvedValue([]);
     api.createBooking.mockResolvedValue({});
     api.updateBooking.mockResolvedValue({});
     api.deleteBooking.mockResolvedValue(undefined);
@@ -136,7 +142,7 @@ describe('BookingCard', () => {
     await user.click(screen.getByRole('button', { name: 'Save booking' }));
 
     await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith('trip-1', {
-      confirmationNumber: 'NEW1', loyaltyProgram: null, notes: null, status: 'booked',
+      confirmationNumber: 'NEW1', loyaltyProgramId: null, notes: null, status: 'booked',
       bookingSite: null, siteItineraryNumber: null, advertisedPriceCash: null, advertisedPricePoints: null,
       journeyPrices: [{ elementId: 'el-1', priceCash: null, pricePoints: null }], addons: [],
       elementIds: ['el-1'], travelerIds: ['p2', 'p3'],
@@ -189,8 +195,8 @@ describe('BookingCard', () => {
   it('deletes a booking after confirming, naming its transactions', async () => {
     const user = userEvent.setup();
     api.listBookingTransactions.mockResolvedValue([
-      { id: 't1', bookingId: 'b1', amountCash: 400, amountPoints: 0, transactionDate: '2026-01-01', notes: null, createdAt: '' },
-      { id: 't2', bookingId: 'b1', amountCash: 12, amountPoints: 0, transactionDate: '2026-01-02', notes: null, createdAt: '' },
+      makeBookingTransaction({ id: 't1', amountCash: 400, cost: 400, transactionDate: '2026-01-01' }),
+      makeBookingTransaction({ id: 't2', amountCash: 12, cost: 12, transactionDate: '2026-01-02' }),
     ]);
     const { onBookingsChanged } = renderCard();
     await screen.findByText('$400.00');

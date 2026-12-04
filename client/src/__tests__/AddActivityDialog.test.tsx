@@ -12,6 +12,10 @@ vi.mock('../api/tripApi', () => ({ tripApi: { createElement: vi.fn() } }));
 vi.mock('../api/paymentMethodApi', () => ({
   paymentMethodApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
 }));
+vi.mock('../api/loyaltyProgramApi', () => ({
+  loyaltyProgramApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
+vi.mock('../api/expenseCategoryApi', () => ({ expenseCategoryApi: { list: vi.fn().mockResolvedValue([]) } }));
 
 const people = [{ id: 'dad', tripId: 't1', displayName: 'Dad', createdAt: '' }];
 

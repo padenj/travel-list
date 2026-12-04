@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { Alert, Button, Container, Group, Loader, Text } from '@mantine/core';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { Alert, Button, Container, Group, Loader, Tabs, Text } from '@mantine/core';
 import { Booking, Trip, TripDestination, TripElement, TripParticipant } from '../types/trip';
 import { tripApi } from '../api/tripApi';
 import { buildFlightRows, flightTotals } from '../utils/flightRows';
@@ -32,7 +32,13 @@ import { carTitle } from '../utils/carRental';
 import { singleBooking } from '../utils/bookingRows';
 import { CAR_LABELS } from '../utils/bookingLabels';
 import { activityBookingLabels } from '../utils/activityLabels';
+import { ExpensesTab } from '../components/ExpensesTab';
+import { formatMoney } from '../utils/money';
+import { round2 } from '../utils/transactionMath';
 import '../styles/trips.css';
+
+type TripTab = 'itinerary' | 'expenses' | 'packing';
+const TRIP_TABS: TripTab[] = ['itinerary', 'expenses', 'packing'];
 
 export function TripDetailPage() {
   const { tripId } = useParams<{ tripId: string }>();
@@ -58,6 +64,18 @@ export function TripDetailPage() {
   const [paymentCount, setPaymentCount] = useState(0);
   const [bookingsVersion, setBookingsVersion] = useState(0);
   const [participantsVersion, setParticipantsVersion] = useState(0);
+  const [expenseTotal, setExpenseTotal] = useState<number | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab') as TripTab | null;
+  const tab: TripTab = tabParam && TRIP_TABS.includes(tabParam) ? tabParam : 'itinerary';
+  const setTab = (next: TripTab) => {
+    setSearchParams(prev => {
+      const params = new URLSearchParams(prev);
+      if (next === 'itinerary') params.delete('tab');
+      else params.set('tab', next);
+      return params;
+    }, { replace: true });
+  };
 
   // Silent reload keeps open dialogs mounted; only the first load shows the spinner.
   const load = useCallback(async (id: string, initial = false) => {
@@ -115,6 +133,21 @@ export function TripDetailPage() {
     setParticipants(next);
     setParticipantsVersion(v => v + 1);
   };
+
+  // The Expenses tab label shows the trip's USD total; the tab itself reports changes made inside it.
+  useEffect(() => {
+    if (!tripId) return;
+    let alive = true;
+    (async () => {
+      try {
+        const list = await tripApi.listTripTransactions(tripId);
+        if (alive) setExpenseTotal(round2(list.reduce((sum, t) => sum + t.cost, 0)));
+      } catch {
+        // The label just stays "Expenses".
+      }
+    })();
+    return () => { alive = false; };
+  }, [tripId, elements, bookingsVersion]);
 
   const rows = useMemo(() => buildFlightRows(elements, bookings), [elements, bookings]);
   const totals = useMemo(() => flightTotals(elements, bookings), [elements, bookings]);
@@ -388,43 +421,65 @@ export function TripDetailPage() {
         refreshKey={participantsVersion}
         onParticipantsChanged={setParticipants}
       />
-      <TripPackingSection trip={trip} onChanged={reload} />
-
       {reloadError && (
         <Alert color="red" mt="sm" withCloseButton onClose={() => setReloadError(null)}>{reloadError}</Alert>
       )}
 
-      {rows.length === 0 && lodgingRows.length === 0 && carRows.length === 0 && activityRows.length === 0 ? (
-        <Group mt="md" gap="xs">
-          <Button variant="light" onClick={() => setAdding(true)}>Add a flight</Button>
-          <Button variant="light" onClick={() => setAddingLodging(true)}>Add lodging</Button>
-          <Button variant="light" onClick={() => setAddingCar(true)}>Add car rental</Button>
-          <Button variant="light" onClick={() => setAddingActivity(true)}>Add an activity</Button>
-        </Group>
-      ) : (
-        <>
-          {rows.length > 0 && (
-            <FlightsSection rows={rows} totalLabel={totals.label} paidLabel={totals.paidLabel} onOpen={id => openElement(id)} />
-          )}
-          {lodgingRows.length > 0 && (
-            <LodgingSection rows={lodgingRows} totalLabel={lodgingTotal.label} paidLabel={lodgingTotal.paidLabel} onOpen={id => openElement(id)} />
-          )}
-          {carRows.length > 0 && (
-            <CarRentalSection rows={carRows} totalLabel={carTotal.label} paidLabel={carTotal.paidLabel} onOpen={id => openElement(id)} />
-          )}
-          {activityRows.length > 0 && (
-            <ActivitiesSection rows={activityRows} totalLabel={activityTotal.label} paidLabel={activityTotal.paidLabel} onOpen={id => openElement(id)} />
-          )}
-        </>
-      )}
+      <Tabs value={tab} onChange={v => setTab((v as TripTab) ?? 'itinerary')} keepMounted={false} mt="md">
+        <Tabs.List>
+          <Tabs.Tab value="itinerary">Itinerary</Tabs.Tab>
+          <Tabs.Tab value="expenses">{expenseTotal === null ? 'Expenses' : `Expenses ${formatMoney(expenseTotal)}`}</Tabs.Tab>
+          <Tabs.Tab value="packing">Packing</Tabs.Tab>
+        </Tabs.List>
 
-      {hiddenCount > 0 && (
-        <Text size="sm" c="dimmed" mt="sm">
-          {hiddenCount === 1
-            ? '1 other element hidden until its section is built'
-            : `${hiddenCount} other elements hidden until their sections are built`}
-        </Text>
-      )}
+        <Tabs.Panel value="itinerary">
+          {rows.length === 0 && lodgingRows.length === 0 && carRows.length === 0 && activityRows.length === 0 ? (
+            <Group mt="md" gap="xs">
+              <Button variant="light" onClick={() => setAdding(true)}>Add a flight</Button>
+              <Button variant="light" onClick={() => setAddingLodging(true)}>Add lodging</Button>
+              <Button variant="light" onClick={() => setAddingCar(true)}>Add car rental</Button>
+              <Button variant="light" onClick={() => setAddingActivity(true)}>Add an activity</Button>
+            </Group>
+          ) : (
+            <>
+              {rows.length > 0 && (
+                <FlightsSection rows={rows} totalLabel={totals.label} paidLabel={totals.paidLabel} onOpen={id => openElement(id)} />
+              )}
+              {lodgingRows.length > 0 && (
+                <LodgingSection rows={lodgingRows} totalLabel={lodgingTotal.label} paidLabel={lodgingTotal.paidLabel} onOpen={id => openElement(id)} />
+              )}
+              {carRows.length > 0 && (
+                <CarRentalSection rows={carRows} totalLabel={carTotal.label} paidLabel={carTotal.paidLabel} onOpen={id => openElement(id)} />
+              )}
+              {activityRows.length > 0 && (
+                <ActivitiesSection rows={activityRows} totalLabel={activityTotal.label} paidLabel={activityTotal.paidLabel} onOpen={id => openElement(id)} />
+              )}
+            </>
+          )}
+
+          {hiddenCount > 0 && (
+            <Text size="sm" c="dimmed" mt="sm">
+              {hiddenCount === 1
+                ? '1 other element hidden until its section is built'
+                : `${hiddenCount} other elements hidden until their sections are built`}
+            </Text>
+          )}
+        </Tabs.Panel>
+
+        <Tabs.Panel value="expenses" pt="md">
+          <ExpensesTab
+            tripId={tripId}
+            refreshKey={bookingsVersion}
+            onOpenBooking={id => { setTab('itinerary'); openElement(id); }}
+            onBookingsChanged={reloadBookings}
+            onTotalChange={setExpenseTotal}
+          />
+        </Tabs.Panel>
+
+        <Tabs.Panel value="packing" pt="md">
+          <TripPackingSection trip={trip} onChanged={reload} />
+        </Tabs.Panel>
+      </Tabs>
 
       <AddLodgingDialog
         tripId={tripId}

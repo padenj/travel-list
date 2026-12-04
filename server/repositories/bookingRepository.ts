@@ -1,6 +1,8 @@
 import { v4 as uuidv4 } from 'uuid';
 import { getDb } from '../db';
 import { withTransaction } from '../utils/transaction';
+import { readRef, RefError, resolveLoyaltyProgram } from '../utils/refs';
+import { ExpenseCategoryError, ExpenseCategoryRepository } from './expenseCategoryRepository';
 import { JourneyPrice, JourneyPriceInput, journeyDues, normalizeJourneyPrices } from '../utils/journeyPrices';
 import { BookingAddon, normalizeAddons, withAddonDues } from '../utils/bookingAddons';
 
@@ -34,7 +36,10 @@ export function parseJsonArray<T>(v: string | null): T[] {
 const BOOKING_SELECT = (p = '') => `
   ${p}id as id, ${p}trip_id as tripId, ${p}confirmation_number as confirmationNumber,
   ${p}advertised_price_cash as advertisedPriceCash, ${p}advertised_price_points as advertisedPricePoints,
-  ${p}loyalty_program as loyaltyProgram, ${p}notes as notes, ${p}booking_site as bookingSite,
+  ${p}loyalty_program_id as loyaltyProgramId,
+  (SELECT lp.name FROM loyalty_programs lp WHERE lp.id = ${p}loyalty_program_id) as loyaltyProgramName,
+  ${p}category_id as categoryId,
+  ${p}notes as notes, ${p}booking_site as bookingSite,
   ${p}site_itinerary_number as siteItineraryNumber, ${p}advertised_includes_taxes as advertisedIncludesTaxes,
   ${p}advertised_rate_cash as advertisedRateCash, ${p}advertised_rate_points as advertisedRatePoints,
   ${p}due_at_booking_cash as dueAtBookingCash, ${p}due_at_booking_points as dueAtBookingPoints,
@@ -48,7 +53,6 @@ const SCALAR_FIELDS: Array<[keyof UpdateBookingInput, string]> = [
   ['confirmationNumber', 'confirmation_number'],
   ['advertisedPriceCash', 'advertised_price_cash'],
   ['advertisedPricePoints', 'advertised_price_points'],
-  ['loyaltyProgram', 'loyalty_program'],
   ['notes', 'notes'],
   ['bookingSite', 'booking_site'],
   ['siteItineraryNumber', 'site_itinerary_number'],
@@ -63,7 +67,7 @@ const SCALAR_FIELDS: Array<[keyof UpdateBookingInput, string]> = [
   ['cancellationPolicy', 'cancellation_policy'],
   ['rateNotes', 'rate_notes'],
 ];
-const TEXT_FIELDS = new Set(['confirmationNumber', 'loyaltyProgram', 'notes', 'bookingSite', 'siteItineraryNumber',
+const TEXT_FIELDS = new Set(['confirmationNumber', 'notes', 'bookingSite', 'siteItineraryNumber',
   'dueLaterNotes', 'refundability', 'cancelBy', 'cancellationPolicy']);
 // Stored trimmed; blank → null.
 const TRIMMED_FIELDS = new Set(['rateNotes']);
@@ -80,7 +84,10 @@ export interface Booking {
   confirmationNumber: string | null;
   advertisedPriceCash: number | null;
   advertisedPricePoints: number | null;
-  loyaltyProgram: string | null;
+  loyaltyProgramId: string | null;
+  loyaltyProgramName: string | null;
+  /** Activity bookings only; other kinds are categorised by kind. */
+  categoryId: string | null;
   notes: string | null;
   bookingSite: string | null;
   siteItineraryNumber: string | null;
@@ -116,7 +123,9 @@ export interface CreateBookingInput {
   confirmationNumber?: string;
   advertisedPriceCash?: number;
   advertisedPricePoints?: number;
-  loyaltyProgram?: string;
+  loyaltyProgramId?: string | null;
+  loyaltyProgramName?: string;
+  categoryId?: string | null;
   notes?: string;
   bookingSite?: string | null;
   siteItineraryNumber?: string | null;
@@ -152,7 +161,9 @@ export interface UpdateBookingInput {
   confirmationNumber?: string | null;
   advertisedPriceCash?: number | null;
   advertisedPricePoints?: number | null;
-  loyaltyProgram?: string | null;
+  loyaltyProgramId?: string | null;
+  loyaltyProgramName?: string;
+  categoryId?: string | null;
   notes?: string | null;
   bookingSite?: string | null;
   siteItineraryNumber?: string | null;
@@ -214,14 +225,66 @@ async function readAddons(db: any, bookingId: string): Promise<BookingAddon[]> {
 export class BookingRepository {
   private db = getDb();
 
-  async createBooking(tripId: string, input: CreateBookingInput): Promise<Booking> {
+  // `loyaltyProgramId` / `loyaltyProgramName` → a program id (created from a name); undefined when neither was sent.
+  private async resolveLoyalty(tripId: string, input: object, current: string | null): Promise<string | null | undefined> {
+    const { ref, error } = readRef(input, 'loyaltyProgram');
+    if (error) throw new RefError(error);
+    if (ref === undefined) return undefined;
+    const db = await this.db;
+    const trip = await db.get(`SELECT family_id AS familyId FROM trips WHERE id = ?`, [tripId]);
+    return resolveLoyaltyProgram(trip.familyId, ref, current);
+  }
+
+  private categories = new ExpenseCategoryRepository();
+
+  // Activity bookings carry a category (spec §2.1); other kinds are categorised by kind and reject `categoryId`.
+  // Re-linking an activity booking to another kind clears its stale category.
+  // On create (`create` set), an omitted category comes from the replaced booking, else the activity kind's default.
+  private async resolveCategory(
+    tripId: string, elementIds: string[], categoryId: unknown, current: string | null,
+    create: { replaces: string | null } | null,
+  ): Promise<string | null | undefined> {
+    const db = await this.db;
+    const rows = elementIds.length === 0 ? [] : await db.all(
+      `SELECT e.element_type AS type, a.kind AS kind
+       FROM trip_elements e LEFT JOIN activity_element_details a ON a.element_id = e.id
+       WHERE e.id IN (${elementIds.map(() => '?').join(', ')})`,
+      elementIds,
+    );
+    const isActivity = rows.length > 0 && rows.every((r: any) => r.type === 'activity');
+    if (!isActivity) {
+      if (categoryId !== undefined) throw new ExpenseCategoryError('Category is set automatically for this booking', 400);
+      return current === null ? undefined : null;
+    }
+    const { familyId } = await db.get(`SELECT family_id AS familyId FROM trips WHERE id = ?`, [tripId]);
+    if (categoryId === undefined) {
+      if (!create) return undefined;
+      if (create.replaces) {
+        return (await db.get(`SELECT category_id AS id FROM bookings WHERE id = ?`, [create.replaces]))?.id ?? null;
+      }
+      return this.categories.defaultForActivity(familyId, rows[0].kind ?? '');
+    }
+    if (categoryId === null) return null;
+    if (typeof categoryId !== 'string') throw new ExpenseCategoryError('Unknown category', 400);
+    return this.categories.usableId(familyId, categoryId, current);
+  }
+
+  // `keepLoyaltyProgramId` is an archived program the new booking may keep (a copy of an existing booking).
+  async createBooking(tripId: string, input: CreateBookingInput, keepLoyaltyProgramId: string | null = null): Promise<Booking> {
     const id = uuidv4();
     const db = await this.db;
     await withTransaction(db, async () => {
       await this.assertNoTravelerConflicts(tripId, input.elementIds, input.travelerIds);
-      const cols = ['id', 'trip_id', 'advertised_includes_taxes', 'pay_at', 'status', 'replaces_booking_id', ...SCALAR_FIELDS.map(([, c]) => c)];
+      const loyaltyProgramId = (await this.resolveLoyalty(tripId, input, keepLoyaltyProgramId)) ?? null;
+      const replacedCategoryId = input.replacesBookingId
+        ? (await db.get(`SELECT category_id AS id FROM bookings WHERE id = ?`, [input.replacesBookingId]))?.id ?? null
+        : null;
+      const categoryId = (await this.resolveCategory(
+        tripId, input.elementIds, input.categoryId, replacedCategoryId, { replaces: input.replacesBookingId ?? null },
+      )) ?? null;
+      const cols = ['id', 'trip_id', 'advertised_includes_taxes', 'pay_at', 'status', 'replaces_booking_id', 'loyalty_program_id', 'category_id', ...SCALAR_FIELDS.map(([, c]) => c)];
       const vals = [id, tripId, input.advertisedIncludesTaxes ? 1 : 0, input.payAt ?? 'booking', input.status ?? 'booked',
-        input.replacesBookingId ?? null,
+        input.replacesBookingId ?? null, loyaltyProgramId, categoryId,
         ...SCALAR_FIELDS.map(([k]) => fieldValue(k, (input as unknown as Record<string, unknown>)[k]))];
       await db.run(`INSERT INTO bookings (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, vals);
       for (const elementId of input.elementIds) {
@@ -467,6 +530,12 @@ export class BookingRepository {
 
     const db = await this.db;
     await withTransaction(db, async () => {
+      const loyaltyProgramId = await this.resolveLoyalty(current.tripId, updates, current.loyaltyProgramId);
+      if (loyaltyProgramId !== undefined) dbUpdates.loyalty_program_id = loyaltyProgramId;
+      const categoryId = await this.resolveCategory(
+        current.tripId, elementIds ?? current.elementIds, updates.categoryId, current.categoryId, null,
+      );
+      if (categoryId !== undefined) dbUpdates.category_id = categoryId;
       if (Object.keys(dbUpdates).length > 0) {
         const fields = Object.keys(dbUpdates).map(k => `${k} = ?`).join(', ');
         await db.run(`UPDATE bookings SET ${fields}, updated_at = datetime('now') WHERE id = ?`, [...Object.values(dbUpdates), id]);
@@ -495,7 +564,7 @@ export class BookingRepository {
   async deleteBooking(id: string): Promise<void> {
     const db = await this.db;
     await withTransaction(db, async () => {
-      await db.run(`DELETE FROM booking_transactions WHERE booking_id = ?`, [id]);
+      await db.run(`DELETE FROM transactions WHERE booking_id = ?`, [id]);
       await db.run(`DELETE FROM booking_coupons WHERE booking_id = ?`, [id]);
       await db.run(`DELETE FROM booking_addons WHERE booking_id = ?`, [id]);
       await db.run(`DELETE FROM booking_travelers WHERE booking_id = ?`, [id]);
@@ -566,7 +635,7 @@ export class BookingRepository {
       `SELECT COALESCE(SUM(amount_cash), 0) AS netCash, COALESCE(SUM(amount_points), 0) AS netPoints,
               COALESCE(SUM(CASE WHEN kind = 'refund' THEN -amount_cash ELSE 0 END), 0) AS refundedCash,
               COALESCE(SUM(CASE WHEN kind = 'refund' THEN -amount_points ELSE 0 END), 0) AS refundedPoints
-         FROM booking_transactions WHERE booking_id = ?`,
+         FROM transactions WHERE booking_id = ?`,
       [row.id]
     );
     const elementIds = elementRows.map((r: any) => r.elementId as string);
@@ -597,7 +666,7 @@ export class BookingRepository {
 }
 
 export const BOOKING_INPUT_KEYS = [
-  'confirmationNumber', 'advertisedPriceCash', 'advertisedPricePoints', 'loyaltyProgram', 'notes',
+  'confirmationNumber', 'advertisedPriceCash', 'advertisedPricePoints', 'loyaltyProgramId', 'loyaltyProgramName', 'categoryId', 'notes',
   'bookingSite', 'siteItineraryNumber', 'advertisedIncludesTaxes', 'payAt',
   'advertisedRateCash', 'advertisedRatePoints', 'dueAtBookingCash', 'dueAtBookingPoints',
   'dueLaterCash', 'dueLaterNotes', 'refundability', 'cancelBy', 'cancellationPolicy', 'rateNotes', 'coupons',

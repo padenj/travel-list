@@ -4,7 +4,7 @@ import { bookingReference, fareComparison, flightInfoFrom, flightInfoHasPoints, 
 import { JourneyGridValue } from '../utils/journeyPrices';
 
 const booking = {
-  bookingSite: 'Expedia', siteItineraryNumber: '7212345', confirmationNumber: 'PRABC1', loyaltyProgram: null,
+  bookingSite: 'Expedia', siteItineraryNumber: '7212345', confirmationNumber: 'PRABC1', loyaltyProgramId: 'lp1',
   advertisedPriceCash: 725, advertisedPricePoints: null,
 } as Booking;
 
@@ -17,13 +17,15 @@ describe('flight booking info', () => {
   it('fills the draft from a booking and back', () => {
     const info = flightInfoFrom(booking);
     expect(info).toEqual({
-      bookingSite: 'Expedia', siteItineraryNumber: '7212345', confirmationNumber: 'PRABC1', loyaltyProgram: '', advertisedCash: '725', advertisedPoints: '',
+      bookingSite: 'Expedia', siteItineraryNumber: '7212345', confirmationNumber: 'PRABC1', loyaltyProgram: { id: 'lp1' }, advertisedCash: '725', advertisedPoints: '',
     });
     expect(flightInfoPayload(info)).toEqual({
-      bookingSite: 'Expedia', siteItineraryNumber: '7212345', confirmationNumber: 'PRABC1', loyaltyProgram: null,
+      bookingSite: 'Expedia', siteItineraryNumber: '7212345', confirmationNumber: 'PRABC1', loyaltyProgramId: 'lp1',
       advertisedPriceCash: 725, advertisedPricePoints: null,
     });
+    expect(flightInfoPayload({ ...info, loyaltyProgram: { name: 'Rapid Rewards' } })).toMatchObject({ loyaltyProgramName: 'Rapid Rewards' });
     expect(flightInfoFrom(undefined).bookingSite).toBe('');
+    expect(flightInfoFrom(undefined).loyaltyProgram).toBeNull();
   });
 
   it('sends no itinerary or confirmation number for a new planned booking', () => {

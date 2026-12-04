@@ -1,11 +1,15 @@
 /* @vitest-environment jsdom */
 import { useState } from 'react';
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
 import { BookingSection, CancellationSection, PriceSection } from '../components/BookingFields';
 import { BookingDraft, emptyBookingDraft } from '../utils/bookingDraft';
 import { BookingLabels, CAR_LABELS } from '../utils/bookingLabels';
+
+vi.mock('../api/loyaltyProgramApi', () => ({
+  loyaltyProgramApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
 
 function Harness({ labels, planned }: { labels?: BookingLabels; planned?: boolean }) {
   const [draft, setDraft] = useState<BookingDraft>(emptyBookingDraft);

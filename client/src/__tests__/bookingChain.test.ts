@@ -3,7 +3,7 @@ import { Booking } from '../types/trip';
 import { bookingTotal, chainFor, chainHeads, chainSavings, formatYmd, isReplaced, previousBookingLine } from '../utils/bookingChain';
 
 const b = (id: string, over: Partial<Booking> = {}): Booking => ({
-  id, tripId: 't', confirmationNumber: id.toUpperCase(), advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null,
+  id, tripId: 't', confirmationNumber: id.toUpperCase(), advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgramId: null,
   notes: null, createdAt: '', updatedAt: '', elementIds: ['e1'], travelerIds: ['p1'], actualTotalCash: 0, actualTotalPoints: 0,
   status: 'booked', replacesBookingId: null, ...over,
 });

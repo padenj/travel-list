@@ -5,7 +5,7 @@ import {
 } from '../utils/journeyPrices';
 
 const booking = (over: Partial<Booking> = {}): Booking => ({
-  id: 'b1', tripId: 't', confirmationNumber: null, advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null,
+  id: 'b1', tripId: 't', confirmationNumber: null, advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgramId: null,
   notes: null, createdAt: '', updatedAt: '', elementIds: ['out', 'back'], travelerIds: ['dad', 'mom'], actualTotalCash: 0, actualTotalPoints: 0,
   journeyPrices: [
     { elementId: 'out', priceCash: 5.6, pricePoints: 12000, travelerPrices: [{ participantId: 'mom', priceCash: 5.6, pricePoints: 0 }] },

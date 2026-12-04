@@ -6,6 +6,7 @@ import { PointsControl, usePointsToggle } from '../utils/pointsToggle';
 import { REFUNDABILITY_OPTIONS } from '../utils/lodging';
 import { BookingLabels, STAY_LABELS } from '../utils/bookingLabels';
 import { HourPicker } from './HourPicker';
+import { LoyaltyProgramSelect } from './LoyaltyProgramSelect';
 import { CouponsEditor } from './CouponsEditor';
 import { PriceEntry } from './PriceEntry';
 import { PointsToggle } from './PointsToggle';
@@ -40,7 +41,7 @@ export function BookingSection<D extends BookingDraft>(props: SectionProps<D>) {
       <Autocomplete id={`${uid}-site`} label="Booking site" data={labels.sites} value={draft.bookingSite} onChange={value => set('bookingSite', value)} />
       <TextInput id={`${uid}-itin`} label="Site itinerary #" value={draft.siteItineraryNumber} onChange={e => set('siteItineraryNumber', e.currentTarget.value)} />
       <TextInput id={`${uid}-conf`} label={labels.confirmation} value={draft.confirmationNumber} onChange={e => set('confirmationNumber', e.currentTarget.value)} />
-      <TextInput id={`${uid}-loyalty`} label="Loyalty program" value={draft.loyaltyProgram} onChange={e => set('loyaltyProgram', e.currentTarget.value)} />
+      <LoyaltyProgramSelect value={draft.loyaltyProgram} onChange={v => set('loyaltyProgram', v)} />
     </FormSection>
   );
 }

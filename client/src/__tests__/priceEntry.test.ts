@@ -76,7 +76,7 @@ describe('summaries', () => {
 });
 
 describe('first payment', () => {
-  const first = { ...emptyFirstPayment(new Date(2027, 0, 5)), paymentMethodId: 'pm1' };
+  const first = { ...emptyFirstPayment(new Date(2027, 0, 5)), paymentMethod: { id: 'pm1' } };
   const due = (cash: number | null, points: number | null = null): DueAtBooking => ({ dueAtBookingCash: cash, dueAtBookingPoints: points });
   const typed = (amountCash: string, amountPoints = '') => ({ ...first, amountEdited: true, amountCash, amountPoints });
 
@@ -86,7 +86,7 @@ describe('first payment', () => {
 
   it('starts enabled, dated today, following the due at booking', () => {
     expect(first).toEqual({
-      enabled: true, transactionDate: '2027-01-05', paymentMethodId: 'pm1', amountCash: '', amountPoints: '', amountEdited: false,
+      enabled: true, transactionDate: '2027-01-05', paymentMethod: { id: 'pm1' }, amountCash: '', amountPoints: '', amountEdited: false,
     });
   });
 
@@ -114,6 +114,12 @@ describe('first payment', () => {
     expect(firstTransactionFor(first, due(null))).toBeUndefined();
     expect(firstTransactionFor(first, due(0, 0))).toBeUndefined();
     expect(firstTransactionFor({ ...first, enabled: false }, due(746.58))).toBeUndefined();
+  });
+
+  it('sends a typed payment method by name', () => {
+    const named = { ...emptyFirstPayment(new Date(2027, 0, 5)), paymentMethod: { name: 'Chase' } };
+    expect(firstTransactionFor(named, due(100, null)))
+      .toEqual({ transactionDate: '2027-01-05', paymentMethodName: 'Chase' });
   });
 
   it('firstTransactionFor sends typed amounts, even when nothing is due at booking', () => {

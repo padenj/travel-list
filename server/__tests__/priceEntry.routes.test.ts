@@ -122,8 +122,8 @@ describe('price entry routes (payAt + firstTransaction)', () => {
     });
 
     it('rolls back the stay when the transaction insert fails', async () => {
-      const { BookingTransactionRepository } = await import('../repositories/bookingTransactionRepository');
-      const spy = vi.spyOn(BookingTransactionRepository.prototype, 'addTransaction').mockRejectedValueOnce(new Error('boom'));
+      const { TransactionRepository } = await import('../repositories/transactionRepository');
+      const spy = vi.spyOn(TransactionRepository.prototype, 'addTransaction').mockRejectedValueOnce(new Error('boom'));
       const res = await post('/elements', stayBody({ dueAtBookingCash: 10 }, { firstTransaction: { transactionDate: today } }));
       expect(res.status).toBe(500);
       spy.mockRestore();

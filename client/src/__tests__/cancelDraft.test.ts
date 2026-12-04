@@ -3,7 +3,7 @@ import { Booking } from '../types/trip';
 import { cancelDraftFor, cancelPayload, feeLine, validateCancelDraft } from '../utils/cancelDraft';
 
 const booking = (over: Partial<Booking> = {}): Booking => ({
-  id: 'b1', tripId: 't', confirmationNumber: 'ABC', advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null,
+  id: 'b1', tripId: 't', confirmationNumber: 'ABC', advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgramId: null,
   notes: null, createdAt: '', updatedAt: '', elementIds: ['e'], travelerIds: [], actualTotalCash: 480, actualTotalPoints: 15000, ...over,
 });
 const now = new Date(2027, 0, 5);
@@ -11,7 +11,7 @@ const now = new Date(2027, 0, 5);
 describe('cancelDraftFor', () => {
   it('pre-fills the refund with net paid and today', () => {
     expect(cancelDraftFor(booking(), now)).toEqual({
-      cancelledAt: '2027-01-05', noRefund: false, refundCash: '480', refundPoints: '15000', refundDate: '', paymentMethodId: null, notes: '',
+      cancelledAt: '2027-01-05', noRefund: false, refundCash: '480', refundPoints: '15000', refundDate: '', paymentMethod: null, notes: '',
     });
   });
 
@@ -37,7 +37,7 @@ describe('validateCancelDraft', () => {
 
 describe('cancelPayload', () => {
   it('builds the refund, defaulting its date to the cancellation date', () => {
-    const draft = { ...cancelDraftFor(booking(), now), refundCash: '460', refundPoints: '15000', paymentMethodId: 'pm1', notes: ' Fee $20 ' };
+    const draft = { ...cancelDraftFor(booking(), now), refundCash: '460', refundPoints: '15000', paymentMethod: { id: 'pm1' }, notes: ' Fee $20 ' };
     expect(cancelPayload(draft)).toEqual({
       cancelledAt: '2027-01-05',
       refund: { amountCash: 460, amountPoints: 15000, transactionDate: '2027-01-05', paymentMethodId: 'pm1', notes: 'Fee $20' },

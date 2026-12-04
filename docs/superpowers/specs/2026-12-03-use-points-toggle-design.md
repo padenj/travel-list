@@ -62,7 +62,7 @@ Each owner keeps `usePoints` state and renders `PointsToggle` at the top of its 
 | `BookingFields` (lodging, car) | `pricePoints`, `ratePoints`, `price.atBookingPoints`, coupon points | totals, rate, due at booking, coupons |
 | `AddLodgingDialog`, `AddCarRentalDialog` | their draft | the above plus `FirstPaymentFields` |
 | `ActivityForm`, `AddActivityDialog`, `ActivityDetailsTab` | activity draft | quote, due at booking, grid, first payment |
-| `TransactionFormModal` | the transaction's `amountPoints` | the points amount |
+| `TransactionFormModal` (booking payments/refunds and trip expenses; not cash withdrawals) | the draft's `points` | the points amount (and with it the loyalty program picker) |
 | `CancelFields` | refund points (defaults to points paid) | refund points; the checkbox reads "Refund includes points" so it differs from the new booking's "Use points" in the rebook modal |
 
 Where a dialog wraps a form and a `FirstPaymentFields` (add lodging, car, activity), the dialog owns the state and

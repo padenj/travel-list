@@ -1,4 +1,5 @@
 import { Booking, Refundability, StayBookingPayload } from '../types/trip';
+import { PickerValue, loyaltyProgramPayload, pickerFromId } from './pickerValue';
 import { PriceEntryValue, emptyPriceEntry, fromDues, priceEntryWithoutPoints, toDues, validatePriceEntry } from './priceEntry';
 import { hasPoints } from './pointsToggle';
 
@@ -9,7 +10,7 @@ export interface BookingDraft {
   bookingSite: string;
   siteItineraryNumber: string;
   confirmationNumber: string;
-  loyaltyProgram: string;
+  loyaltyProgram: PickerValue;
   rateCash: string;
   ratePoints: string;
   priceCash: string;
@@ -25,7 +26,7 @@ export interface BookingDraft {
 
 export function emptyBookingDraft(): BookingDraft {
   return {
-    bookingSite: '', siteItineraryNumber: '', confirmationNumber: '', loyaltyProgram: '',
+    bookingSite: '', siteItineraryNumber: '', confirmationNumber: '', loyaltyProgram: null,
     rateCash: '', ratePoints: '', priceCash: '', pricePoints: '', rateNotes: '',
     price: emptyPriceEntry(),
     refundability: null, cancelDate: '', cancelTime: '', cancellationPolicy: '', coupons: [],
@@ -53,7 +54,7 @@ export function bookingDraftFrom(booking: Booking | null | undefined): BookingDr
   const cancelBy = b?.cancelBy ?? '';
   return {
     bookingSite: b?.bookingSite ?? '', siteItineraryNumber: b?.siteItineraryNumber ?? '',
-    confirmationNumber: b?.confirmationNumber ?? '', loyaltyProgram: b?.loyaltyProgram ?? '',
+    confirmationNumber: b?.confirmationNumber ?? '', loyaltyProgram: pickerFromId(b?.loyaltyProgramId),
     rateCash: str(b?.advertisedRateCash), ratePoints: str(b?.advertisedRatePoints),
     priceCash: str(b?.advertisedPriceCash), pricePoints: str(b?.advertisedPricePoints),
     rateNotes: b?.rateNotes ?? '',
@@ -107,7 +108,7 @@ export function bookingPayload(draft: BookingDraft, status?: 'planned' | 'booked
     bookingSite: textOrNull(draft.bookingSite),
     siteItineraryNumber: textOrNull(draft.siteItineraryNumber),
     confirmationNumber: textOrNull(draft.confirmationNumber),
-    loyaltyProgram: textOrNull(draft.loyaltyProgram),
+    ...loyaltyProgramPayload(draft.loyaltyProgram),
     advertisedRateCash: numOrNull(draft.rateCash),
     advertisedRatePoints: numOrNull(draft.ratePoints),
     advertisedPriceCash: numOrNull(draft.priceCash),
@@ -123,9 +124,11 @@ export function bookingPayload(draft: BookingDraft, status?: 'planned' | 'booked
   };
   if (status === 'planned') {
     Object.assign(booking, {
-      bookingSite: null, siteItineraryNumber: null, confirmationNumber: null, loyaltyProgram: null,
+      bookingSite: null, siteItineraryNumber: null, confirmationNumber: null,
       refundability: null, cancelBy: null, cancellationPolicy: null,
     });
+    booking.loyaltyProgramId = null;
+    delete booking.loyaltyProgramName;
     // "What you'll pay" is not shown for a planned element; leave any stored dues untouched.
     delete booking.dueAtBookingCash;
     delete booking.dueAtBookingPoints;

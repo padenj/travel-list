@@ -1,7 +1,9 @@
+// client/src/__tests__/BookingTransactionList.test.tsx
 /* @vitest-environment jsdom */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { cleanup, screen, waitFor, fireEvent } from '@testing-library/react';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
+import { makeBookingTransaction } from '../test-utils/transactions';
 
 vi.mock('../api/tripApi', () => ({
   tripApi: {
@@ -14,10 +16,10 @@ vi.mock('../api/tripApi', () => ({
 
 vi.mock('../api/paymentMethodApi', () => ({
   paymentMethodApi: {
-    list: vi.fn().mockResolvedValue([{ id: 'pm1', nickname: 'Visa - 1234', archived: false, transactionCount: 1, createdAt: '', updatedAt: '' }]),
-    create: vi.fn(), update: vi.fn(), remove: vi.fn(),
+    list: vi.fn().mockResolvedValue([{ id: 'pm1', nickname: 'Visa - 1234', archived: false, isCash: false, transactionCount: 1, createdAt: '', updatedAt: '' }]),
   },
 }));
+vi.mock('../api/loyaltyProgramApi', () => ({ loyaltyProgramApi: { list: vi.fn().mockResolvedValue([]) } }));
 
 import { tripApi } from '../api/tripApi';
 import { BookingTransactionList } from '../components/BookingTransactionList';
@@ -32,7 +34,7 @@ describe('BookingTransactionList', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (tripApi.listBookingTransactions as any).mockResolvedValue([
-      { id: 't1', bookingId: 'b1', kind: 'payment', amountCash: 78.98, amountPoints: 0, transactionDate: '2026-01-15', notes: 'Fee breakdown', paymentMethodId: 'pm1', paymentMethodNickname: 'Visa - 1234', createdAt: '' },
+      makeBookingTransaction({ id: 't1', amountCash: 78.98, cost: 78.98, transactionDate: '2026-01-15', notes: 'Fee breakdown', paymentMethodId: 'pm1', paymentMethodNickname: 'Visa - 1234' }),
     ]);
   });
 
@@ -46,14 +48,14 @@ describe('BookingTransactionList', () => {
 
   it('shows points, negative amounts and refunds with a badge', async () => {
     (tripApi.listBookingTransactions as any).mockResolvedValue([
-      { id: 't1', bookingId: 'b1', kind: 'payment', amountCash: -20, amountPoints: 5000, transactionDate: '2026-10-24', notes: null, createdAt: '' },
-      { id: 't2', bookingId: 'b1', kind: 'refund', amountCash: 460, amountPoints: 1000, transactionDate: '2026-10-26', notes: null, createdAt: '' },
+      makeBookingTransaction({ id: 't1', amountCash: -20, amountPoints: 5000, transactionDate: '2026-10-24' }),
+      makeBookingTransaction({ id: 't2', kind: 'refund', amountCash: 460, amountPoints: 1000, transactionDate: '2026-10-26' }),
     ]);
     renderList();
     expect(await screen.findByText('-$20.00')).toBeTruthy();
-    expect(screen.getByText('5000 pts')).toBeTruthy();
+    expect(screen.getByText('5,000 pts')).toBeTruthy();
     expect(screen.getByText('-$460.00')).toBeTruthy();
-    expect(screen.getByText('-1000 pts')).toBeTruthy();
+    expect(screen.getByText('-1,000 pts')).toBeTruthy();
     expect(screen.getAllByText('Refund')).toHaveLength(1);
     expect(screen.queryByText(/New conf #/)).toBeNull();
   });
@@ -64,6 +66,18 @@ describe('BookingTransactionList', () => {
     expect(screen.queryByRole('button', { name: /\+ transaction/i })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '+ Refund' }));
     expect(await screen.findByRole('dialog', { name: 'Add refund' })).toBeTruthy();
+  });
+
+  it('names the loyalty program and shows foreign details and fees', async () => {
+    (tripApi.listBookingTransactions as any).mockResolvedValue([
+      makeBookingTransaction({ id: 't1', amountCash: 0, amountPoints: 12000, loyaltyProgramId: 'lp1', loyaltyProgramName: 'Marriott Bonvoy' }),
+      makeBookingTransaction({
+        id: 't2', amountCash: 108.24, foreignCurrency: 'EUR', foreignAmount: 100, exchangeRate: 1.0824, fxFeeCash: 3.25, cost: 111.49,
+      }),
+    ]);
+    renderList();
+    expect(await screen.findByText('12,000 Marriott Bonvoy')).toBeTruthy();
+    expect(screen.getByText('€100.00 @ 1.0824 = $108.24 + $3.25 FX fee')).toBeTruthy();
   });
 
   it('shows an empty message when there are no transactions', async () => {
@@ -91,9 +105,7 @@ describe('BookingTransactionList', () => {
   });
 
   it('adds a transaction through the dialog, then closes it and reloads', async () => {
-    (tripApi.addBookingTransaction as any).mockResolvedValue({
-      id: 't2', bookingId: 'b1', amountCash: -10, amountPoints: 0, transactionDate: '2026-02-01', notes: null, createdAt: '',
-    });
+    (tripApi.addBookingTransaction as any).mockResolvedValue(makeBookingTransaction({ id: 't2', amountCash: -10, cost: -10 }));
     const onChanged = vi.fn();
     renderList({ onChanged });
     await screen.findByText('$78.98');
@@ -175,7 +187,8 @@ describe('BookingTransactionList', () => {
     fireEvent.change(screen.getByLabelText('Notes'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(tripApi.updateBookingTransaction).toHaveBeenCalledWith('trip-1', 'b1', 't1', {
-      amountCash: 80, amountPoints: 0, transactionDate: '2026-01-15', notes: null, paymentMethodId: 'pm1',
+      transactionDate: '2026-01-15', amountCash: 80, amountPoints: 0, loyaltyProgramId: null, paymentMethodId: 'pm1', notes: null,
+      foreignCurrency: null, foreignAmount: null, exchangeRate: null, fxFeeCash: 0, otherFeesCash: 0, otherFeesLabel: null,
     }));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByLabelText('Amount (cash)')).toBeNull());

@@ -35,7 +35,7 @@ export function CancelFields({ booking, value, onChange }: CancelFieldsProps) {
             id={`${uid}-rdate`} label="Refund date" type="date" placeholder="Same as cancellation"
             value={value.refundDate || value.cancelledAt} onChange={e => set('refundDate', e.currentTarget.value)}
           />
-          <PaymentMethodSelect value={value.paymentMethodId} onChange={id => set('paymentMethodId', id)} label="Refund to" />
+          <PaymentMethodSelect value={value.paymentMethod} onChange={v => set('paymentMethod', v)} label="Refund to" />
         </SimpleGrid>
       )}
       {!value.noRefund && (

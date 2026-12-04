@@ -12,6 +12,9 @@ vi.mock('../api/tripApi', () => ({ tripApi: { createElement: vi.fn() } }));
 vi.mock('../api/paymentMethodApi', () => ({
   paymentMethodApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
 }));
+vi.mock('../api/loyaltyProgramApi', () => ({
+  loyaltyProgramApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
 
 describe('AddLodgingDialog', { timeout: 30000 }, () => {
   beforeEach(() => vi.mocked(tripApi.createElement).mockReset());

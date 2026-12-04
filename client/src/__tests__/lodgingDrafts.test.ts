@@ -14,7 +14,7 @@ const element: TripElement = {
 
 const booking: Booking = {
   id: 'b1', tripId: 't1', confirmationNumber: 'H-1', advertisedPriceCash: 1612, advertisedPricePoints: null,
-  loyaltyProgram: 'Hyatt', notes: null, createdAt: '', updatedAt: '', elementIds: ['h1'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0,
+  loyaltyProgramId: 'lp1', loyaltyProgramName: 'Hyatt', notes: null, createdAt: '', updatedAt: '', elementIds: ['h1'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0,
   bookingSite: 'Expedia', siteItineraryNumber: '7231', rateNotes: 'Pay now',
   advertisedRateCash: 403, advertisedRatePoints: null, dueAtBookingCash: 1430, dueAtBookingPoints: null,
   dueLaterCash: 182.4, dueLaterNotes: 'Resort fee', refundability: 'free', cancelBy: '2027-02-27T18:00',
@@ -26,7 +26,7 @@ describe('stay draft', () => {
     const draft = stayDraftFromElement(element, booking);
     expect(draft).toMatchObject({
       name: 'Hyatt', checkInTime: '15:00', amenities: ['pool'], otherAmenities: 'Bar',
-      bookingSite: 'Expedia', siteItineraryNumber: '7231', confirmationNumber: 'H-1', loyaltyProgram: 'Hyatt',
+      bookingSite: 'Expedia', siteItineraryNumber: '7231', confirmationNumber: 'H-1', loyaltyProgram: { id: 'lp1' },
       rateCash: '403', priceCash: '1612', rateNotes: 'Pay now',
       price: { atBookingCash: '1430', atBookingPoints: '', atCheckInCash: '182.4', checkInNotes: 'Resort fee' },
       refundability: 'free', cancelDate: '2027-02-27', cancelTime: '18:00',
@@ -40,7 +40,7 @@ describe('stay draft', () => {
         checkOutDate: '2027-03-05', checkOutTime: '11:00', destinationId: null, amenities: ['pool'], otherAmenities: 'Bar',
       },
       booking: {
-        bookingSite: 'Expedia', siteItineraryNumber: '7231', confirmationNumber: 'H-1', loyaltyProgram: 'Hyatt',
+        bookingSite: 'Expedia', siteItineraryNumber: '7231', confirmationNumber: 'H-1', loyaltyProgramId: 'lp1',
         advertisedRateCash: 403, advertisedRatePoints: null, advertisedPriceCash: 1612, advertisedPricePoints: null,
         rateNotes: 'Pay now', dueAtBookingCash: 1430, dueAtBookingPoints: null, dueLaterCash: 182.4,
         dueLaterNotes: 'Resort fee', refundability: 'free', cancelBy: '2027-02-27T18:00', cancellationPolicy: 'Free until 2 days',
@@ -122,7 +122,7 @@ describe('room draft', () => {
   it('builds a planned payload without the booking-only fields', () => {
     const draft = stayDraftFromElement(element, booking);
     expect(stayPayload(draft, 'planned').booking).toMatchObject({
-      status: 'planned', bookingSite: null, siteItineraryNumber: null, confirmationNumber: null, loyaltyProgram: null,
+      status: 'planned', bookingSite: null, siteItineraryNumber: null, confirmationNumber: null, loyaltyProgramId: null,
       refundability: null, cancelBy: null, cancellationPolicy: null, advertisedPriceCash: 1612,
     });
     expect(stayPayload(draft).booking).not.toHaveProperty('status');

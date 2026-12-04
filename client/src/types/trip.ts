@@ -254,7 +254,11 @@ export interface Booking extends BookingMoneyFields {
   confirmationNumber: string | null;
   advertisedPriceCash: number | null;
   advertisedPricePoints: number | null;
-  loyaltyProgram: string | null;
+  loyaltyProgramId: string | null;
+  /** Optional so fixtures may omit it; the server always sends it. */
+  loyaltyProgramName?: string | null;
+  /** Activity bookings only. */
+  categoryId?: string | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;
@@ -285,7 +289,9 @@ export interface CreateBookingPayload extends BookingMoneyFields {
   confirmationNumber?: string | null;
   advertisedPriceCash?: number | null;
   advertisedPricePoints?: number | null;
-  loyaltyProgram?: string | null;
+  loyaltyProgramId?: string | null;
+  loyaltyProgramName?: string;
+  categoryId?: string | null;
   notes?: string | null;
   elementIds: string[];
   travelerIds: string[];
@@ -304,36 +310,78 @@ export type ActivityBookingPayload = StayBookingPayload & {
   journeyPrices?: JourneyPricePayload[];
 };
 
-export type TransactionKind = 'payment' | 'refund';
+export type TransactionKind = 'payment' | 'refund' | 'expense' | 'withdrawal';
+export type WithdrawalMode = 'track' | 'spend';
 
-export interface BookingTransaction {
+// One row of the trip ledger (server `TripTransaction`). Refund amounts are positive; `cost` has the sign applied.
+export interface TripTransaction {
   id: string;
-  bookingId: string;
-  /** Missing means 'payment'. Refund amounts are positive. */
-  kind?: TransactionKind;
+  tripId: string;
+  bookingId: string | null;
+  /** First element of the booking, for "Open booking". */
+  elementId: string | null;
+  kind: TransactionKind;
+  item: string | null;
+  /** Item, or the booking's label. */
+  label: string;
+  categoryId: string | null;
+  /** Category name, or 'Uncategorized'. */
+  categoryName: string;
+  categorySource: 'booking' | 'custom';
   amountCash: number;
   amountPoints: number;
+  loyaltyProgramId: string | null;
+  loyaltyProgramName: string | null;
   transactionDate: string;
   notes: string | null;
-  paymentMethodId?: string | null;
-  paymentMethodNickname?: string | null;
+  paymentMethodId: string | null;
+  paymentMethodNickname: string | null;
+  paymentMethodIsCash: boolean;
+  foreignCurrency: string | null;
+  foreignAmount: number | null;
+  exchangeRate: number | null;
+  fxFeeCash: number;
+  otherFeesCash: number;
+  otherFeesLabel: string | null;
+  withdrawalMode: WithdrawalMode | null;
+  /** USD cost: amount + fees (fees only for a tracked withdrawal). */
+  cost: number;
   createdAt: string;
+  updatedAt: string;
 }
 
-export interface AddBookingTransactionPayload {
+export type BookingTransaction = TripTransaction;
+
+export interface TransactionPayload {
+  /** Create only. */
   kind?: TransactionKind;
+  item?: string;
+  categoryId?: string | null;
   amountCash?: number;
   amountPoints?: number;
   transactionDate?: string;
   notes?: string | null;
   paymentMethodId?: string | null;
+  paymentMethodName?: string;
+  loyaltyProgramId?: string | null;
+  loyaltyProgramName?: string;
+  foreignCurrency?: string | null;
+  foreignAmount?: number | null;
+  exchangeRate?: number | null;
+  fxFeeCash?: number;
+  otherFeesCash?: number;
+  otherFeesLabel?: string | null;
+  withdrawalMode?: WithdrawalMode | null;
 }
+
+export type AddBookingTransactionPayload = TransactionPayload;
 
 export interface RefundPayload {
   amountCash?: number;
   amountPoints?: number;
   transactionDate?: string;
   paymentMethodId?: string | null;
+  paymentMethodName?: string;
   notes?: string | null;
 }
 
@@ -355,6 +403,7 @@ export type MarkBookedPayload = Omit<LifecycleBookingPayload, 'travelerIds'>;
 export interface FirstTransactionPayload {
   transactionDate: string;
   paymentMethodId?: string | null;
+  paymentMethodName?: string;
   /** Only sent when the user typed an amount; otherwise the server records the due at booking. */
   amountCash?: number | null;
   amountPoints?: number | null;
@@ -364,7 +413,19 @@ export interface PaymentMethod {
   id: string;
   nickname: string;
   archived: boolean;
+  /** The family's built-in Cash method (cannot be renamed, archived or deleted). */
+  isCash: boolean;
   transactionCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LoyaltyProgram {
+  id: string;
+  name: string;
+  archived: boolean;
+  /** Bookings plus transactions that use the program. */
+  usageCount: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -452,4 +513,19 @@ export interface SplitListPayload {
 export interface SplitResult {
   destinations: TripDestination[];
   skippedCount: number;
+}
+
+export type SystemCategoryKey = 'flight' | 'lodging' | 'transit' | 'cash_withdrawal';
+
+export interface ExpenseCategory {
+  id: string;
+  name: string;
+  position: number;
+  /** Built-in (locked) categories have a key. */
+  systemKey: SystemCategoryKey | null;
+  archived: boolean;
+  /** Transactions plus bookings using the category. */
+  transactionCount: number;
+  createdAt: string;
+  updatedAt: string;
 }

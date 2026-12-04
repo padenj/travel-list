@@ -1,0 +1,25 @@
+// client/src/test-utils/transactions.ts
+import { TripTransaction } from '../types/trip';
+
+// A USD $10 "Lunch" expense; override what a test cares about.
+export function makeTransaction(overrides: Partial<TripTransaction> = {}): TripTransaction {
+  return {
+    id: 't1', tripId: 'trip-1', bookingId: null, elementId: null, kind: 'expense', item: 'Lunch', label: 'Lunch',
+    categoryId: 'food', categoryName: 'Food', categorySource: 'custom',
+    amountCash: 10, amountPoints: 0, loyaltyProgramId: null, loyaltyProgramName: null,
+    transactionDate: '2026-09-29', notes: null,
+    paymentMethodId: null, paymentMethodNickname: null, paymentMethodIsCash: false,
+    foreignCurrency: null, foreignAmount: null, exchangeRate: null,
+    fxFeeCash: 0, otherFeesCash: 0, otherFeesLabel: null, withdrawalMode: null,
+    cost: 10, createdAt: '', updatedAt: '',
+    ...overrides,
+  };
+}
+
+// A booking payment row ("Coast Hotel", Lodging).
+export function makeBookingTransaction(overrides: Partial<TripTransaction> = {}): TripTransaction {
+  return makeTransaction({
+    bookingId: 'b1', elementId: 'el-1', kind: 'payment', item: null, label: 'Coast Hotel',
+    categoryId: 'lodging', categoryName: 'Lodging', categorySource: 'booking', ...overrides,
+  });
+}

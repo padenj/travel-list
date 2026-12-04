@@ -10,7 +10,12 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     include: [
       'client/src/__tests__/TransactionFormModal.test.tsx', // Add/edit transaction modal
+      'client/src/__tests__/foreignDefaults.test.ts', // Default currency and cash rate
+      'client/src/__tests__/ExpenseLedger.test.tsx', // Expenses ledger table and mobile cards
+      'client/src/__tests__/ExpenseSummary.test.tsx', // Expenses summary blocks
+      'client/src/__tests__/ExpensesTab.test.tsx', // Expenses tab filters, sort and editing
       'client/src/__tests__/ResponsiveSelect.test.tsx', // Native picker on mobile
+      'client/src/__tests__/ExpenseCategorySelect.test.tsx', // Category picker
       'client/src/__tests__/SplitRailLayout.settings.test.tsx', // Settings nav per role
       'client/src/__tests__/AddDestinationDialog.test.tsx', // Destination create/edit with member moves
       'client/src/__tests__/TripPackingSection.test.tsx', // Trip page packing cards
@@ -74,6 +79,8 @@ export default defineConfig({
       'client/src/__tests__/priceEntry.test.ts', // Due at booking / at check-in + first payment helpers
       'client/src/__tests__/PaymentMethodSelect.test.tsx', // Payment method picker with inline add
       'client/src/__tests__/SettingsPaymentMethods.test.tsx', // Settings page for payment methods
+      'client/src/__tests__/SettingsLoyaltyPrograms.test.tsx', // Loyalty programs settings page
+      'client/src/__tests__/SettingsExpenseCategories.test.tsx', // Expense categories settings page
       'client/src/__tests__/PriceEntry.test.tsx', // "What you'll pay" fields
       'client/src/__tests__/FirstPaymentFields.test.tsx', // "Also record payment" on create
       'client/src/__tests__/JourneyPriceGrid.test.tsx', // Per-person flight price entry
@@ -101,6 +108,15 @@ export default defineConfig({
       'client/src/__tests__/ActivityDetailsTab.test.tsx', // Activity details tab and actions
       'client/src/__tests__/pointsToggle.test.tsx', // "Use points" hook and checkbox
       'client/src/__tests__/newBookingDraft.test.ts', // Rebook / mark-booked draft points helpers
+      'client/src/__tests__/pickerValue.test.ts', // Picker value helpers
+      'client/src/__tests__/CreatableAutocomplete.test.tsx', // Type-to-create picker
+      'client/src/__tests__/LoyaltyProgramSelect.test.tsx', // Loyalty program picker
+      'client/src/__tests__/transactionMath.test.ts', // Foreign amount / rate / USD calculation
+      'client/src/__tests__/expenseFormat.test.ts', // Ledger formatting
+      'client/src/__tests__/transactionDraft.test.ts', // Transaction form draft, validation and payload
+      'client/src/__tests__/expenseSummary.test.ts', // Expenses tab totals, points, cash on hand, filters
+      'client/src/__tests__/currencies.test.ts', // Currency picker options
+      'client/src/__tests__/ForeignCurrencyFields.test.tsx', // Foreign currency & fees panel
       'src/**/*.test.{ts,tsx}',           // Frontend unit tests
       'server/**/*.test.ts',              // Backend unit tests
       'tests/integration/**/*.test.ts',   // Integration tests

@@ -8,6 +8,9 @@ vi.mock('../api/tripApi', () => ({ tripApi: { markBooked: vi.fn() } }));
 vi.mock('../api/paymentMethodApi', () => ({
   paymentMethodApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
 }));
+vi.mock('../api/loyaltyProgramApi', () => ({
+  loyaltyProgramApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
 
 import { tripApi } from '../api/tripApi';
 import { MarkBookedModal } from '../components/MarkBookedModal';
@@ -23,7 +26,7 @@ const car = {
   },
 } as TripElement;
 const planned: Booking = {
-  id: 'b1', tripId: 'trip-1', confirmationNumber: 'OLD', advertisedPriceCash: 285, advertisedPricePoints: null, loyaltyProgram: null, notes: null,
+  id: 'b1', tripId: 'trip-1', confirmationNumber: 'OLD', advertisedPriceCash: 285, advertisedPricePoints: null, loyaltyProgramId: null, notes: null,
   createdAt: '', updatedAt: '', elementIds: ['c1'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0, status: 'planned',
   siteItineraryNumber: '72',
 };

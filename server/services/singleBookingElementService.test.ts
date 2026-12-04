@@ -4,7 +4,7 @@ import { getDb, closeDb } from '../db';
 import { SingleBookingElementService } from './singleBookingElementService';
 import { BookingRepository } from '../repositories/bookingRepository';
 import { TripParticipantRepository } from '../repositories/tripParticipantRepository';
-import { BookingTransactionRepository } from '../repositories/bookingTransactionRepository';
+import { TransactionRepository } from '../repositories/transactionRepository';
 
 describe('SingleBookingElementService', () => {
   let service: SingleBookingElementService;
@@ -124,7 +124,7 @@ describe('SingleBookingElementService', () => {
       });
       const b = await bookings.getBookingById(copy.bookingId!);
       expect(b).toMatchObject({ status: 'planned', bookingSite: 'expedia', dueAtBookingCash: 100, dueLaterCash: 280, confirmationNumber: null });
-      expect(await new BookingTransactionRepository().getTransactionsForBooking(copy.bookingId!)).toEqual([]);
+      expect(await new TransactionRepository().getTransactionsForBooking(copy.bookingId!)).toEqual([]);
     });
 
     it('refuses to duplicate other element types', async () => {

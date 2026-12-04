@@ -14,7 +14,7 @@ import { CancelBookingModal } from '../components/CancelBookingModal';
 import { todayLocal } from '../utils/priceEntry';
 
 const booking: Booking = {
-  id: 'b1', tripId: 'trip-1', confirmationNumber: 'ABC123', advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null,
+  id: 'b1', tripId: 'trip-1', confirmationNumber: 'ABC123', advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgramId: null,
   notes: null, createdAt: '', updatedAt: '', elementIds: ['e1'], travelerIds: [], actualTotalCash: 480, actualTotalPoints: 0, status: 'booked',
 };
 

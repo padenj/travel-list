@@ -15,7 +15,7 @@ vi.mock('../components/BookingTransactionList', () => ({
 
 function booking(overrides: Partial<Booking> = {}): Booking {
   return {
-    id: 'b1', tripId: 't1', confirmationNumber: 'H-1', advertisedPriceCash: 1612, advertisedPricePoints: null, loyaltyProgram: null,
+    id: 'b1', tripId: 't1', confirmationNumber: 'H-1', advertisedPriceCash: 1612, advertisedPricePoints: null, loyaltyProgramId: null,
     notes: null, createdAt: '', updatedAt: '', elementIds: ['h1'], travelerIds: [],
     actualTotalCash: 1430, actualTotalPoints: 0, ...overrides,
   };

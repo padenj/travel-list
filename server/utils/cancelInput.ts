@@ -1,8 +1,11 @@
+import { readRef } from './refs';
+
 export interface RefundInput {
   amountCash: number;
   amountPoints: number;
   transactionDate: string;
   paymentMethodId: string | null;
+  paymentMethodName?: string;
   notes: string | null;
 }
 
@@ -32,10 +35,12 @@ export function parseCancelInput(body: unknown): { value: CancelInput | null; er
   if (amountCash === 0 && amountPoints === 0) return fail('Refund must have a cash or points amount');
   const transactionDate = r.transactionDate ?? cancelledAt;
   if (typeof transactionDate !== 'string' || !DATE_RE.test(transactionDate)) return fail('Refund date must be YYYY-MM-DD');
-  const paymentMethodId = r.paymentMethodId ?? null;
-  if (paymentMethodId !== null && typeof paymentMethodId !== 'string') return fail('Unknown payment method');
+  const ref = readRef(r, 'paymentMethod');
+  if (ref.error) return fail(ref.error);
+  const paymentMethodId = ref.ref && 'id' in ref.ref ? ref.ref.id : null;
+  const methodName = ref.ref && 'name' in ref.ref ? { paymentMethodName: ref.ref.name } : {};
   const notes = r.notes ?? null;
   if (notes !== null && typeof notes !== 'string') return fail('notes must be a string');
 
-  return { value: { cancelledAt, refund: { amountCash, amountPoints, transactionDate, paymentMethodId, notes } } };
+  return { value: { cancelledAt, refund: { amountCash, amountPoints, transactionDate, paymentMethodId, ...methodName, notes } } };
 }

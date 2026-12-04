@@ -14,7 +14,7 @@ const flight = (id: string, name: string, dates: string[]): TripElement => ({
 });
 
 const booking = (id: string, elementIds: string[], travelerIds: string[], conf: string | null = null): Booking => ({
-  id, tripId: 't', confirmationNumber: conf, advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgram: null,
+  id, tripId: 't', confirmationNumber: conf, advertisedPriceCash: null, advertisedPricePoints: null, loyaltyProgramId: null,
   notes: null, createdAt: '', updatedAt: '', elementIds, travelerIds, actualTotalCash: 0, actualTotalPoints: 0,
 });
 

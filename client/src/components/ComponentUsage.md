@@ -237,8 +237,26 @@ Car rental fields shared by add and edit: company, car class chips (including "A
 **Used in:**
   - `TransactionFormModal`
   - `FirstPaymentFields`
+  - `CancelFields` ("Refund to")
 
-Searchable family payment-method picker with an inline "+ New payment method…" option.
+Family payment-method picker built on `CreatableAutocomplete`; a typed nickname that matches none is created when the form is saved ("will be created on save — a nickname only, never a full card number"). Loads archived methods too and reports them through `onLoaded` (the form uses it to find the Cash method).
+
+### ExpenseCategorySelect
+**Used in:**
+  - `TransactionFormModal` (expenses)
+  - `ActivityForm` (activity booking category)
+
+Family expense-category picker built on `ResponsiveSelect`; hides Cash withdrawal and archived categories (unless currently selected). Optional `clearable` for "Uncategorized".
+
+### LoyaltyProgramSelect
+**Used in:**
+  - `TransactionFormModal`
+  - `BookingForm`
+  - `BookingSection` (in `BookingFields`)
+  - `NewBookingFields` (flight rebook / mark as booked)
+  - `ActivityForm`
+
+Family loyalty-program picker built on `CreatableAutocomplete`; a typed name that matches none is created when the form is saved. Loads archived programs too.
 
 ### PointsToggle
 **Used in:**
@@ -247,7 +265,7 @@ Searchable family payment-method picker with an inline "+ New payment method…"
   - `BookingFields` (`PriceSection`)
   - `ActivityForm`
   - `CancelFields` (labelled "Refund includes points")
-  - `TransactionFormModal`
+  - `TransactionFormModal` (expenses, payments and refunds; not cash withdrawals)
 
 The "Use points" checkbox driven by a `PointsControl` from `usePointsToggle` in `utils/pointsToggle.ts`. Every points input in a form sits behind `control.show`; the box starts ticked only when the form already holds non-zero points, and unticking clears the form's points.
 
@@ -274,6 +292,12 @@ Three pieces: `FlightBookingSection` (booking site with suggestions, site itiner
   - `AppRoutes` (`/settings/payment-methods`)
 
 Settings page to add, rename, archive/unarchive and delete (when unused) payment methods.
+
+### SettingsExpenseCategories
+**Used in:**
+  - `AppRoutes` (`/settings/expense-categories`)
+
+Settings page to add, rename, reorder, archive/unarchive and delete (when unused) expense categories; built-in categories are locked except for reordering.
 
 ### AddLodgingDialog
 **Used in:**
@@ -401,13 +425,51 @@ Savings line for a rebooked booking ("Rebooked 1× · Saved $40.00 (fees $20.00)
   - `BookingHistory` (previous bookings)
   - `BookingPaymentsTab`
 
-Lists/removes transactions (date, amount, payment method; refunds get a Refund badge and show negative) for a single booking; "+ Transaction" or "+ Refund" (`addKind`) and edit open `TransactionFormModal`. Reports its transaction count via `onCountChange` and whether the modal is open via `onEditingChange`.
+Lists/removes a booking's transactions (date, foreign/fees line, amount, points with their program, payment method; refunds get a Refund badge and show negative); "+ Transaction" or "+ Refund" (`addKind`) and edit open `TransactionFormModal` in booking mode. Reports its transaction count via `onCountChange` and whether the modal is open via `onEditingChange`.
 
 ### TransactionFormModal
 **Used in:**
-  - `BookingTransactionList`
+  - `BookingTransactionList` (`mode="booking"`)
+  - `ExpensesTab` (`mode="trip"` for expenses and withdrawals; booking rows open in booking mode)
 
-Stacked "Add transaction" / "Edit transaction" (or "Add refund" / "Edit refund") modal (full screen on mobile; edit shows a date · amount · method summary). Refund amounts are entered as positive numbers. Reports itself open through `NestedModalContext` so `ElementDialog` doesn't also close on Escape.
+Add/edit modal (full screen on mobile). Trip mode: Expense | Cash withdrawal switch (add only), Date, Category, Item / merchant, Amount (USD), Points + Loyalty program, Payment method (or "Withdrawn from"), Track cash purchases / Count as spending, Notes, and Delete with inline confirm (edit only). Booking mode: payment/refund amounts, loyalty program (empty = the booking's), payment method ("Refund to"), notes; the edit subtitle shows the booking label and category. In both modes the points input (and so the loyalty program) sits behind a "Use points" checkbox (`PointsToggle`), hidden for cash withdrawals; it starts ticked when the edited transaction has points. Both modes end with `ForeignCurrencyFields` and a "Total cost" line when there are fees. When paying with Cash in a currency withdrawn on the trip, the withdrawal's rate is suggested to `ForeignCurrencyFields` and filled once a foreign amount is typed. Reports itself open through `NestedModalContext` so `ElementDialog` doesn't also close on Escape.
+
+### ForeignCurrencyFields
+**Used in:**
+  - `TransactionFormModal`
+
+Collapsible "Foreign currency & fees" panel: Currency, Foreign amount, Rate (USD per unit), FX fee, Other fees and label, "Clear foreign details". Any two of foreign amount, rate and USD compute the third (`editTriad`); the computed one is shaded. Opening fills the trip's most recent foreign currency (`defaultCurrency`); collapsing clears a lone currency when the foreign amount and rate are blank. A `suggestedRate` (the latest tracked cash withdrawal's rate for that currency) shows as the Rate placeholder, "Rate 1.081 from your cash withdrawal".
+
+### CreatableAutocomplete
+**Used in:**
+  - `PaymentMethodSelect`
+  - `LoyaltyProgramSelect`
+
+Type to pick an entry; text matching none shows "New … will be created on save" and is sent as a name (`pickerValue.ts`).
+
+### ExpensesTab
+**Used in:**
+  - `src/pages/TripDetailPage` (Expenses tab)
+
+Loads the trip ledger, categories and payment methods; Category / Payment method / Sort toolbar and "Add expense"; feeds the filtered rows to `ExpenseLedger` and `ExpenseSummary`; opens `TransactionFormModal`.
+
+### ExpenseLedger
+**Used in:**
+  - `ExpensesTab`
+
+Table (Date, Item, Category, Amount, Payment method, Notes, total footer) or, on small screens, cards grouped by day. Booking rows show 🔗 and "Open booking".
+
+### ExpenseSummary
+**Used in:**
+  - `ExpensesTab`
+
+Totals by category, points per program, and cash on hand per currency for tracked withdrawals; collapsed to the total and points chips on small screens.
+
+### SettingsLoyaltyPrograms
+**Used in:**
+  - `AppRoutes` at `/settings/loyalty-programs` (nav in `SplitRailLayout`)
+
+Settings page to add, rename, archive/unarchive and delete (when unused) loyalty programs.
 
 ### FlightLegsEditor
 **Used in:**
@@ -550,6 +612,7 @@ Turns a planned booking into a booked one, pre-filled from the estimate, with op
   - `ActivityForm` (Source, Refundability)
   - `CarRentalForm`, `LodgingStayForm` (Destination)
   - `RoomForm` (Room type)
-  - `PaymentMethodSelect`
+  - `ExpenseCategorySelect`
+  - `ForeignCurrencyFields` (Currency)
 
 A select that renders Mantine's `Select` on desktop and the native `<select>` picker below 48em. Mantine's dropdown scrolls the page to the selected option when it opens, which jumps the form on phones, and a searchable one opens the keyboard over its own list; the native picker opens as an OS sheet over the page. On mobile a blank option (the placeholder) replaces the clear button.

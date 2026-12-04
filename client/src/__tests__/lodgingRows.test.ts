@@ -15,7 +15,7 @@ function stay(id: string, over: Partial<TripElement> = {}, checkIn = '2027-03-01
 function booking(elementId: string, over: Partial<Booking> = {}): Booking {
   return {
     id: `b-${elementId}`, tripId: 't1', confirmationNumber: null, advertisedPriceCash: null, advertisedPricePoints: null,
-    loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '', elementIds: [elementId], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0, ...over,
+    loyaltyProgramId: null, notes: null, createdAt: '', updatedAt: '', elementIds: [elementId], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0, ...over,
   };
 }
 

@@ -5,7 +5,7 @@ import { Booking, TripElement } from '../types/trip';
 
 const booking = (over: Partial<Booking> = {}): Booking => ({
   id: 'b1', tripId: 't1', confirmationNumber: null, advertisedPriceCash: null, advertisedPricePoints: null,
-  loyaltyProgram: null, notes: null, createdAt: '', updatedAt: '', elementIds: ['c1'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0, ...over,
+  loyaltyProgramId: null, notes: null, createdAt: '', updatedAt: '', elementIds: ['c1'], travelerIds: [], actualTotalCash: 0, actualTotalPoints: 0, ...over,
 });
 const element = (id: string, elementType: TripElement['elementType'], over: Partial<TripElement> = {}): TripElement => ({
   id, tripId: 't1', elementType, name: id, sortPosition: 0, createdAt: '', updatedAt: '', ...over,
