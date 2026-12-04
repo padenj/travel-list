@@ -53,6 +53,41 @@ describe('CancelBookingModal', () => {
     await waitFor(() => expect(onCancelled).toHaveBeenCalledWith(expect.objectContaining({ status: 'cancelled' })));
   });
 
+  it('hides the refund points unless the booking was paid in points', async () => {
+    renderModal();
+    await screen.findByText('Cancel booking ABC123', { selector: 'h2' });
+    expect(screen.queryByLabelText('Refund (points)')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Refund includes points'));
+    expect(screen.getByLabelText('Refund (points)')).toBeTruthy();
+  });
+
+  it('starts ticked, with the points pre-filled, when points were paid', async () => {
+    renderModal({ booking: { ...booking, actualTotalPoints: 9000 } });
+    await screen.findByText('Cancel booking ABC123', { selector: 'h2' });
+    expect((screen.getByLabelText('Refund includes points') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Refund (points)') as HTMLInputElement).value).toBe('9000');
+  });
+
+  it('unticking clears the refund points and cancels with cash only', async () => {
+    (tripApi.cancelBooking as any).mockResolvedValue({ ...booking, status: 'cancelled' });
+    renderModal({ booking: { ...booking, actualTotalPoints: 9000 } });
+    fireEvent.click(await screen.findByLabelText('Refund includes points'));
+    expect(screen.queryByLabelText('Refund (points)')).toBeNull();
+    expect(screen.getByText('Paid 9,000 pts + $480.00 · Refund $480.00 · Fee 9,000 pts')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel booking' }));
+    await waitFor(() => expect(tripApi.cancelBooking).toHaveBeenCalledWith('trip-1', 'b1', {
+      cancelledAt: todayLocal(),
+      refund: { amountCash: 480, amountPoints: 0, transactionDate: todayLocal(), paymentMethodId: null, notes: null },
+    }));
+  });
+
+  it('shows no points box when there is no refund', async () => {
+    renderModal({ booking: { ...booking, actualTotalPoints: 9000 } });
+    fireEvent.click(await screen.findByLabelText('No refund yet'));
+    expect(screen.queryByLabelText('Refund includes points')).toBeNull();
+    expect(screen.queryByLabelText('Refund (points)')).toBeNull();
+  });
+
   it('"No refund yet" hides the refund fields and sends no refund', async () => {
     (tripApi.cancelBooking as any).mockResolvedValue({ ...booking, status: 'cancelled' });
     renderModal();

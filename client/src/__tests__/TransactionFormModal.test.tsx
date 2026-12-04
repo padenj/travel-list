@@ -1,6 +1,7 @@
 // client/src/__tests__/TransactionFormModal.test.tsx
 /* @vitest-environment jsdom */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { MantineProvider } from '@mantine/core';
 import { cleanup, screen, waitFor, fireEvent } from '@testing-library/react';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
 import { makeBookingTransaction, makeTransaction } from '../test-utils/transactions';
@@ -135,6 +136,48 @@ describe('TransactionFormModal — booking mode', () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
   });
 
+  it('hides points until "Use points" is ticked', async () => {
+    renderModal();
+    await screen.findByText('Add transaction', { selector: 'h2' });
+    expect(screen.queryByLabelText('Amount (points)')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Use points'));
+    expect(screen.getByLabelText('Amount (points)')).toBeTruthy();
+  });
+
+  it('starts ticked for a transaction with points, and unticking saves it cash only', async () => {
+    (tripApi.updateBookingTransaction as any).mockResolvedValue({});
+    renderModal({ transaction: txn });
+    const box = (await screen.findByLabelText('Use points')) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    expect(screen.queryByLabelText('Amount (points)')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(tripApi.updateBookingTransaction).toHaveBeenCalledWith(
+      'trip-1', 'b1', 't1', expect.objectContaining({ amountCash: 5, amountPoints: 0 }),
+    ));
+  });
+
+  it('re-derives the tick when reopened for a different transaction', async () => {
+    const onClose = vi.fn();
+    const onSaved = vi.fn();
+    const cashOnly = { ...txn, id: 't2', amountPoints: 0 };
+    const modal = (opened: boolean, transaction: typeof txn | null) => (
+      <MantineProvider env="test">
+        <TransactionFormModal opened={opened} tripId="trip-1" mode="booking" bookingId="b1" transaction={transaction} onClose={onClose} onSaved={onSaved} />
+      </MantineProvider>
+    );
+    const { rerender } = renderWithMantine(modal(true, txn));
+    expect(((await screen.findByLabelText('Use points')) as HTMLInputElement).checked).toBe(true);
+    rerender(modal(false, txn));
+    rerender(modal(true, cashOnly));
+    await waitFor(() => expect((screen.getByLabelText('Use points') as HTMLInputElement).checked).toBe(false));
+    expect(screen.queryByLabelText('Amount (points)')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Use points'));
+    rerender(modal(false, cashOnly));
+    rerender(modal(true, null));
+    await waitFor(() => expect((screen.getByLabelText('Use points') as HTMLInputElement).checked).toBe(false));
+  });
+
   it('uses the transaction booking when no bookingId is passed (opened from the ledger)', async () => {
     (tripApi.updateBookingTransaction as any).mockResolvedValue({});
     renderModal({ bookingId: undefined, transaction: makeBookingTransaction({ bookingId: 'b9' }) });
@@ -223,6 +266,8 @@ describe('TransactionFormModal — trip mode', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
     expect(await screen.findByText('Choose a category')).toBeTruthy();
     await pickOption('Category', 'Food');
+    expect(screen.queryByLabelText('Points')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Use points'));
     fireEvent.change(screen.getByLabelText('Points'), { target: { value: '500' } });
     expect(await screen.findByRole('textbox', { name: 'Loyalty program' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
@@ -237,6 +282,7 @@ describe('TransactionFormModal — trip mode', () => {
     expect(await screen.findByText('Add cash withdrawal', { selector: 'h2' })).toBeTruthy();
     expect((screen.getByLabelText(/Item \/ merchant/) as HTMLInputElement).value).toBe('ATM withdrawal');
     expect(screen.queryByLabelText('Points')).toBeNull();
+    expect(screen.queryByLabelText('Use points')).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Category' })).toBeNull();
     expect(screen.getByRole('textbox', { name: 'Withdrawn from' })).toBeTruthy();
     expect((screen.getByRole('radio', { name: 'Track cash purchases' }) as HTMLInputElement).checked).toBe(true);

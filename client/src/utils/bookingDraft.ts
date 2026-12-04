@@ -1,6 +1,7 @@
 import { Booking, Refundability, StayBookingPayload } from '../types/trip';
 import { PickerValue, loyaltyProgramPayload, pickerFromId } from './pickerValue';
-import { PriceEntryValue, emptyPriceEntry, fromDues, toDues, validatePriceEntry } from './priceEntry';
+import { PriceEntryValue, emptyPriceEntry, fromDues, priceEntryWithoutPoints, toDues, validatePriceEntry } from './priceEntry';
+import { hasPoints } from './pointsToggle';
 
 export interface CouponDraft { code: string; savingsCash: string; savingsPoints: string; notes: string }
 
@@ -29,6 +30,20 @@ export function emptyBookingDraft(): BookingDraft {
     rateCash: '', ratePoints: '', priceCash: '', pricePoints: '', rateNotes: '',
     price: emptyPriceEntry(),
     refundability: null, cancelDate: '', cancelTime: '', cancellationPolicy: '', coupons: [],
+  };
+}
+
+export function bookingDraftHasPoints(d: BookingDraft): boolean {
+  return hasPoints(d.ratePoints, d.pricePoints, d.price.atBookingPoints, ...d.coupons.map(c => c.savingsPoints));
+}
+
+export function bookingDraftWithoutPoints<D extends BookingDraft>(d: D): D {
+  return {
+    ...d,
+    ratePoints: '',
+    pricePoints: '',
+    price: priceEntryWithoutPoints(d.price),
+    coupons: d.coupons.map(c => ({ ...c, savingsPoints: '' })),
   };
 }
 

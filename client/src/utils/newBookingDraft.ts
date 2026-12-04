@@ -1,17 +1,19 @@
 import { Booking, LifecycleBookingPayload, TripElement } from '../types/trip';
-import { PickerValue, loyaltyProgramPayload, pickerFromId } from './pickerValue';
-import { DueAtBooking, FirstPaymentDraft, emptyFirstPayment, firstTransactionFor, toDues, validateFirstPayment } from './priceEntry';
-import { JourneyGridValue, gridDues, gridFromBooking, gridPayload, validateGrid } from './journeyPrices';
+import { DueAtBooking, FirstPaymentDraft, emptyFirstPayment, firstPaymentHasPoints, firstPaymentWithoutPoints, firstTransactionFor, toDues, validateFirstPayment } from './priceEntry';
+import { JourneyGridValue, gridDues, gridFromBooking, gridHasPoints, gridPayload, gridWithoutPoints, validateGrid } from './journeyPrices';
 import { StayDraft, stayDraftFromElement, stayPayload, validateStayDraft } from './stayDraft';
 import { CarDraft, carDraftFromElement, carPayload, validateCarDraft } from './carDraft';
 import { formatPrice } from './flightRows';
 import { sortFlightsByDate } from './bookingCoverage';
 import { bookingTotal } from './bookingChain';
+import { AddonDraft, addonDraftsFrom, addonPayload, validateAddonDrafts, withAddonDues } from './bookingAddons';
+import { FlightBookingInfo, flightInfoFrom, flightInfoHasPoints, flightInfoPayload, flightInfoWithoutPoints, validateFlightInfo } from './flightBookingInfo';
+import { bookingDraftHasPoints, bookingDraftWithoutPoints } from './bookingDraft';
 
 export interface FlightBookingDraft {
   kind: 'flight';
-  confirmationNumber: string;
-  loyaltyProgram: PickerValue;
+  info: FlightBookingInfo;
+  addons: AddonDraft[];
   grid: JourneyGridValue;
   travelerIds: string[];
   first: FirstPaymentDraft;
@@ -44,10 +46,11 @@ export function newBookingDraft(booking: Booking, elements: TripElement[], { fre
     return { kind: 'car', car: fresh ? { ...draft, confirmationNumber: '', siteItineraryNumber: '' } : draft, first: emptyFirstPayment() };
   }
   const journeyIds = sortFlightsByDate(elements).filter(f => booking.elementIds.includes(f.id)).map(f => f.id);
+  const info = flightInfoFrom(booking);
   return {
     kind: 'flight',
-    confirmationNumber: fresh ? '' : booking.confirmationNumber ?? '',
-    loyaltyProgram: pickerFromId(booking.loyaltyProgramId),
+    info: fresh ? { ...info, confirmationNumber: '', siteItineraryNumber: '' } : info,
+    addons: addonDraftsFrom(booking.addons),
     grid: gridFromBooking(booking, journeyIds, booking.travelerIds),
     travelerIds: booking.travelerIds,
     first: emptyFirstPayment(),
@@ -60,7 +63,22 @@ export function newBookingDues(d: NewBookingDraft): DueAtBooking {
     const { dueAtBookingCash, dueAtBookingPoints } = toDues(d.kind === 'stay' ? d.stay.price : d.car.price);
     return { dueAtBookingCash, dueAtBookingPoints };
   }
-  return gridDues(d.grid, d.travelerIds);
+  return withAddonDues(gridDues(d.grid, d.travelerIds), d.addons, d.travelerIds.length);
+}
+
+// The "Use points" box starts ticked when the draft or its first payment already holds points.
+export function newBookingHasPoints(d: NewBookingDraft): boolean {
+  const own = d.kind === 'stay' ? bookingDraftHasPoints(d.stay)
+    : d.kind === 'car' ? bookingDraftHasPoints(d.car)
+      : gridHasPoints(d.grid) || flightInfoHasPoints(d.info);
+  return own || firstPaymentHasPoints(d.first);
+}
+
+export function newBookingWithoutPoints(d: NewBookingDraft): NewBookingDraft {
+  const first = firstPaymentWithoutPoints(d.first);
+  if (d.kind === 'stay') return { ...d, stay: bookingDraftWithoutPoints(d.stay), first };
+  if (d.kind === 'car') return { ...d, car: bookingDraftWithoutPoints(d.car), first };
+  return { ...d, grid: gridWithoutPoints(d.grid), info: flightInfoWithoutPoints(d.info), first };
 }
 
 // Bookings from before per-person prices only have stored dues; '' when there's nothing to show.
@@ -74,7 +92,7 @@ export function legacyTotalLabel(booking: Booking): string {
 export function validateNewBooking(d: NewBookingDraft, { requirePrice = false }: { requirePrice?: boolean } = {}): string | null {
   if (d.kind === 'stay') return validateStayDraft(d.stay) ?? validateFirstPayment(d.first);
   if (d.kind === 'car') return validateCarDraft(d.car) ?? validateFirstPayment(d.first);
-  const problem = validateGrid(d.grid) ?? validateFirstPayment(d.first);
+  const problem = validateGrid(d.grid) ?? validateFlightInfo(d.info) ?? validateAddonDrafts(d.addons) ?? validateFirstPayment(d.first);
   if (problem || !requirePrice) return problem;
   const dues = gridDues(d.grid, d.travelerIds);
   return dues.dueAtBookingCash == null && dues.dueAtBookingPoints == null ? 'Enter the new price' : null;
@@ -89,9 +107,9 @@ export function newBookingPayload(d: NewBookingDraft): LifecycleBookingPayload {
     return { ...carPayload(d.car).booking, ...(firstTransaction ? { firstTransaction } : {}) };
   }
   return {
-    confirmationNumber: d.confirmationNumber.trim() || null,
-    ...loyaltyProgramPayload(d.loyaltyProgram),
+    ...flightInfoPayload(d.info),
     journeyPrices: gridPayload(d.grid),
+    addons: addonPayload(d.addons),
     ...(firstTransaction ? { firstTransaction } : {}),
   };
 }

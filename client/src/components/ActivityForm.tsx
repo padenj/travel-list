@@ -2,12 +2,16 @@
 import { useState } from 'react';
 import { Button, Checkbox, Group, SegmentedControl, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { ActivityKind, ActivitySourceType, DurationUnit, ExpenseCategory, Refundability, TripParticipant } from '../types/trip';
-import { ActivityDraft, ActivityPricing, setActivityKind, setActivityTravelers, shownCategoryId, usesPerPerson } from '../utils/activityDraft';
+import {
+  ActivityDraft, ActivityPricing, activityHasPoints, activityWithoutPoints, setActivityKind, setActivityTravelers, shownCategoryId, usesPerPerson,
+} from '../utils/activityDraft';
 import {
   ACTIVITY_KIND_OPTIONS, ACTIVITY_SOURCE_OPTIONS, DUE_LATER_LABEL, DURATION_UNIT_OPTIONS, QUANTITY_LABEL, TITLE_PLACEHOLDER,
 } from '../utils/activityLabels';
 import { REFUNDABILITY_OPTIONS } from '../utils/lodging';
 import { PriceEntryValue } from '../utils/priceEntry';
+import { PointsControl, usePointsToggle } from '../utils/pointsToggle';
+import { PointsToggle } from './PointsToggle';
 import { ExpenseCategorySelect } from './ExpenseCategorySelect';
 import { LoyaltyProgramSelect } from './LoyaltyProgramSelect';
 import { JourneyPriceGrid } from './JourneyPriceGrid';
@@ -20,6 +24,10 @@ interface ActivityFormProps {
   participants: TripParticipant[];
   /** Planned activities only have a quote: no "What you'll pay" or cancellation. */
   planned: boolean;
+  /** Shared "Use points" state when a parent also shows a first payment. */
+  pointsToggle?: PointsControl;
+  /** The parent shows a first payment, so "Use points" stays reachable while the price is hidden. */
+  paymentShown?: boolean;
 }
 
 const PRICING_OPTIONS = [
@@ -37,11 +45,16 @@ function hasPrice(d: ActivityDraft): boolean {
   return Boolean(d.priceCash || d.pricePoints || d.rateNotes || p.atBookingCash || p.atBookingPoints || p.atCheckInCash || grid);
 }
 
-export function ActivityForm({ draft, onChange, participants, planned }: ActivityFormProps) {
+export function ActivityForm({ draft, onChange, participants, planned, pointsToggle, paymentShown }: ActivityFormProps) {
   const [priceOpen, setPriceOpen] = useState(false);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const set = (patch: Partial<ActivityDraft>) => onChange({ ...draft, ...patch });
   const setPrice = (patch: Partial<PriceEntryValue>) => set({ price: { ...draft.price, ...patch } });
+  const ownToggle = usePointsToggle({
+    hasPoints: activityHasPoints(draft),
+    clear: () => onChange(activityWithoutPoints(draft)),
+  });
+  const points = pointsToggle ?? ownToggle;
   const perPerson = usesPerPerson(draft);
   const selected = participants.filter(p => draft.travelerIds.includes(p.id));
   const priceHidden = draft.kind === 'reservation' && !priceOpen && !hasPrice(draft);
@@ -114,17 +127,20 @@ export function ActivityForm({ draft, onChange, participants, planned }: Activit
         onChange={id => set({ categoryId: id, categoryEdited: true })}
       />
       {draft.kind === 'reservation' && <Text size="xs" c="dimmed">Leave blank if you'll pay on the day.</Text>}
+      {(!priceHidden || paymentShown) && <PointsToggle control={points} />}
       {priceHidden ? (
         <Group>
           <Button variant="subtle" size="compact-xs" onClick={() => setPriceOpen(true)}>Add a price</Button>
         </Group>
       ) : (
         <>
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={points.show ? 2 : 1} spacing="xs">
             <TextInput label="Quote total (cash)" type="number" step="0.01" value={draft.priceCash}
               onChange={e => set({ priceCash: e.currentTarget.value })} />
-            <TextInput label="Quote total (points)" type="number" step="1" value={draft.pricePoints}
-              onChange={e => set({ pricePoints: e.currentTarget.value })} />
+            {points.show && (
+              <TextInput label="Quote total (points)" type="number" step="1" value={draft.pricePoints}
+                onChange={e => set({ pricePoints: e.currentTarget.value })} />
+            )}
           </SimpleGrid>
           <TextInput label="Price notes" placeholder="e.g. Section 104, row F" value={draft.rateNotes}
             onChange={e => set({ rateNotes: e.currentTarget.value })} />
@@ -137,13 +153,15 @@ export function ActivityForm({ draft, onChange, participants, planned }: Activit
               )}
               {perPerson ? (
                 <JourneyPriceGrid value={draft.grid} onChange={grid => set({ grid })} flights={[]} travelers={selected}
-                  rowLabel={() => 'Per person'} />
+                  rowLabel={() => 'Per person'} showPoints={points.show} />
               ) : (
-                <SimpleGrid cols={2} spacing="xs">
+                <SimpleGrid cols={points.show ? 2 : 1} spacing="xs">
                   <TextInput label="Due at booking (cash)" type="number" step="0.01" value={draft.price.atBookingCash}
                     onChange={e => setPrice({ atBookingCash: e.currentTarget.value })} />
-                  <TextInput label="Due at booking (points)" type="number" step="1" value={draft.price.atBookingPoints}
-                    onChange={e => setPrice({ atBookingPoints: e.currentTarget.value })} />
+                  {points.show && (
+                    <TextInput label="Due at booking (points)" type="number" step="1" value={draft.price.atBookingPoints}
+                      onChange={e => setPrice({ atBookingPoints: e.currentTarget.value })} />
+                  )}
                 </SimpleGrid>
               )}
               <SimpleGrid cols={2} spacing="xs">

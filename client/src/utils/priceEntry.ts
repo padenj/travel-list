@@ -2,6 +2,7 @@ import { BookingMoneyFields, FirstTransactionPayload } from '../types/trip';
 import { dueTotals } from './dues';
 import { formatPrice } from './flightRows';
 import { formatMoney } from './money';
+import { hasPoints } from './pointsToggle';
 import { PickerValue, paymentMethodPayload } from './pickerValue';
 
 // "What you'll pay", typed the way the site or hotel states it. The total is due at booking + due at check-in.
@@ -113,6 +114,16 @@ export interface DueAtBooking {
 
 export function emptyFirstPayment(now: Date = new Date()): FirstPaymentDraft {
   return { enabled: true, transactionDate: todayLocal(now), paymentMethod: null, amountCash: '', amountPoints: '', amountEdited: false };
+}
+
+export function priceEntryWithoutPoints(v: PriceEntryValue): PriceEntryValue {
+  return { ...v, atBookingPoints: '' };
+}
+
+export const firstPaymentHasPoints = (first: FirstPaymentDraft): boolean => hasPoints(first.amountPoints);
+
+export function firstPaymentWithoutPoints(first: FirstPaymentDraft): FirstPaymentDraft {
+  return { ...first, amountPoints: '' };
 }
 
 const shownDue = (n: number | null) => (n != null && n > 0 ? String(n) : '');

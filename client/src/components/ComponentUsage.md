@@ -89,7 +89,7 @@ Read view of an activity (kind, when, location, who, booking refs and source, pr
   - `AddActivityDialog`
   - `ActivityDetailsTab`
 
-Activity fields shared by add and edit: kind (Ticket / Reservation / Tour), title, schedule (start, optional end date/time or duration in hours/days), location, travelers and quantity (label by kind), booking source and references, quote, price (single total, or per person via `JourneyPriceGrid`), cancellation and notes. Reservations hide the price until "Add a price". With `planned` only the quote is shown. Drafts live in `utils/activityDraft.ts`.
+Activity fields shared by add and edit: kind (Ticket / Reservation / Tour), title, schedule (start, optional end date/time or duration in hours/days), location, travelers and quantity (label by kind), booking source and references, quote, price (single total, or per person via `JourneyPriceGrid`), cancellation and notes. Reservations hide the price until "Add a price". With `planned` only the quote is shown. Takes an optional `pointsToggle` so a parent that also shows a first payment shares one "Use points" checkbox; its own box shows when a price or a payment is shown (`paymentShown`). Drafts live in `utils/activityDraft.ts`.
 
 ### AddActivityDialog
 **Used in:**
@@ -218,20 +218,20 @@ Car rows on the trip page (styles shared with `LodgingSection.module.css`), with
   - `AddLodgingDialog`
   - `LodgingDetailsTab`
 
-Stay fields shared by add and edit: hotel, check-in/out hours (`HourPicker`), booking references, the quote (total, nightly, rate options, coupons), `PriceEntry` (what you'll pay), cancellation, property amenities and notes. With `planned` the booking and cancellation sections and "What you'll pay" are hidden, so only the quote is shown. The booking, price and cancellation sections come from `BookingFields`. Drafts are validated with `validateStayDraft(draft, status?)` in `utils/stayDraft.ts`.
+Stay fields shared by add and edit: hotel, check-in/out hours (`HourPicker`), booking references, the quote (total, nightly, rate options, coupons), `PriceEntry` (what you'll pay), cancellation, property amenities and notes. With `planned` the booking and cancellation sections and "What you'll pay" are hidden, so only the quote is shown. The booking, price and cancellation sections come from `BookingFields`. Takes an optional `pointsToggle` so a parent that also shows a first payment (`AddLodgingDialog`) shares one "Use points" checkbox. Drafts are validated with `validateStayDraft(draft, status?)` in `utils/stayDraft.ts`.
 
 ### CarRentalForm
 **Used in:**
   - `AddCarRentalDialog`
   - `CarDetailsTab`
 
-Car rental fields shared by add and edit: company, car class chips (including "Agent's choice"), example model, drivers (checkboxes with a primary driver radio and "+ New traveler"), destination, pickup and return date/time and location (on airport / shuttle / not airport, airport code, address, phone, "Return to the same location"), then the booking, price and cancellation sections from `BookingFields` with the car wording (`CAR_LABELS`), the actual car (`showActualCar`) and notes. With `planned` the booking and cancellation sections and "What you'll pay" are hidden. Drafts are validated with `validateCarDraft` in `utils/carDraft.ts`.
+Car rental fields shared by add and edit: company, car class chips (including "Agent's choice"), example model, drivers (checkboxes with a primary driver radio and "+ New traveler"), destination, pickup and return date/time and location (on airport / shuttle / not airport, airport code, address, phone, "Return to the same location"), then the booking, price and cancellation sections from `BookingFields` with the car wording (`CAR_LABELS`), the actual car (`showActualCar`) and notes. With `planned` the booking and cancellation sections and "What you'll pay" are hidden. Takes an optional `pointsToggle` so a parent that also shows a first payment (`AddCarRentalDialog`) shares one "Use points" checkbox. Drafts are validated with `validateCarDraft` in `utils/carDraft.ts`.
 
 ### PriceEntry
 **Used in:**
   - `BookingFields` (`PriceSection`, booked stays and cars only)
 
-"What you'll pay": due at booking (cash/points), due at check-in or pickup (cash) and a note, with a preview line ("Total … · At booking … · At check-in … (note)"); the wording follows `labels` (`STAY_LABELS` by default, `CAR_LABELS` for cars). Nothing is derived from another field. Values convert to/from the stored dues with `utils/priceEntry.ts`.
+"What you'll pay": due at booking (cash/points), due at check-in or pickup (cash) and a note, with a preview line ("Total … · At booking … · At check-in … (note)"); the wording follows `labels` (`STAY_LABELS` by default, `CAR_LABELS` for cars). Nothing is derived from another field. Values convert to/from the stored dues with `utils/priceEntry.ts`. Takes `showPoints` (default true); when false the due-at-booking points input is hidden.
 
 ### PaymentMethodSelect
 **Used in:**
@@ -258,6 +258,17 @@ Family expense-category picker built on `ResponsiveSelect`; hides Cash withdrawa
 
 Family loyalty-program picker built on `CreatableAutocomplete`; a typed name that matches none is created when the form is saved. Loads archived programs too.
 
+### PointsToggle
+**Used in:**
+  - `BookingForm`
+  - `NewBookingFields`
+  - `BookingFields` (`PriceSection`)
+  - `ActivityForm`
+  - `CancelFields` (labelled "Refund includes points")
+  - `TransactionFormModal` (expenses, payments and refunds; not cash withdrawals)
+
+The "Use points" checkbox driven by a `PointsControl` from `usePointsToggle` in `utils/pointsToggle.ts`. Every points input in a form sits behind `control.show`; the box starts ticked only when the form already holds non-zero points, and unticking clears the form's points.
+
 ### FirstPaymentFields
 **Used in:**
   - `AddLodgingDialog` (booked stays)
@@ -267,7 +278,14 @@ Family loyalty-program picker built on `CreatableAutocomplete`; a typed name tha
   - `BookingForm` (create, booked only)
   - `NewBookingFields` (rebook and mark as booked)
 
-"Also record payment" checkbox with amount (cash/points), payment date and method; shown for every booked create. The amounts follow the due at booking (`dues` prop) until the user types one, then keep the typed value. Typed amounts are checked inline. Sent as `firstTransaction` via `firstTransactionFor`, with amounts only when typed.
+"Also record payment" checkbox with amount (cash/points), payment date and method; shown for every booked create. The amounts follow the due at booking (`dues` prop) until the user types one, then keep the typed value. Typed amounts are checked inline. Sent as `firstTransaction` via `firstTransactionFor`, with amounts only when typed. Takes `showPoints` (default true); when false the points amount is hidden.
+
+### FlightBookingFields
+**Used in:**
+  - `BookingForm`
+  - `NewBookingFields` (flights)
+
+Three pieces: `FlightBookingSection` (booking site with suggestions, site itinerary #, airline confirmation #, loyalty program; `planned` hides the two numbers), `AdvertisedPriceFields` (advertised price per person with a "Fare … vs advertised …" hint; takes `showPoints`, default true, and hides its points input when false) and `BookingAddonsEditor` (named per-person add-ons such as trip protection, counted for every traveler). Drafts live in `utils/flightBookingInfo.ts` and `utils/bookingAddons.ts`.
 
 ### SettingsPaymentMethods
 **Used in:**
@@ -359,9 +377,9 @@ Bed type and count row editor.
 
 ### CouponsEditor
 **Used in:**
-  - `LodgingStayForm`
+  - `BookingFields` (`PriceSection`)
 
-Coupon row editor.
+Coupon row editor. Takes `showPoints` (default true); when false the savings points input is hidden.
 
 ### TripTravelersStrip
 **Used in:**
@@ -386,13 +404,13 @@ Thin container for one flight's bookings. Receives the trip-wide `bookings` list
   - `BookingCard` (create)
   - `BookingBlock` (edit)
 
-Create/edit form: Planned | Booked (create only; Planned hides the confirmation number and first payment), confirmation, loyalty program, flight checkboxes (whole flights, date-sorted), traveler checkboxes with conflict hints "(on ABC123)" and inline "+ New traveler", per-person prices per flight (`JourneyPriceGrid`), optional first payment (create only) and notes. Server errors (e.g. 409 conflicts) show inline.
+Create/edit form: Planned | Booked (create only; Planned hides the confirmation number and first payment), booking site, site itinerary #, airline confirmation # and loyalty program (`FlightBookingFields`), advertised price per person, flight checkboxes (whole flights, date-sorted), traveler checkboxes with conflict hints "(on ABC123)" and inline "+ New traveler", per-person prices per flight (`JourneyPriceGrid`) plus per-person add-ons (included in the total and first payment), optional first payment (create only) and notes. Server errors (e.g. 409 conflicts) show inline.
 
 ### BookingBlock
 **Used in:**
   - `BookingCard` (one per booking)
 
-Read-mode booking: confirmation, status badge (when not booked), traveler chips, per-person flight prices (`journeyPriceLines`), money line (or the paid / refunded / cancelled line), `BookingHistory`, "Covers:" flights and every covered leg. Actions: Rebook / Cancel booking (booked), Mark as booked (planned), Undo cancel (cancelled); edit (swaps to `BookingForm`, or a notes-only box when cancelled) and delete with a confirm naming the transaction count. Renders `BookingTransactionList` and disables its own actions via `actionsDisabled` while a sibling booking's form is open.
+Read-mode booking: booking site, confirmation, status badge (when not booked), traveler chips, per-person flight prices (`journeyPriceLines`), add-on lines (`addonLines`), money line (or the paid / refunded / cancelled line), `BookingHistory`, "Covers:" flights and every covered leg. Actions: Rebook / Cancel booking (booked), Mark as booked (planned), Undo cancel (cancelled); edit (swaps to `BookingForm`, or a notes-only box when cancelled) and delete with a confirm naming the transaction count. Renders `BookingTransactionList` and disables its own actions via `actionsDisabled` while a sibling booking's form is open.
 
 ### BookingHistory
 **Used in:**
@@ -414,7 +432,7 @@ Lists/removes a booking's transactions (date, foreign/fees line, amount, points 
   - `BookingTransactionList` (`mode="booking"`)
   - `ExpensesTab` (`mode="trip"` for expenses and withdrawals; booking rows open in booking mode)
 
-Add/edit modal (full screen on mobile). Trip mode: Expense | Cash withdrawal switch (add only), Date, Category, Item / merchant, Amount (USD), Points + Loyalty program, Payment method (or "Withdrawn from"), Track cash purchases / Count as spending, Notes, and Delete with inline confirm (edit only). Booking mode: payment/refund amounts, loyalty program (empty = the booking's), payment method ("Refund to"), notes; the edit subtitle shows the booking label and category. Both modes end with `ForeignCurrencyFields` and a "Total cost" line when there are fees. When paying with Cash in a currency withdrawn on the trip, the withdrawal's rate is suggested to `ForeignCurrencyFields` and filled once a foreign amount is typed. Reports itself open through `NestedModalContext` so `ElementDialog` doesn't also close on Escape.
+Add/edit modal (full screen on mobile). Trip mode: Expense | Cash withdrawal switch (add only), Date, Category, Item / merchant, Amount (USD), Points + Loyalty program, Payment method (or "Withdrawn from"), Track cash purchases / Count as spending, Notes, and Delete with inline confirm (edit only). Booking mode: payment/refund amounts, loyalty program (empty = the booking's), payment method ("Refund to"), notes; the edit subtitle shows the booking label and category. In both modes the points input (and so the loyalty program) sits behind a "Use points" checkbox (`PointsToggle`), hidden for cash withdrawals; it starts ticked when the edited transaction has points. Both modes end with `ForeignCurrencyFields` and a "Total cost" line when there are fees. When paying with Cash in a currency withdrawn on the trip, the withdrawal's rate is suggested to `ForeignCurrencyFields` and filled once a foreign amount is typed. Reports itself open through `NestedModalContext` so `ElementDialog` doesn't also close on Escape.
 
 ### ForeignCurrencyFields
 **Used in:**
@@ -541,7 +559,7 @@ Inline alert shown when a person is already in another destination, with a "Move
   - `NewBookingFields` (flights)
   - `ActivityForm` (per-person activity price)
 
-Per-person price (points + cash) for each ticked flight, "Adjust per traveler" overrides (grids are kept in step with the ticked flights and travelers by `mergeGrid` in `utils/journeyPrices.ts`), a "Was …/person" hint when rebooking, and a live "Total (n travelers)" line.
+Takes `showPoints` (default true); when false its points inputs are hidden. Per-person price (points + cash) for each ticked flight, "Adjust per traveler" overrides (grids are kept in step with the ticked flights and travelers by `mergeGrid` in `utils/journeyPrices.ts`), a "Was …/person" hint when rebooking, and a live "Total (n travelers)" line. Optional `addonsPerPerson` is added to the total and `extras` renders above it.
 
 ### BookingFields
 **Used in:**
@@ -549,7 +567,7 @@ Per-person price (points + cash) for each ticked flight, "Adjust per traveler" o
   - `CarRentalForm`
   - `NewBookingFields` (stays and cars)
 
-Exports `FormSection`, `BookingSection` (site, itinerary, confirmation, loyalty), `PriceSection` (Quote: total and per-night/per-day cash/points, rate options, coupons; then `PriceEntry` unless `planned`) and `CancellationSection`. Generic over `BookingDraft`; `labels` (default `STAY_LABELS`) sets the wording, e.g. "Rental confirmation #", "Daily (cash)", "Due at pickup (cash)".
+Exports `FormSection`, `BookingSection` (site, itinerary, confirmation, loyalty), `PriceSection` (the "Use points" checkbox, then Quote: total and per-night/per-day cash/points, rate options, coupons; then `PriceEntry` unless `planned`; takes an optional `pointsToggle` so a parent that also shows a first payment shares one checkbox) and `CancellationSection`. Generic over `BookingDraft`; `labels` (default `STAY_LABELS`) sets the wording, e.g. "Rental confirmation #", "Daily (cash)", "Due at pickup (cash)".
 
 ### CancelFields
 **Used in:**
@@ -571,7 +589,7 @@ Cancellation date, "No refund yet", refund cash/points, refund date, refund-to p
   - `RebookModal`
   - `MarkBookedModal`
 
-New-booking inputs: confirmation number plus `JourneyPriceGrid` for flights, or the booking sections for stays and cars (`CAR_LABELS` for cars), plus "Also record payment" (always shown; its amounts follow `newBookingDues`). Takes a `previousTotal` prop (the "Was …" hint when rebooking) and falls back to `legacyTotalLabel` for bookings with only a legacy total. Drafts are built and validated by `utils/newBookingDraft.ts` (`validateNewBooking(..., { requirePrice })`; a flight price is required when rebooking, optional when marking booked).
+New-booking inputs: confirmation number plus `FlightBookingFields` and `JourneyPriceGrid` (with per-person add-ons) for flights, or the booking sections for stays and cars (`CAR_LABELS` for cars), plus "Also record payment" (always shown; its amounts follow `newBookingDues`). Takes a `previousTotal` prop (the "Was …" hint when rebooking) and falls back to `legacyTotalLabel` for bookings with only a legacy total. Drafts are built and validated by `utils/newBookingDraft.ts` (`validateNewBooking(..., { requirePrice })`; a flight price is required when rebooking, optional when marking booked).
 
 ### RebookModal
 **Used in:**

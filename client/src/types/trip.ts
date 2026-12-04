@@ -242,6 +242,12 @@ export interface JourneyPrice {
   travelerPrices: TravelerPrice[];
 }
 
+/** Per-person extra on a flight booking, charged for every traveler (e.g. "Trip Protection Plus"). */
+export interface BookingAddon {
+  label: string;
+  priceCash: number;
+}
+
 export interface Booking extends BookingMoneyFields {
   id: string;
   tripId: string;
@@ -269,6 +275,7 @@ export interface Booking extends BookingMoneyFields {
   journeyPrices?: JourneyPrice[];
   refundedCash?: number;
   refundedPoints?: number;
+  addons?: BookingAddon[];
 }
 
 export interface JourneyPricePayload {
@@ -292,6 +299,7 @@ export interface CreateBookingPayload extends BookingMoneyFields {
   firstTransaction?: FirstTransactionPayload;
   status?: 'planned' | 'booked';
   journeyPrices?: JourneyPricePayload[];
+  addons?: BookingAddon[];
 }
 
 export type StayBookingPayload = Omit<CreateBookingPayload, 'elementIds' | 'travelerIds' | 'firstTransaction' | 'journeyPrices'>;

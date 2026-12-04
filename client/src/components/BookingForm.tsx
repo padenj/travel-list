@@ -1,15 +1,18 @@
 import { useMemo, useState } from 'react';
-import { Alert, Box, Button, Checkbox, Group, Paper, SegmentedControl, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core';
+import { Alert, Box, Button, Checkbox, Group, Paper, SegmentedControl, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { Booking, TripElement, TripParticipant } from '../types/trip';
 import { tripApi } from '../api/tripApi';
 import { FirstPaymentFields } from './FirstPaymentFields';
+import { PointsToggle } from './PointsToggle';
 import { JourneyPriceGrid } from './JourneyPriceGrid';
-import { LoyaltyProgramSelect } from './LoyaltyProgramSelect';
-import { PickerValue, loyaltyProgramPayload, pickerFromId } from '../utils/pickerValue';
-import { emptyFirstPayment, firstTransactionFor, validateFirstPayment } from '../utils/priceEntry';
+import { AdvertisedPriceFields, BookingAddonsEditor, FlightBookingSection } from './FlightBookingFields';
+import { emptyFirstPayment, firstPaymentHasPoints, firstPaymentWithoutPoints, firstTransactionFor, validateFirstPayment } from '../utils/priceEntry';
 import { formatPrice } from '../utils/flightRows';
 import { bookingTotal } from '../utils/bookingChain';
-import { JourneyGridValue, gridDues, gridFromBooking, gridPayload, mergeGrid, syncGrid, validateGrid } from '../utils/journeyPrices';
+import { JourneyGridValue, gridDues, gridFromBooking, gridHasPoints, gridPayload, gridWithoutPoints, mergeGrid, syncGrid, validateGrid } from '../utils/journeyPrices';
+import { AddonDraft, addonDraftsFrom, addonPayload, addonsPerPerson, validateAddonDrafts, withAddonDues } from '../utils/bookingAddons';
+import { fareComparison, flightInfoFrom, flightInfoHasPoints, flightInfoPayload, flightInfoWithoutPoints, validateFlightInfo } from '../utils/flightBookingInfo';
+import { usePointsToggle } from '../utils/pointsToggle';
 import { bookedTravelers, bookingLabel, flightOptionLabel, sortFlightsByDate } from '../utils/bookingCoverage';
 
 interface BookingFormProps {
@@ -42,10 +45,18 @@ export function BookingForm({
   const flights = useMemo(() => sortFlightsByDate(elements), [elements]);
   const [status, setStatus] = useState<CreateStatus>('booked');
   const planned = booking ? booking.status === 'planned' : status === 'planned';
-  const [confirmationNumber, setConfirmationNumber] = useState(booking?.confirmationNumber ?? '');
-  const [loyaltyProgram, setLoyaltyProgram] = useState<PickerValue>(() => pickerFromId(booking?.loyaltyProgramId));
+  const [info, setInfo] = useState(() => flightInfoFrom(booking));
+  const [addons, setAddons] = useState<AddonDraft[]>(() => addonDraftsFrom(booking?.addons));
   const [grid, setGrid] = useState<JourneyGridValue>(() => gridFromBooking(booking, booking?.elementIds ?? [], booking?.travelerIds ?? []));
   const [firstPayment, setFirstPayment] = useState(() => emptyFirstPayment());
+  const points = usePointsToggle({
+    hasPoints: gridHasPoints(grid) || flightInfoHasPoints(info) || firstPaymentHasPoints(firstPayment),
+    clear: () => {
+      setGrid(gridWithoutPoints(grid));
+      setInfo(flightInfoWithoutPoints(info));
+      setFirstPayment(firstPaymentWithoutPoints(firstPayment));
+    },
+  });
   const [notes, setNotes] = useState(booking?.notes ?? '');
   const [elementIds, setElementIds] = useState<string[]>(() => {
     const initial = booking ? booking.elementIds : defaultElementId ? [defaultElementId] : [];
@@ -67,7 +78,8 @@ export function BookingForm({
   const journeyIds = flights.filter(f => elementIds.includes(f.id)).map(f => f.id);
   const priced = syncGrid(grid, journeyIds, travelerIds);
   const extraTravelers = newTravelerName.trim() ? 1 : 0;
-  const dues = gridDues(priced, [...travelerIds, ...(extraTravelers ? ['__new'] : [])]);
+  const dueIds = [...travelerIds, ...(extraTravelers ? ['__new'] : [])];
+  const dues = withAddonDues(gridDues(priced, dueIds), addons, dueIds.length);
   const storedTotal = booking && !(booking.journeyPrices?.length) ? bookingTotal(booking) : null;
   const storedTotalLabel = storedTotal ? formatPrice(storedTotal.cash, storedTotal.points) : '';
   const offerPayment = !booking && !planned;
@@ -81,14 +93,16 @@ export function BookingForm({
       setError('Select or add at least one traveler');
       return;
     }
-    const priceProblem = validateGrid(priced) ?? (offerPayment ? validateFirstPayment(firstPayment) : null);
+    const priceProblem = validateGrid(priced) ?? validateFlightInfo(info) ?? validateAddonDrafts(addons)
+      ?? (offerPayment ? validateFirstPayment(firstPayment) : null);
     if (priceProblem) {
       setError(priceProblem);
       return;
     }
     // Older bookings may have totals but no per-person prices; don't wipe them by saving an empty grid.
     const pricesEntered = dues.dueAtBookingCash != null || dues.dueAtBookingPoints != null;
-    const sendPrices = !booking || pricesEntered || (booking.journeyPrices?.length ?? 0) > 0;
+    const addonList = addonPayload(addons);
+    const sendPrices = !booking || pricesEntered || (booking.journeyPrices?.length ?? 0) > 0 || (booking.addons?.length ?? 0) > 0;
     try {
       setSaving(true);
       setError(null);
@@ -102,10 +116,9 @@ export function BookingForm({
         ids.push(created.id);
       }
       const payload = {
-        confirmationNumber: planned && !booking ? null : confirmationNumber.trim() || null,
-        ...loyaltyProgramPayload(loyaltyProgram),
+        ...flightInfoPayload(info, { references: !(planned && !booking) }),
         notes: notes.trim() || null,
-        ...(sendPrices ? { journeyPrices: gridPayload(priced) } : {}),
+        ...(sendPrices ? { journeyPrices: gridPayload(priced), addons: addonList } : {}),
         elementIds,
         travelerIds: ids,
       };
@@ -132,10 +145,7 @@ export function BookingForm({
           value={status} onChange={v => setStatus(v as CreateStatus)}
         />
       )}
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-        {!planned && <TextInput label="Confirmation number" value={confirmationNumber} onChange={e => setConfirmationNumber(e.currentTarget.value)} />}
-        <LoyaltyProgramSelect value={loyaltyProgram} onChange={setLoyaltyProgram} />
-      </SimpleGrid>
+      <FlightBookingSection value={info} onChange={setInfo} planned={planned} />
       <Textarea mt="xs" label="Notes" autosize minRows={1} value={notes} onChange={e => setNotes(e.currentTarget.value)} />
 
       <Text size="sm" fw={600} mt="sm">Flights</Text>
@@ -175,22 +185,31 @@ export function BookingForm({
       />
 
       <Box mt="sm">
+        <PointsToggle control={points} />
+      </Box>
+      <Box mt="sm">
+        <AdvertisedPriceFields value={info} onChange={setInfo} comparison={fareComparison(priced, info.advertisedCash)} showPoints={points.show} />
+      </Box>
+      <Box mt="sm">
         <JourneyPriceGrid
           value={priced}
           onChange={next => setGrid(mergeGrid(grid, next))}
           flights={flights}
           travelers={participants.filter(p => travelerIds.includes(p.id))}
           extraTravelers={extraTravelers}
+          addonsPerPerson={addonsPerPerson(addons)}
+          extras={<BookingAddonsEditor value={addons} onChange={setAddons} />}
+          showPoints={points.show}
         />
       </Box>
       {storedTotalLabel && (
         <Text size="xs" c="dimmed" mt="xs">
-          Current total {storedTotalLabel} (entered as a total). Entering per-person prices replaces it.
+          Current total {storedTotalLabel} (entered as a total). Entering per-person prices or add-ons replaces it.
         </Text>
       )}
       {offerPayment && (
         <Box mt="xs">
-          <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} dues={dues} />
+          <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} dues={dues} showPoints={points.show} />
         </Box>
       )}
 

@@ -45,11 +45,12 @@ describe('MarkBookedModal', () => {
     }, [flight]);
     expect(await screen.findByText('Mark as booked', { selector: 'h2' })).toBeTruthy();
     expect((screen.getByLabelText('MCI → SAN points') as HTMLInputElement).value).toBe('12000');
-    fireEvent.change(screen.getByLabelText('Confirmation number'), { target: { value: 'NEW1' } });
+    fireEvent.change(screen.getByLabelText('Airline confirmation #'), { target: { value: 'NEW1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Mark as booked' }));
     await waitFor(() => expect(tripApi.markBooked).toHaveBeenCalledWith('trip-1', 'b1', {
       confirmationNumber: 'NEW1', loyaltyProgramId: null,
-      journeyPrices: [{ elementId: 'out', priceCash: 5.6, pricePoints: 12000 }],
+      bookingSite: null, siteItineraryNumber: null, advertisedPriceCash: null, advertisedPricePoints: null,
+      journeyPrices: [{ elementId: 'out', priceCash: 5.6, pricePoints: 12000 }], addons: [],
       firstTransaction: { transactionDate: todayLocal(), paymentMethodId: null },
     }));
     await waitFor(() => expect(onBooked).toHaveBeenCalled());

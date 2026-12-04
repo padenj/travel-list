@@ -16,6 +16,8 @@ import { formatLegLine } from '../utils/flightLegs';
 import { ELEMENT_STATUS_COLOR, ELEMENT_STATUS_LABEL, bookingStatus } from '../utils/elementStatus';
 import { previousBookingLine } from '../utils/bookingChain';
 import { journeyPriceLines } from '../utils/journeyPrices';
+import { bookingReference } from '../utils/flightBookingInfo';
+import { addonLines } from '../utils/bookingAddons';
 
 interface BookingBlockProps {
   tripId: string;
@@ -121,7 +123,7 @@ export function BookingBlock({
     );
   }
 
-  const conf = booking.confirmationNumber;
+  const conf = bookingReference(booking);
   const covered = sortFlightsByDate(elements.filter(e => booking.elementIds.includes(e.id)));
   const travelerNames = booking.travelerIds.map(id => participants.find(p => p.id === id)?.displayName ?? 'Unknown traveler');
   const deletePrompt = `Delete ${conf ? `booking ${conf}` : 'this booking'}${
@@ -134,6 +136,7 @@ export function BookingBlock({
       {error && <Alert color="red" mb="xs">{error}</Alert>}
       <Group justify="space-between" wrap="nowrap" align="flex-start" gap="xs">
         <Group gap="xs">
+          {booking.bookingSite && <Text c="dimmed" size="sm">{booking.bookingSite}</Text>}
           <Text fw={700}>{conf || 'No confirmation number'}</Text>
           {status !== 'booked' && (
             <Badge color={ELEMENT_STATUS_COLOR[status]} variant="light" size="sm">{ELEMENT_STATUS_LABEL[status]}</Badge>
@@ -197,6 +200,7 @@ export function BookingBlock({
       )}
 
       {journeyPriceLines(booking, elements).map(line => <Text key={line.elementId} size="sm">{line.text}</Text>)}
+      {addonLines(booking).map(line => <Text key={line} size="sm">{line}</Text>)}
       <Text size="sm" c="dimmed">{status === 'cancelled' ? previousBookingLine(booking) : bookingMoneyLine(booking)}</Text>
       {summary && (summary.remainingCash > 0 || summary.remainingPoints > 0) && <Text size="sm" fw={600}>{summary.label}</Text>}
       <BookingHistory tripId={tripId} booking={booking} bookings={bookings} elements={elements} refreshKey={refreshKey} onChanged={onChanged} />

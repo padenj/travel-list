@@ -84,6 +84,7 @@ export default defineConfig({
       'client/src/__tests__/PriceEntry.test.tsx', // "What you'll pay" fields
       'client/src/__tests__/FirstPaymentFields.test.tsx', // "Also record payment" on create
       'client/src/__tests__/JourneyPriceGrid.test.tsx', // Per-person flight price entry
+      'client/src/__tests__/FlightBookingFields.test.tsx', // Flight booking site/references, advertised price, add-ons editor
       'client/src/__tests__/CancelBookingModal.test.tsx', // Cancel with refund
       'client/src/__tests__/elementStatus.test.ts', // Planned/booked/cancelled/dismissed element status
       'client/src/__tests__/bookingChain.test.ts', // Rebook chain and savings
@@ -93,6 +94,8 @@ export default defineConfig({
       'client/src/__tests__/MarkBookedModal.test.tsx', // Planned -> booked
       'client/src/__tests__/bookingLabels.test.ts', // Stay vs car booking wording
       'client/src/__tests__/bookingDraft.test.ts', // Booking half of the stay and car forms
+      'client/src/__tests__/bookingAddons.test.ts', // Flight booking add-on drafts and dues
+      'client/src/__tests__/flightBookingInfo.test.ts', // Flight booking site, references and advertised price
       'client/src/__tests__/carRental.test.ts', // Car class/location options, rental days and labels
       'client/src/__tests__/carDraft.test.ts', // Car form draft, validation and payload
       'client/src/__tests__/carRows.test.ts', // Trip page car rows and totals
@@ -103,6 +106,8 @@ export default defineConfig({
       'client/src/__tests__/NewBookingFields.car.test.tsx', // Mark booked / rebook a car: car wording and payload
       'client/src/__tests__/ActivityForm.test.tsx', // Activity form by kind, travelers and pricing
       'client/src/__tests__/ActivityDetailsTab.test.tsx', // Activity details tab and actions
+      'client/src/__tests__/pointsToggle.test.tsx', // "Use points" hook and checkbox
+      'client/src/__tests__/newBookingDraft.test.ts', // Rebook / mark-booked draft points helpers
       'client/src/__tests__/pickerValue.test.ts', // Picker value helpers
       'client/src/__tests__/CreatableAutocomplete.test.tsx', // Type-to-create picker
       'client/src/__tests__/LoyaltyProgramSelect.test.tsx', // Loyalty program picker
@@ -118,9 +123,19 @@ export default defineConfig({
       'tests/e2e/**/*.test.ts'           // End-to-end tests
     ],
     exclude: ['node_modules', 'dist', 'build'],
+    // Cap parallel workers; an uncapped run (one per CPU) exhausts system memory.
+    // Vitest 2 defaults to the forks pool, so the cap is set there (and on threads in case the pool is switched).
+    maxWorkers: 2,
+    minWorkers: 1,
     poolOptions: {
+      forks: {
+        maxForks: 2,
+        minForks: 1
+      },
       threads: {
-        singleThread: true
+        singleThread: true,
+        maxThreads: 2,
+        minThreads: 1
       }
     }
   },

@@ -16,9 +16,14 @@ const people: TripParticipant[] = [
   { id: 'mom', tripId: 't', displayName: 'Mom', createdAt: '' },
 ];
 
-function Harness({ previous, extraTravelers }: { previous?: JourneyPrice[]; extraTravelers?: number }) {
+function Harness({ previous, extraTravelers, addonsPerPerson, extras, showPoints }: {
+  previous?: JourneyPrice[]; extraTravelers?: number; addonsPerPerson?: number; extras?: React.ReactNode; showPoints?: boolean;
+}) {
   const [value, setValue] = useState<JourneyGridValue>(() => gridFromBooking(null, ['out', 'back'], ['dad', 'mom']));
-  return <JourneyPriceGrid value={value} onChange={setValue} flights={flights} travelers={people} previous={previous} extraTravelers={extraTravelers} />;
+  return (
+    <JourneyPriceGrid value={value} onChange={setValue} flights={flights} travelers={people} previous={previous}
+      extraTravelers={extraTravelers} addonsPerPerson={addonsPerPerson} extras={extras} showPoints={showPoints} />
+  );
 }
 
 describe('JourneyPriceGrid', () => {
@@ -30,6 +35,20 @@ describe('JourneyPriceGrid', () => {
     fireEvent.change(screen.getByLabelText('MCI → SAN cash'), { target: { value: '5.60' } });
     fireEvent.change(screen.getByLabelText('SAN → MCI cash'), { target: { value: '5.60' } });
     expect(screen.getByText('Total (2 travelers): 24,000 pts + $22.40')).toBeTruthy();
+  });
+
+  it('hides the points inputs when showPoints is false', () => {
+    renderWithMantine(<Harness showPoints={false} />);
+    expect(screen.queryByLabelText('MCI → SAN points')).toBeNull();
+    fireEvent.change(screen.getByLabelText('MCI → SAN cash'), { target: { value: '5.60' } });
+    expect(screen.getByText('Total (2 travelers): $11.20')).toBeTruthy();
+  });
+
+  it('hides per-traveler points inputs too', () => {
+    renderWithMantine(<Harness showPoints={false} />);
+    fireEvent.click(screen.getByLabelText('Adjust per traveler'));
+    expect(screen.getByLabelText('Mom MCI → SAN cash')).toBeTruthy();
+    expect(screen.queryByLabelText('Mom MCI → SAN points')).toBeNull();
   });
 
   it('adjusts one traveler without changing the others', () => {
@@ -85,6 +104,13 @@ describe('JourneyPriceGrid', () => {
     renderWithMantine(<Harness extraTravelers={1} />);
     fireEvent.change(screen.getByLabelText('MCI → SAN cash'), { target: { value: '10' } });
     expect(screen.getByText('Total (3 travelers): $30.00')).toBeTruthy();
+  });
+
+  it('includes per-person add-ons in the total and renders extras above it', () => {
+    renderWithMantine(<Harness addonsPerPerson={68.44} extras={<p>Add-ons here</p>} />);
+    fireEvent.change(screen.getByLabelText('MCI → SAN cash'), { target: { value: '724.99' } });
+    expect(screen.getByText('Total (2 travelers): $1,586.86')).toBeTruthy();
+    expect(screen.getByText('Add-ons here')).toBeTruthy();
   });
 
   it('prompts to tick a flight when there are none', () => {

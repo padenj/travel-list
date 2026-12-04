@@ -1,6 +1,11 @@
 import { FlightAutofillDetails, FlightLeg, FlightLegPayload } from '../types/trip';
+import { minutesBetweenAirports } from './airportTime';
 
-export type ArrivalDayOffset = 0 | 1 | 2;
+// -1: lands the previous calendar day (eastbound across the date line).
+export type ArrivalDayOffset = -1 | 0 | 1 | 2;
+
+const ARRIVAL_DAY_OFFSETS: ArrivalDayOffset[] = [-1, 0, 1, 2];
+const MAX_FLIGHT_MINUTES = 24 * 60;
 
 export interface FlightLegDraft {
   id?: string;
@@ -29,7 +34,7 @@ function dayDiff(from: string, to: string): number {
 }
 
 function clampOffset(days: number): ArrivalDayOffset {
-  return Math.min(2, Math.max(0, days)) as ArrivalDayOffset;
+  return Math.min(2, Math.max(-1, days)) as ArrivalDayOffset;
 }
 
 // Stored datetimes are wall-clock "YYYY-MM-DDTHH:mm[...]" values.
@@ -73,10 +78,36 @@ export function emptyLegDraft(previous?: FlightLegDraft): FlightLegDraft {
   };
 }
 
-// Toggles Same day <-> +1 when times change; a manual +2 is left alone.
-export function autoArrivalOffset(departureTime: string, arrivalTime: string, current: ArrivalDayOffset): ArrivalDayOffset {
-  if (!TIME_RE.test(departureTime) || !TIME_RE.test(arrivalTime) || current === 2) return current;
-  return arrivalTime < departureTime ? 1 : 0;
+function flightMinutesWithOffset(draft: FlightLegDraft, offset: number): number | null {
+  if (!DATE_RE.test(draft.date) || !TIME_RE.test(draft.departureTime) || !TIME_RE.test(draft.arrivalTime)) return null;
+  return minutesBetweenAirports(
+    draft.departureAirport, `${draft.date}T${draft.departureTime}`,
+    draft.arrivalAirport, `${addDays(draft.date, offset)}T${draft.arrivalTime}`,
+  );
+}
+
+/** Real flight time using both airports' time zones; null when a time zone or time is unknown. */
+export function draftFlightMinutes(draft: FlightLegDraft): number | null {
+  return flightMinutesWithOffset(draft, draft.arrivalDayOffset);
+}
+
+export function legFlightMinutes(leg: FlightLeg): number | null {
+  if (!leg.departureDatetime || !leg.arrivalDatetime || leg.departureDatetime === leg.arrivalDatetime) return null;
+  return minutesBetweenAirports(leg.departureAirport, leg.departureDatetime, leg.arrivalAirport, leg.arrivalDatetime);
+}
+
+// With both time zones known, picks the arrival day that gives a positive flight time under 24h.
+// Otherwise toggles Same day <-> +1 from the clock times; a manual +2 or -1 is left alone.
+export function autoArrivalOffset(draft: FlightLegDraft): ArrivalDayOffset {
+  const current = draft.arrivalDayOffset;
+  if (!TIME_RE.test(draft.departureTime) || !TIME_RE.test(draft.arrivalTime)) return current;
+  const zoned = ARRIVAL_DAY_OFFSETS.find(offset => {
+    const minutes = flightMinutesWithOffset(draft, offset);
+    return minutes !== null && minutes > 0 && minutes <= MAX_FLIGHT_MINUTES;
+  });
+  if (zoned !== undefined) return zoned;
+  if (current === 2 || current === -1) return current;
+  return draft.arrivalTime < draft.departureTime ? 1 : 0;
 }
 
 export function legToDraft(leg: FlightLeg): FlightLegDraft {
@@ -129,9 +160,11 @@ export function validateDraft(draft: FlightLegDraft): string | null {
   if (!DATE_RE.test(draft.date)) return 'Enter the flight date';
   if (!draft.departureAirport.trim() || !draft.arrivalAirport.trim()) return 'Enter both airport codes';
   if (!TIME_RE.test(draft.departureTime) || !TIME_RE.test(draft.arrivalTime)) return 'Enter the departure and arrival times';
-  if (draft.arrivalDayOffset === 0 && draft.arrivalTime < draft.departureTime) {
-    return 'Arrival is before departure — choose +1 for a next-day arrival';
-  }
+  // Without both airports' time zones the clock times can't be compared (e.g. across the date line).
+  const minutes = draftFlightMinutes(draft);
+  if (minutes === null) return null;
+  if (minutes <= 0) return 'Arrival is before departure — check the arrival day';
+  if (minutes > MAX_FLIGHT_MINUTES) return `Flight time would be ${formatLayover(minutes)} — check the arrival day`;
   return null;
 }
 
@@ -173,9 +206,15 @@ export function formatLegLine(leg: FlightLeg): string {
   const offset = departure.date && arrival.date ? dayDiff(departure.date, arrival.date) : 0;
   const from = [leg.departureAirport, formatClock(leg.departureDatetime)].filter(Boolean).join(' ');
   const to = [leg.arrivalAirport, formatClock(leg.arrivalDatetime)].filter(Boolean).join(' ');
-  const route = `${from} → ${to}${offset > 0 ? ` +${offset}` : ''}`;
+  const route = `${from} → ${to}${formatDayOffset(offset)}`;
   const code = formatFlightCode(leg.airline, leg.flightNumber);
   return code ? `${code} · ${route}` : route;
+}
+
+// " +1" / " -1" suffix for an arrival on a different calendar day; '' for same day.
+export function formatDayOffset(offset: number): string {
+  if (offset > 0) return ` +${offset}`;
+  return offset < 0 ? ` ${offset}` : '';
 }
 
 export function formatLayover(minutes: number): string {

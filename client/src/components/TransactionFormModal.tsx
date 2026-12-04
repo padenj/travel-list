@@ -13,7 +13,9 @@ import { cashWithdrawalRate, defaultForeignCurrency } from '../utils/foreignDefa
 import {
   TransactionDraft, draftFromTransaction, isBookingKind, newTransactionDraft, setDraftKind, transactionDraftError, transactionPayload,
 } from '../utils/transactionDraft';
+import { hasPoints, usePointsToggle } from '../utils/pointsToggle';
 import { PaymentMethodSelect } from './PaymentMethodSelect';
+import { PointsToggle } from './PointsToggle';
 import { LoyaltyProgramSelect } from './LoyaltyProgramSelect';
 import { ExpenseCategorySelect } from './ExpenseCategorySelect';
 import { ForeignCurrencyFields } from './ForeignCurrencyFields';
@@ -99,6 +101,14 @@ export function TransactionFormModal({
   const uid = useId();
   useReportNestedModal(opened);
 
+  // Re-derive the draft in the same render the modal opens or switches transaction, so "Use points" never sees the previous one.
+  const formKey = opened ? (transaction?.id ?? `new:${newKind}`) : null;
+  const [seenFormKey, setSeenFormKey] = useState(formKey);
+  if (seenFormKey !== formKey) {
+    setSeenFormKey(formKey);
+    if (opened) setDraft(transaction ? draftFromTransaction(transaction) : newTransactionDraft(newKind));
+  }
+
   useEffect(() => {
     if (opened) {
       setDraft(transaction ? draftFromTransaction(transaction) : newTransactionDraft(newKind));
@@ -131,6 +141,11 @@ export function TransactionFormModal({
   }, [cashMethodKey, suggestedCashRate, draft.money]);
 
   const set = (patch: Partial<TransactionDraft>) => setDraft(prev => ({ ...prev, ...patch }));
+  const points = usePointsToggle({
+    hasPoints: hasPoints(draft.points),
+    clear: () => set({ points: '' }),
+    resetKey: formKey,
+  });
   const setUsd = (value: string) => setDraft(prev => ({ ...prev, money: { ...prev.money, triad: editTriad(prev.money.triad, 'usd', value) } }));
 
   const booking = isBookingKind(draft.kind);
@@ -212,12 +227,13 @@ export function TransactionFormModal({
             placeholder={draft.kind === 'withdrawal' ? undefined : 'e.g. Café de Flore'}
             onChange={e => set({ item: e.currentTarget.value })} />
         )}
+        {draft.kind !== 'withdrawal' && <PointsToggle control={points} />}
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
           <TextInput id={`${uid}-cash`} label={booking ? `${isRefund ? 'Refund' : 'Amount'} (cash)` : 'Amount (USD)'}
             type="number" step="0.01" value={draft.money.triad.usd} onChange={e => setUsd(e.currentTarget.value)}
             description={usdHint}
             {...(usdComputed ? { 'data-computed': 'true', styles: { input: { backgroundColor: 'var(--mantine-color-gray-1)' } } } : {})} />
-          {draft.kind !== 'withdrawal' && (
+          {draft.kind !== 'withdrawal' && points.show && (
             <TextInput id={`${uid}-points`} label={booking ? `${isRefund ? 'Refund' : 'Amount'} (points)` : 'Points'}
               type="number" step="1" value={draft.points} onChange={e => set({ points: e.currentTarget.value })} />
           )}

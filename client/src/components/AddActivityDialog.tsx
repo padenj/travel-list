@@ -7,8 +7,11 @@ import { TripElement, TripParticipant } from '../types/trip';
 import { ActivityForm } from './ActivityForm';
 import { DiscardChangesModal } from './DiscardChangesModal';
 import { FirstPaymentFields } from './FirstPaymentFields';
-import { activityDues, activityPayload, emptyActivityDraft, isActivityDraftDirty, validateActivityDraft } from '../utils/activityDraft';
-import { emptyFirstPayment, firstTransactionFor, validateFirstPayment } from '../utils/priceEntry';
+import {
+  activityDues, activityHasPoints, activityPayload, activityWithoutPoints, emptyActivityDraft, isActivityDraftDirty, validateActivityDraft,
+} from '../utils/activityDraft';
+import { emptyFirstPayment, firstPaymentHasPoints, firstPaymentWithoutPoints, firstTransactionFor, validateFirstPayment } from '../utils/priceEntry';
+import { usePointsToggle } from '../utils/pointsToggle';
 
 type NewActivityStatus = 'planned' | 'booked';
 
@@ -33,6 +36,14 @@ export function AddActivityDialog({ tripId, opened, participants, onClose, onCre
   const planned = status === 'planned';
   const [firstPayment, setFirstPayment] = useState(() => emptyFirstPayment());
   const initialFirstPayment = useRef(firstPayment);
+  const points = usePointsToggle({
+    hasPoints: activityHasPoints(draft) || firstPaymentHasPoints(firstPayment),
+    clear: () => {
+      setDraft(activityWithoutPoints(draft));
+      setFirstPayment(firstPaymentWithoutPoints(firstPayment));
+    },
+    resetKey: opened,
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
@@ -92,10 +103,10 @@ export function AddActivityDialog({ tripId, opened, participants, onClose, onCre
           aria-label="Booking status" fullWidth size="xs" mb="sm" data={STATUS_OPTIONS}
           value={status} onChange={value => setStatus(value as NewActivityStatus)}
         />
-        <ActivityForm key={formKey} draft={draft} onChange={setDraft} participants={participants} planned={planned} />
+        <ActivityForm key={formKey} draft={draft} onChange={setDraft} participants={participants} planned={planned} pointsToggle={points} paymentShown={!planned} />
         {!planned && (
           <Stack mt="sm">
-            <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} dues={activityDues(draft)} />
+            <FirstPaymentFields value={firstPayment} onChange={setFirstPayment} dues={activityDues(draft)} showPoints={points.show} />
           </Stack>
         )}
         <Group mt="md" justify="flex-end">

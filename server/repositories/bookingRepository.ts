@@ -4,6 +4,7 @@ import { withTransaction } from '../utils/transaction';
 import { readRef, RefError, resolveLoyaltyProgram } from '../utils/refs';
 import { ExpenseCategoryError, ExpenseCategoryRepository } from './expenseCategoryRepository';
 import { JourneyPrice, JourneyPriceInput, journeyDues, normalizeJourneyPrices } from '../utils/journeyPrices';
+import { BookingAddon, normalizeAddons, withAddonDues } from '../utils/bookingAddons';
 
 export type RoomType = 'standard' | 'suite' | 'studio' | '1br' | '2br' | '3br' | 'other';
 export type BedType = 'king' | 'queen' | 'full' | 'twin' | 'sofa_bed' | 'bunk' | 'crib';
@@ -115,6 +116,7 @@ export interface Booking {
   refundedPoints: number;
   journeyPrices: JourneyPrice[];
   coupons: BookingCoupon[];
+  addons: BookingAddon[];
 }
 
 export interface CreateBookingInput {
@@ -143,6 +145,7 @@ export interface CreateBookingInput {
   status?: 'planned' | 'booked';
   replacesBookingId?: string | null;
   journeyPrices?: JourneyPriceInput[];
+  addons?: BookingAddon[];
   elementIds: string[];
   travelerIds: string[];
 }
@@ -178,6 +181,7 @@ export interface UpdateBookingInput {
   payAt?: PayAt;
   coupons?: CouponInput[];
   journeyPrices?: JourneyPriceInput[];
+  addons?: BookingAddon[];
   elementIds?: string[];
   travelerIds?: string[];
 }
@@ -211,6 +215,11 @@ async function readJourneyPrices(db: any, bookingId: string): Promise<JourneyPri
       .filter((o: any) => o.elementId === r.elementId)
       .map((o: any) => ({ participantId: o.participantId, priceCash: o.priceCash ?? null, pricePoints: o.pricePoints ?? null })),
   }));
+}
+
+async function readAddons(db: any, bookingId: string): Promise<BookingAddon[]> {
+  const rows = await db.all('SELECT label, price_cash AS priceCash FROM booking_addons WHERE booking_id = ? ORDER BY position', [bookingId]);
+  return rows.map((r: any) => ({ label: r.label, priceCash: r.priceCash }));
 }
 
 export class BookingRepository {
@@ -286,6 +295,7 @@ export class BookingRepository {
       }
       await this.writeCoupons(db, id, input.coupons);
       if (input.journeyPrices !== undefined) await this.writeJourneyPrices(db, id, input.journeyPrices);
+      await this.writeAddons(db, id, input.addons);
       if ((input.status ?? 'booked') === 'booked') await this.clearDismissals(db, id);
     });
     return this.getBookingById(id) as Promise<Booking>;
@@ -319,9 +329,26 @@ export class BookingRepository {
     await this.recomputeDues(db, bookingId);
   }
 
-  // Drops prices for flights/travelers no longer on the booking; recomputes dues if it had prices.
+  private async writeAddons(db: any, bookingId: string, addons: BookingAddon[] | undefined): Promise<void> {
+    if (addons === undefined) return;
+    const { had } = await db.get('SELECT COUNT(*) AS had FROM booking_addons WHERE booking_id = ?', [bookingId]);
+    await db.run('DELETE FROM booking_addons WHERE booking_id = ?', [bookingId]);
+    const rows = normalizeAddons(addons);
+    for (const [i, a] of rows.entries()) {
+      await db.run('INSERT INTO booking_addons (id, booking_id, label, price_cash, position) VALUES (?, ?, ?, ?, ?)',
+        [uuidv4(), bookingId, a.label, a.priceCash, i]);
+    }
+    // Nothing to derive from: keep the typed dues.
+    if (had === 0 && rows.length === 0 && (await readJourneyPrices(db, bookingId)).length === 0) return;
+    await this.recomputeDues(db, bookingId);
+  }
+
+  // Drops prices for flights/travelers no longer on the booking; recomputes dues if it has prices or add-ons.
   private async pruneJourneyPrices(db: any, bookingId: string): Promise<void> {
-    const { n } = await db.get('SELECT COUNT(*) AS n FROM booking_journey_prices WHERE booking_id = ?', [bookingId]);
+    // Bookings with neither prices nor add-ons keep their typed dues.
+    const { n } = await db.get(
+      `SELECT (SELECT COUNT(*) FROM booking_journey_prices WHERE booking_id = ?)
+            + (SELECT COUNT(*) FROM booking_addons WHERE booking_id = ?) AS n`, [bookingId, bookingId]);
     if (n === 0) return;
     await db.run(
       `DELETE FROM booking_traveler_prices WHERE booking_id = ? AND (
@@ -335,7 +362,7 @@ export class BookingRepository {
     await this.recomputeDues(db, bookingId);
   }
 
-  // Flight dues are derived from the per-person prices. An activity keeps its "due at the activity" amount,
+  // Flight dues are derived from the per-person prices plus add-ons for every traveler. An activity keeps its "due at the activity" amount,
   // and keeps typed totals when it has no per-person prices.
   private async recomputeDues(db: any, bookingId: string): Promise<void> {
     const prices = await readJourneyPrices(db, bookingId);
@@ -353,10 +380,11 @@ export class BookingRepository {
         [dues.dueAtBookingCash, dues.dueAtBookingPoints, bookingId]);
       return;
     }
+    const flightDues = withAddonDues(dues, await readAddons(db, bookingId), travelers.length);
     await db.run(
       `UPDATE bookings SET due_at_booking_cash = ?, due_at_booking_points = ?, due_later_cash = NULL, pay_at = 'booking',
               updated_at = datetime('now') WHERE id = ?`,
-      [dues.dueAtBookingCash, dues.dueAtBookingPoints, bookingId]);
+      [flightDues.dueAtBookingCash, flightDues.dueAtBookingPoints, bookingId]);
   }
 
   // Re-derives dues of priced bookings linked to an element (e.g. after it is deleted); legacy and cancelled bookings keep theirs.
@@ -365,7 +393,8 @@ export class BookingRepository {
     const rows: { id: string }[] = await db.all(
       `SELECT DISTINCT bl.booking_id AS id FROM booking_links bl
        JOIN bookings b ON b.id = bl.booking_id AND b.status != 'cancelled'
-       WHERE bl.element_id = ? AND EXISTS (SELECT 1 FROM booking_journey_prices jp WHERE jp.booking_id = bl.booking_id)`,
+       WHERE bl.element_id = ? AND (EXISTS (SELECT 1 FROM booking_journey_prices jp WHERE jp.booking_id = bl.booking_id)
+         OR EXISTS (SELECT 1 FROM booking_addons ba WHERE ba.booking_id = bl.booking_id))`,
       [elementId]);
     for (const { id } of rows) await this.recomputeDues(db, id);
   }
@@ -526,6 +555,7 @@ export class BookingRepository {
       await this.writeCoupons(db, id, updates.coupons);
       if (updates.journeyPrices !== undefined) await this.writeJourneyPrices(db, id, updates.journeyPrices);
       else if (elementIds || travelerIds) await this.pruneJourneyPrices(db, id);
+      await this.writeAddons(db, id, updates.addons);
       if (elementIds && current.status === 'booked') await this.clearDismissals(db, id);
     });
     return this.getBookingById(id) as Promise<Booking>;
@@ -536,6 +566,7 @@ export class BookingRepository {
     await withTransaction(db, async () => {
       await db.run(`DELETE FROM transactions WHERE booking_id = ?`, [id]);
       await db.run(`DELETE FROM booking_coupons WHERE booking_id = ?`, [id]);
+      await db.run(`DELETE FROM booking_addons WHERE booking_id = ?`, [id]);
       await db.run(`DELETE FROM booking_travelers WHERE booking_id = ?`, [id]);
       await db.run(`DELETE FROM booking_links WHERE booking_id = ?`, [id]);
       await db.run(`DELETE FROM booking_traveler_prices WHERE booking_id = ?`, [id]);
@@ -629,6 +660,7 @@ export class BookingRepository {
       refundedCash: round2(totals?.refundedCash ?? 0),
       refundedPoints: totals?.refundedPoints ?? 0,
       journeyPrices,
+      addons: await readAddons(db, row.id),
     };
   }
 }

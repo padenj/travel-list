@@ -3,8 +3,9 @@ import {
   ActivityBookingPayload, ActivityKind, ActivitySourceType, Booking, DurationUnit, ExpenseCategory, Refundability, TripElement,
 } from '../types/trip';
 import { PickerValue, loyaltyProgramPayload, pickerFromId } from './pickerValue';
-import { DueAtBooking, PriceEntryValue, emptyPriceEntry, fromDues, toDues, validatePriceEntry } from './priceEntry';
-import { JourneyGridValue, gridDues, gridFromBooking, gridPayload, syncGrid, validateGrid } from './journeyPrices';
+import { DueAtBooking, PriceEntryValue, emptyPriceEntry, fromDues, priceEntryWithoutPoints, toDues, validatePriceEntry } from './priceEntry';
+import { JourneyGridValue, gridDues, gridFromBooking, gridHasPoints, gridPayload, gridWithoutPoints, syncGrid, validateGrid } from './journeyPrices';
+import { hasPoints } from './pointsToggle';
 
 // Per-person prices are keyed by the activity; a new activity has no id yet, so the server maps this placeholder.
 export const ACTIVITY_SELF = '__self__';
@@ -113,6 +114,14 @@ export function activityDues(draft: ActivityDraft): DueAtBooking {
   if (usesPerPerson(draft)) return gridDues(draft.grid, draft.travelerIds);
   const { dueAtBookingCash, dueAtBookingPoints } = toDues(draft.price);
   return { dueAtBookingCash, dueAtBookingPoints };
+}
+
+export function activityHasPoints(d: ActivityDraft): boolean {
+  return hasPoints(d.pricePoints, d.price.atBookingPoints) || gridHasPoints(d.grid);
+}
+
+export function activityWithoutPoints(d: ActivityDraft): ActivityDraft {
+  return { ...d, pricePoints: '', price: priceEntryWithoutPoints(d.price), grid: gridWithoutPoints(d.grid) };
 }
 
 // Same rules as the server (validateActivity). A planned activity hides "What you'll pay" and cancellation, so they aren't checked.

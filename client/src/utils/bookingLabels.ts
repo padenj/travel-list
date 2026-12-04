@@ -22,6 +22,10 @@ export const CAR_BOOKING_SITES = [
   'Expedia', 'Direct', 'Costco Travel', 'Priceline', 'Kayak', 'AutoSlash', 'Chase Travel', 'Amex Travel', 'Capital One Travel',
 ];
 
+export const FLIGHT_BOOKING_SITES = [
+  'Expedia', 'Direct', 'Google Flights', 'Priceline', 'Kayak', 'Chase Travel', 'Amex Travel', 'Capital One Travel',
+];
+
 export const STAY_LABELS: BookingLabels = {
   confirmation: 'Hotel confirmation #',
   confirmationShort: 'Hotel',

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  emptyPriceEntry, toDues, fromDues, validatePriceEntry, duesLine,
+  emptyPriceEntry, priceEntryWithoutPoints, firstPaymentHasPoints, firstPaymentWithoutPoints, toDues, fromDues, validatePriceEntry, duesLine,
   todayLocal, emptyFirstPayment, firstPaymentAmounts, validateFirstPayment, firstTransactionFor, DueAtBooking, PriceEntryValue,
 } from '../utils/priceEntry';
 import { dueTotals } from '../utils/dues';
@@ -139,5 +139,19 @@ describe('duesLine for a car', () => {
   it('says At pickup', () => {
     expect(duesLine({ dueAtBookingCash: 100, dueLaterCash: 280, dueLaterNotes: 'Taxes' }, { withTotal: true, later: 'pickup' }))
       .toBe('Total $380.00 · At booking $100.00 · At pickup $280.00 (Taxes)');
+  });
+});
+
+describe('points helpers', () => {
+  it('clears points from a price entry', () => {
+    expect(priceEntryWithoutPoints({ ...emptyPriceEntry(), atBookingCash: '10', atBookingPoints: '500' }))
+      .toEqual({ ...emptyPriceEntry(), atBookingCash: '10', atBookingPoints: '' });
+  });
+
+  it('detects and clears first-payment points', () => {
+    const first = { ...emptyFirstPayment(), amountEdited: true, amountCash: '5', amountPoints: '2000' };
+    expect(firstPaymentHasPoints(first)).toBe(true);
+    expect(firstPaymentHasPoints(emptyFirstPayment())).toBe(false);
+    expect(firstPaymentWithoutPoints(first)).toMatchObject({ amountCash: '5', amountPoints: '', amountEdited: true });
   });
 });
