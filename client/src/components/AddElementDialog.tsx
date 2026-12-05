@@ -1,3 +1,4 @@
+import { TripElement } from '../types/trip';
 import { useState } from 'react';
 import { Alert, Button, Group, Modal, Text, Textarea } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
@@ -9,7 +10,7 @@ interface AddElementDialogProps {
   tripId: string;
   opened: boolean;
   onClose: () => void;
-  onCreated: () => Promise<void> | void;
+  onCreated: (created: TripElement) => Promise<void> | void;
 }
 
 export function AddElementDialog({ tripId, opened, onClose, onCreated }: AddElementDialogProps) {
@@ -42,7 +43,7 @@ export function AddElementDialog({ tripId, opened, onClose, onCreated }: AddElem
       setSaving(true);
       setError(null);
       // The server names the flight from its legs ("DEN → MCO").
-      await tripApi.createElement(tripId, {
+      const created = await tripApi.createElement(tripId, {
         elementType: 'flight',
         notes: notes.trim() || undefined,
         typeSpecificData: {
@@ -50,7 +51,7 @@ export function AddElementDialog({ tripId, opened, onClose, onCreated }: AddElem
         },
       });
       reset();
-      await onCreated();
+      await onCreated(created);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to add flight');
     } finally {

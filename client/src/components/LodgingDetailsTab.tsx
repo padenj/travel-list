@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
+import { NeedsAttentionCheckbox } from './NeedsAttentionCheckbox';
 import { ActionIcon, Alert, Anchor, Button, Group, Stack, Text } from '@mantine/core';
 import { IconPencil, IconTrash } from '@tabler/icons-react';
 import { Booking, TripDestination, TripElement, TripParticipant } from '../types/trip';
@@ -207,6 +208,7 @@ export function LodgingDetailsTab({
       {amenities && <Section title="Property amenities"><Text size="sm">{amenities}</Text></Section>}
       {coupons && <Text size="sm">{coupons}</Text>}
       {element.notes && <Text size="sm" style={{ whiteSpace: 'pre-line' }}>{element.notes}</Text>}
+      <NeedsAttentionCheckbox tripId={tripId} element={element} onChanged={onChanged} />
     </Stack>
   );
 }

@@ -540,6 +540,29 @@ Bottom drawer (full height on phones) that hosts `TripPackingSection` for one tr
 
 Destination cards with travelers and progress. Tapping a card opens the dashboard; the menu renames, changes travelers or deletes. Delete is hidden on a trip's last destination. Calls `onChanged` after a destination is saved or deleted so the page reloads; write actions are disabled offline.
 
+### TripNotesTab
+**Used in:**
+  - `TripDetailPage` (Trip Notes tab)
+
+General trip notes (saved on blur to `trips.notes`) plus every element that has a note or is flagged, flagged ones first. Each element's note saves on blur and has a `NeedsAttentionCheckbox`; the element name opens its dialog.
+
+### NeedsAttentionCheckbox
+**Used in:**
+  - `TripNotesTab`
+  - `FlightDetailsTab`
+  - `LodgingDetailsTab`
+  - `CarDetailsTab`
+  - `ActivityDetailsTab`
+
+Saves the element's `needsAttention` flag immediately.
+
+### AttentionIcon
+**Used in:**
+  - `FlightsSection`, `LodgingSection`, `CarRentalSection`, `ActivitiesSection` (next to the element name)
+  - `TripDetailPage` (element dialog title)
+
+Alert icon whose tooltip shows the element's note.
+
 ### AddDestinationDialog
 **Used in:**
   - `TripPackingSection`

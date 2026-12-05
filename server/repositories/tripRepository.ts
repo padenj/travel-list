@@ -11,6 +11,7 @@ export interface Trip {
   startDate: string | null;
   endDate: string | null;
   status?: string | null;
+  notes?: string | null;
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;
@@ -38,7 +39,7 @@ export class TripRepository {
   async getTripById(tripId: string): Promise<Trip | undefined> {
     const db = await getDb();
     const row = await db.get(
-      `SELECT id, family_id as familyId, name, description, trip_type as tripType, start_date as startDate, end_date as endDate, status, created_at as createdAt, updated_at as updatedAt, deleted_at as deletedAt
+      `SELECT id, family_id as familyId, name, description, trip_type as tripType, start_date as startDate, end_date as endDate, status, notes, created_at as createdAt, updated_at as updatedAt, deleted_at as deletedAt
        FROM trips WHERE id = ? AND deleted_at IS NULL`,
       [tripId]
     );
@@ -48,7 +49,7 @@ export class TripRepository {
   async getTripsByFamily(familyId: string): Promise<Trip[]> {
     const db = await getDb();
     const rows = await db.all(
-      `SELECT id, family_id as familyId, name, description, trip_type as tripType, start_date as startDate, end_date as endDate, status, created_at as createdAt, updated_at as updatedAt, deleted_at as deletedAt
+      `SELECT id, family_id as familyId, name, description, trip_type as tripType, start_date as startDate, end_date as endDate, status, notes, created_at as createdAt, updated_at as updatedAt, deleted_at as deletedAt
        FROM trips WHERE family_id = ? AND deleted_at IS NULL ORDER BY start_date DESC`,
       [familyId]
     );
@@ -65,6 +66,7 @@ export class TripRepository {
       startDate: 'start_date',
       endDate: 'end_date',
       status: 'status',
+      notes: 'notes',
     };
 
     for (const [key, dbKey] of Object.entries(fieldMap)) {

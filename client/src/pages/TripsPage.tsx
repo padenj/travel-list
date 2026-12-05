@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Card, Container, Group, Loader, Modal, SegmentedControl, SimpleGrid, Stack, Text, TextInput, Title, Badge } from '@mantine/core';
+import { Alert, Button, Card, Container, Group, Loader, Modal, SegmentedControl, SimpleGrid, Collapse, Stack, Text, TextInput, Title, Badge } from '@mantine/core';
 import { Trip } from '../types/trip';
 import { tripApi } from '../api/tripApi';
-import { formatTripDateRange } from '../utils/tripDates';
+import { formatTripDateRange, isPastTrip } from '../utils/tripDates';
 import '../styles/trips.css';
 
 export function TripsPage() {
@@ -13,6 +13,7 @@ export function TripsPage() {
   const [name, setName] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [showPast, setShowPast] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,14 +39,18 @@ export function TripsPage() {
       setError('Trip name is required');
       return;
     }
-    if (!!startDate !== !!endDate) {
-      setError('Add both dates or leave both empty.');
+    if (endDate && !startDate) {
+      setError('Add a start date before an end date.');
+      return;
+    }
+    if (endDate && endDate < startDate) {
+      setError('End date cannot be before the start date.');
       return;
     }
     try {
       setCreating(true);
       setError(null);
-      await tripApi.createTrip(startDate && endDate ? { name: trimmed, startDate, endDate } : { name: trimmed });
+      await tripApi.createTrip({ name: trimmed, ...(startDate && { startDate }), ...(endDate && { endDate }) });
       setName('');
       setStartDate('');
       setEndDate('');
@@ -71,7 +76,10 @@ export function TripsPage() {
     </Card>
   );
 
+  const byStart = (a: Trip, b: Trip) => (a.startDate || '').localeCompare(b.startDate || '');
   const datedTrips = trips.filter(trip => !!trip.startDate);
+  const upcomingTrips = datedTrips.filter(trip => !isPastTrip(trip)).sort(byStart);
+  const pastTrips = datedTrips.filter(trip => isPastTrip(trip)).sort((a, b) => byStart(b, a));
   const datelessTrips = trips.filter(trip => !trip.startDate);
 
   const renderTrips = (group: Trip[]) =>
@@ -115,11 +123,19 @@ export function TripsPage() {
         <Text c="dimmed">No trips yet. Create your first trip!</Text>
       ) : (
         <Stack gap="lg">
-          {datedTrips.length > 0 && renderTrips(datedTrips)}
+          {upcomingTrips.length > 0 && renderTrips(upcomingTrips)}
           {datelessTrips.length > 0 && (
             <div>
               <Title order={4} mb="xs">No dates</Title>
               {renderTrips(datelessTrips)}
+            </div>
+          )}
+          {pastTrips.length > 0 && (
+            <div>
+              <Button variant="subtle" size="xs" onClick={() => setShowPast(o => !o)} aria-expanded={showPast}>
+                {showPast ? 'Hide' : 'Show'} past trips ({pastTrips.length})
+              </Button>
+              <Collapse in={showPast} mt="xs">{renderTrips(pastTrips)}</Collapse>
             </div>
           )}
         </Stack>

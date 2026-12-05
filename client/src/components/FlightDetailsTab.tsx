@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { NeedsAttentionCheckbox } from './NeedsAttentionCheckbox';
 import { Alert, Badge, Button, Group, Text, Textarea, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { TripElement } from '../types/trip';
 import { tripApi } from '../api/tripApi';
@@ -140,6 +141,10 @@ export function FlightDetailsTab({ tripId, element, status, onChanged, onDeleted
           </Group>
         </div>
       )}
+
+      <div style={{ marginTop: 8 }}>
+        <NeedsAttentionCheckbox tripId={tripId} element={element} onChanged={onChanged} />
+      </div>
 
       <Group mt="lg">
         {confirmingDelete ? (
