@@ -1,4 +1,5 @@
 // client/src/components/ActivityDetailsTab.tsx
+import { NeedsAttentionCheckbox } from './NeedsAttentionCheckbox';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { ActionIcon, Alert, Anchor, Badge, Button, Group, Stack, Text } from '@mantine/core';
 import { IconPencil, IconTrash } from '@tabler/icons-react';
@@ -310,6 +311,7 @@ export function ActivityDetailsTab({
         </Section>
       )}
       {element.notes && <Text size="sm" style={{ whiteSpace: 'pre-line' }}>{element.notes}</Text>}
+      <NeedsAttentionCheckbox tripId={tripId} element={element} onChanged={onChanged} />
 
       {booking && cancelling && (
         <CancelBookingModal

@@ -7,6 +7,7 @@ export interface Trip {
   startDate?: string | null;
   endDate?: string | null;
   status?: string;
+  notes?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -24,6 +25,7 @@ export interface TripElement {
   totalCash?: number;
   totalPoints?: number;
   notes?: string;
+  needsAttention?: boolean;
   sortPosition: number;
   createdAt: string;
   updatedAt: string;

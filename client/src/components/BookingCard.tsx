@@ -19,13 +19,14 @@ interface BookingCardProps {
   refreshKey?: number;
   onBookingsChanged: () => Promise<void> | void;
   onEditingChange?: (editing: boolean) => void;
+  initialFormOpen?: boolean;
 }
 
 // Bookings tab for one flight. `bookings` is the whole trip's list (needed for conflict hints).
 export function BookingCard({
-  tripId, elementId, elements, participants, bookings, onParticipantsChanged, refreshKey = 0, onBookingsChanged, onEditingChange,
+  tripId, elementId, elements, participants, bookings, onParticipantsChanged, refreshKey = 0, onBookingsChanged, onEditingChange, initialFormOpen = false,
 }: BookingCardProps) {
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(initialFormOpen);
   const [editingIds, setEditingIds] = useState<string[]>([]);
   const onEditingChangeRef = useRef(onEditingChange);
   onEditingChangeRef.current = onEditingChange;

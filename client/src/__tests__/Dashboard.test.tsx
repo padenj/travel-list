@@ -268,7 +268,7 @@ if (!hasTestingLibs) {
       await Promise.resolve();
 
       fireEvent.click(await screen.findByRole('button', { name: 'Expand notes' }));
-      const textarea = await screen.findByRole('textbox', { name: 'Trip notes editor' });
+      const textarea = await screen.findByRole('textbox', { name: 'Packing notes editor' });
       expect((textarea as HTMLTextAreaElement).value).toBe('notes-for-list-2');
 
       pendingByList['list-1']({
@@ -289,7 +289,7 @@ if (!hasTestingLibs) {
       );
 
       fireEvent.click(await screen.findByRole('button', { name: 'Expand notes' }));
-      const textarea = await screen.findByRole('textbox', { name: 'Trip notes editor' });
+      const textarea = await screen.findByRole('textbox', { name: 'Packing notes editor' });
       vi.useFakeTimers();
 
       fireEvent.change(textarea, { target: { value: 'Pack charger' } });
@@ -320,7 +320,7 @@ if (!hasTestingLibs) {
       );
 
       fireEvent.click(await screen.findByRole('button', { name: 'Expand notes' }));
-      let textarea = await screen.findByRole('textbox', { name: 'Trip notes editor' });
+      let textarea = await screen.findByRole('textbox', { name: 'Packing notes editor' });
       fireEvent.change(textarea, { target: { value: 'old-list-first' } });
       fireEvent.blur(textarea);
       fireEvent.change(textarea, { target: { value: 'old-list-second' } });
@@ -337,7 +337,7 @@ if (!hasTestingLibs) {
       await Promise.resolve();
 
       fireEvent.click(await screen.findByRole('button', { name: 'Expand notes' }));
-      textarea = await screen.findByRole('textbox', { name: 'Trip notes editor' });
+      textarea = await screen.findByRole('textbox', { name: 'Packing notes editor' });
       fireEvent.change(textarea, { target: { value: 'new-list-notes' } });
       fireEvent.blur(textarea);
       expect(apiModule.updatePackingList).toHaveBeenNthCalledWith(3, 'list-2', { notes: 'new-list-notes' });
@@ -351,7 +351,7 @@ if (!hasTestingLibs) {
       await Promise.resolve();
 
       fireEvent.click(await screen.findByRole('button', { name: 'Expand notes' }));
-      textarea = await screen.findByRole('textbox', { name: 'Trip notes editor' });
+      textarea = await screen.findByRole('textbox', { name: 'Packing notes editor' });
       fireEvent.change(textarea, { target: { value: 'switchback-fresh' } });
       fireEvent.blur(textarea);
       expect(apiModule.updatePackingList).toHaveBeenNthCalledWith(4, 'list-1', { notes: 'switchback-fresh' });
@@ -385,7 +385,7 @@ if (!hasTestingLibs) {
       );
 
       fireEvent.click(await screen.findByRole('button', { name: 'Expand notes' }));
-      const textarea = await screen.findByRole('textbox', { name: 'Trip notes editor' });
+      const textarea = await screen.findByRole('textbox', { name: 'Packing notes editor' });
 
       fireEvent.change(textarea, { target: { value: 'first-save' } });
       fireEvent.blur(textarea);

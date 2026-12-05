@@ -29,6 +29,7 @@ export default defineConfig({
       'client/src/__tests__/destinationLabel.test.ts', // Destination list label helper
       'client/src/__tests__/ManagePackingLists.test.tsx', // Manage packing lists active-list coverage
       'client/src/__tests__/TripsPage.test.tsx', // Trips page create action coverage
+      'client/src/__tests__/TripNotesTab.test.tsx', // Trip Notes tab and attention icon
       'client/src/__tests__/TripDetailPage.test.tsx', // Trip detail add actions coverage
       'client/src/__tests__/TripParticipantsPanel.test.tsx', // Trip traveler management coverage
       'client/src/__tests__/BookingTransactionList.test.tsx', // Booking transaction ledger coverage

@@ -13,6 +13,8 @@ import { FlightsSection } from '../components/FlightsSection';
 import { ElementDialog, ElementDialogTab } from '../components/ElementDialog';
 import { FlightDetailsTab } from '../components/FlightDetailsTab';
 import { FlightSeatsTab } from '../components/FlightSeatsTab';
+import { TripNotesTab } from '../components/TripNotesTab';
+import { AttentionIcon } from '../components/AttentionIcon';
 import { AddElementDialog } from '../components/AddElementDialog';
 import { BookingCard } from '../components/BookingCard';
 import { LodgingSection } from '../components/LodgingSection';
@@ -37,8 +39,8 @@ import { formatMoney } from '../utils/money';
 import { round2 } from '../utils/transactionMath';
 import '../styles/trips.css';
 
-type TripTab = 'itinerary' | 'expenses' | 'packing';
-const TRIP_TABS: TripTab[] = ['itinerary', 'expenses', 'packing'];
+type TripTab = 'itinerary' | 'expenses' | 'packing' | 'notes';
+const TRIP_TABS: TripTab[] = ['itinerary', 'expenses', 'packing', 'notes'];
 
 export function TripDetailPage() {
   const { tripId } = useParams<{ tripId: string }>();
@@ -158,6 +160,7 @@ export function TripDetailPage() {
   const activityRows = useMemo(() => buildActivityRows(elements, bookings, participants), [elements, bookings, participants]);
   const activityTotal = useMemo(() => activityTotals(elements, bookings), [elements, bookings]);
   const hiddenCount = elements.filter(e => !['flight', 'hotel', 'car_rental', 'activity'].includes(e.elementType)).length;
+  const attention = new Map(elements.filter(e => e.needsAttention).map(e => [e.id, e.notes ?? ''] as const));
   const selected = elements.find(e => e.id === selectedId) ?? null;
   const selectedBookingCount = selected ? bookings.filter(b => b.elementIds.includes(selected.id)).length : 0;
 
@@ -221,6 +224,7 @@ export function TripDetailPage() {
           refreshKey={bookingsVersion}
           onBookingsChanged={reloadAll}
           onEditingChange={setEditingBookings}
+          initialFormOpen={openRoomForm}
         />
       ),
     },
@@ -430,6 +434,7 @@ export function TripDetailPage() {
           <Tabs.Tab value="itinerary">Itinerary</Tabs.Tab>
           <Tabs.Tab value="expenses">{expenseTotal === null ? 'Expenses' : `Expenses ${formatMoney(expenseTotal)}`}</Tabs.Tab>
           <Tabs.Tab value="packing">Packing</Tabs.Tab>
+          <Tabs.Tab value="notes">Trip Notes</Tabs.Tab>
         </Tabs.List>
 
         <Tabs.Panel value="itinerary">
@@ -443,16 +448,16 @@ export function TripDetailPage() {
           ) : (
             <>
               {rows.length > 0 && (
-                <FlightsSection rows={rows} totalLabel={totals.label} paidLabel={totals.paidLabel} onOpen={id => openElement(id)} />
+                <FlightsSection rows={rows} totalLabel={totals.label} paidLabel={totals.paidLabel} attention={attention} onOpen={id => openElement(id)} />
               )}
               {lodgingRows.length > 0 && (
-                <LodgingSection rows={lodgingRows} totalLabel={lodgingTotal.label} paidLabel={lodgingTotal.paidLabel} onOpen={id => openElement(id)} />
+                <LodgingSection rows={lodgingRows} totalLabel={lodgingTotal.label} paidLabel={lodgingTotal.paidLabel} attention={attention} onOpen={id => openElement(id)} />
               )}
               {carRows.length > 0 && (
-                <CarRentalSection rows={carRows} totalLabel={carTotal.label} paidLabel={carTotal.paidLabel} onOpen={id => openElement(id)} />
+                <CarRentalSection rows={carRows} totalLabel={carTotal.label} paidLabel={carTotal.paidLabel} attention={attention} onOpen={id => openElement(id)} />
               )}
               {activityRows.length > 0 && (
-                <ActivitiesSection rows={activityRows} totalLabel={activityTotal.label} paidLabel={activityTotal.paidLabel} onOpen={id => openElement(id)} />
+                <ActivitiesSection rows={activityRows} totalLabel={activityTotal.label} paidLabel={activityTotal.paidLabel} attention={attention} onOpen={id => openElement(id)} />
               )}
             </>
           )}
@@ -478,6 +483,11 @@ export function TripDetailPage() {
 
         <Tabs.Panel value="packing" pt="md">
           <TripPackingSection trip={trip} onChanged={reload} />
+        </Tabs.Panel>
+
+        <Tabs.Panel value="notes" pt="md">
+          <TripNotesTab tripId={tripId} trip={trip} elements={elements} onChanged={reload}
+            onOpenElement={id => { setTab('itinerary'); openElement(id); }} />
         </Tabs.Panel>
       </Tabs>
 
@@ -523,9 +533,10 @@ export function TripDetailPage() {
         tripId={tripId}
         opened={adding}
         onClose={() => setAdding(false)}
-        onCreated={async () => {
+        onCreated={async created => {
           setAdding(false);
           await reload();
+          openElement(created.id, true);
         }}
       />
 
@@ -534,9 +545,9 @@ export function TripDetailPage() {
           key={selected.id}
           opened
           onClose={() => openElement(null)}
-          title={selected.elementType === 'car_rental' ? carTitle(selected) : selected.name}
+          title={<>{selected.elementType === 'car_rental' ? carTitle(selected) : selected.name}{selected.needsAttention && <AttentionIcon note={selected.notes} />}</>}
           swipeEnabled={!editingDetails && !editingBookings && !editingPayments}
-          initialTab={selected.elementType === 'hotel' && openRoomForm ? 'rooms' : undefined}
+          initialTab={openRoomForm ? (selected.elementType === 'hotel' ? 'rooms' : selected.elementType === 'flight' ? 'bookings' : undefined) : undefined}
           keepMounted={singleBookingType(selected)}
           dirty={singleBookingType(selected) && (detailsDirty || roomsDirty || editingPayments)}
           tabs={tabsFor(selected)}
