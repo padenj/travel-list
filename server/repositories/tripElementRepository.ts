@@ -24,6 +24,7 @@ export interface TripElement {
   updatedAt: string;
   deletedAt?: string | null;
   dismissedAt?: string | null;
+  needsAttention?: boolean;
   rooms?: LodgingRoom[];
   bookingId?: string | null;
   activityDetails?: ActivityDetails | null;
@@ -212,12 +213,13 @@ export class TripElementRepository {
     const row = await db.get(
       `SELECT id, trip_id as tripId, element_type as elementType, name, booking_reference as bookingReference, booking_url as bookingUrl,
               price_cash as priceCash, price_points as pricePoints, loyalty_program as loyaltyProgram, total_cash as totalCash,
-              total_points as totalPoints, notes, sort_position as sortPosition, created_at as createdAt, updated_at as updatedAt, deleted_at as deletedAt, dismissed_at as dismissedAt
+              total_points as totalPoints, notes, sort_position as sortPosition, created_at as createdAt, updated_at as updatedAt, deleted_at as deletedAt, dismissed_at as dismissedAt, needs_attention as needsAttention
        FROM trip_elements WHERE id = ? AND deleted_at IS NULL`,
       [elementId]
     );
 
     if (!row) return null;
+    row.needsAttention = !!row.needsAttention;
 
     // Hydrate with type-specific data
     if (row.elementType === 'flight') {
@@ -267,7 +269,7 @@ export class TripElementRepository {
     const rows = await db.all(
       `SELECT id, trip_id as tripId, element_type as elementType, name, booking_reference as bookingReference, booking_url as bookingUrl,
               price_cash as priceCash, price_points as pricePoints, loyalty_program as loyaltyProgram, total_cash as totalCash,
-              total_points as totalPoints, notes, sort_position as sortPosition, created_at as createdAt, updated_at as updatedAt, deleted_at as deletedAt, dismissed_at as dismissedAt
+              total_points as totalPoints, notes, sort_position as sortPosition, created_at as createdAt, updated_at as updatedAt, deleted_at as deletedAt, dismissed_at as dismissedAt, needs_attention as needsAttention
        FROM trip_elements WHERE trip_id = ? AND deleted_at IS NULL ORDER BY element_type ASC, sort_position ASC`,
       [tripId]
     );
@@ -299,12 +301,14 @@ export class TripElementRepository {
       totalCash: 'total_cash',
       totalPoints: 'total_points',
       notes: 'notes',
+      needsAttention: 'needs_attention',
       sortPosition: 'sort_position',
     };
 
     for (const [key, dbKey] of Object.entries(fieldMap)) {
       if (key in updates) {
-        dbUpdates[dbKey] = (updates as any)[key] ?? null;
+        const value = (updates as any)[key];
+        dbUpdates[dbKey] = key === 'needsAttention' ? (value ? 1 : 0) : value ?? null;
       }
     }
 

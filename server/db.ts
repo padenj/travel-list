@@ -237,6 +237,7 @@ const SCHEMAS = {
       start_date TEXT,
       end_date TEXT,
       status TEXT,
+      notes TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       deleted_at TEXT,
@@ -303,6 +304,7 @@ const SCHEMAS = {
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       deleted_at TEXT,
       dismissed_at TEXT,
+      needs_attention INTEGER NOT NULL DEFAULT 0,
       FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
     );
 

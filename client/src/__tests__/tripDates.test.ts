@@ -10,9 +10,12 @@ describe('tripDates', () => {
     expect(formatTripDateRange('2026-12-28', '2027-01-03')).toBe('Dec 28, 2026 – Jan 3, 2027');
   });
 
-  it('returns an empty string when either date is missing or invalid', () => {
+  it('shows an open-ended trip by its start date', () => {
+    expect(formatTripDateRange('2026-08-29', undefined)).toBe('Starts Aug 29, 2026');
+  });
+
+  it('returns an empty string without a start date or with an invalid one', () => {
     expect(formatTripDateRange(undefined, '2026-09-05')).toBe('');
-    expect(formatTripDateRange('2026-08-29', undefined)).toBe('');
     expect(formatTripDateRange('nope', '2026-09-05')).toBe('');
   });
 

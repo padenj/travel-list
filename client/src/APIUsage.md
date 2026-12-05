@@ -104,8 +104,9 @@ Keep this checklist updated as you complete migration verification and removal s
   - client/src/components/ItemEditDrawer.tsx
 
 ### Trip tracking (`client/src/api/tripApi.ts`)
-- `getTrips`, `createTrip` (dates optional; the trip starts with one destination), `updateTrip` (a rename also renames its destination lists), `deleteTrip` (also deletes the trip's destinations and lists):
+- `getTrips`, `createTrip` (dates optional; the trip starts with one destination), `updateTrip` (a rename also renames its destination lists; `notes` holds the Trip Notes tab text), `deleteTrip` (also deletes the trip's destinations and lists):
   - client/src/pages/TripsPage.tsx
+  - client/src/components/TripNotesTab.tsx (`updateTrip` with `notes`)
   - client/src/components/ManagePackingLists.tsx (`deleteTrip` from a trip card)
 - `copyTrip`:
   - client/src/components/ManagePackingLists.tsx (Copy on a trip card; creates a dateless copy with every destination)
@@ -117,8 +118,9 @@ Keep this checklist updated as you complete migration verification and removal s
   - client/src/components/AddLodgingDialog.tsx (hotel stay with `typeSpecificData` and the stay's `booking`)
   - client/src/components/AddCarRentalDialog.tsx (car rental with `typeSpecificData` (incl. `drivers`) and the car's `booking`; `carPayload` in `utils/carDraft.ts`)
   - client/src/components/AddActivityDialog.tsx (activity with `typeSpecificData`, its `booking` (`status` planned/booked, `travelerIds`, `journeyPrices`) and optional `firstTransaction`)
-- `updateElement` (flight notes, `null` clears; hotel stay and car rental fields plus `booking`):
+- `updateElement` (flight notes, `null` clears; `needsAttention` flag; hotel stay and car rental fields plus `booking`):
   - client/src/components/FlightDetailsTab.tsx
+  - client/src/components/NeedsAttentionCheckbox.tsx, client/src/components/TripNotesTab.tsx (`needsAttention`, element `notes`)
   - client/src/components/LodgingDetailsTab.tsx
   - client/src/components/CarDetailsTab.tsx
   - client/src/components/ActivityDetailsTab.tsx (activity fields plus `booking`; no `elementType`, no `booking.status`)

@@ -95,7 +95,7 @@ export default function Dashboard(): React.ReactElement {
     try {
       const result = await updatePackingList(listId, { notes });
       if (!result.response.ok) {
-        showNotification({ title: 'Save failed', message: 'Could not save trip notes', color: 'yellow' });
+        showNotification({ title: 'Save failed', message: 'Could not save packing notes', color: 'yellow' });
         return;
       }
       setGroups(prev => prev.map(g => (g.listId === listId ? { ...g, notes } : g)));
@@ -106,7 +106,7 @@ export default function Dashboard(): React.ReactElement {
       setLoadedNotes(notes);
       if (!notesEditingRef.current) setNotesDraft(notes);
     } catch (err) {
-      showNotification({ title: 'Save failed', message: 'Could not save trip notes', color: 'yellow' });
+      showNotification({ title: 'Save failed', message: 'Could not save packing notes', color: 'yellow' });
     }
   }, [getNotesGeneration]);
 
@@ -410,6 +410,9 @@ export default function Dashboard(): React.ReactElement {
                 if (requestOpenEdit) requestOpenEdit(editListId);
                 openForList(editListId, listNameFor(editListId));
               }}>Edit list</Button>
+              {tripInfo && (
+                <Button size="xs" variant="light" component="a" href={`/trips/${tripInfo.id}`}>View trip</Button>
+              )}
               {activeListId && tripInfo && (
                 <Button size="xs" variant="light" disabled={!online} onClick={() => setDestinationsOpen(true)}>
                   {online ? 'Destinations' : 'Needs a connection'}
@@ -438,7 +441,7 @@ export default function Dashboard(): React.ReactElement {
               <div style={{ border: '1px solid #dee2e6', borderRadius: 8, padding: 12 }}>
                 <Group justify="space-between" gap="sm">
                   <Group gap="sm">
-                    <Text fw={600}>Trip Notes</Text>
+                    <Text fw={600}>Packing Notes</Text>
                     {isTrip && viewMode === 'columns' && (
                       <NotesDestinationPicker groups={groups} value={notesListId} onChange={selectNotesGroup} />
                     )}
@@ -454,7 +457,7 @@ export default function Dashboard(): React.ReactElement {
                 </Group>
                 {notesExpanded ? (
                   <textarea
-                    aria-label="Trip notes editor"
+                    aria-label="Packing notes editor"
                     value={notesDraft}
                     onChange={handleNotesChange}
                     onBlur={handleNotesBlur}

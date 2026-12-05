@@ -3,6 +3,7 @@ import { Badge, Button, Text } from '@mantine/core';
 import { IconCar } from '@tabler/icons-react';
 import { CarRow } from '../utils/carRows';
 import { ELEMENT_STATUS_COLOR, ELEMENT_STATUS_LABEL, isArchived } from '../utils/elementStatus';
+import { AttentionIcon } from './AttentionIcon';
 import classes from './LodgingSection.module.css';
 
 interface CarRentalSectionProps {
@@ -10,11 +11,13 @@ interface CarRentalSectionProps {
   totalLabel: string;
   /** Paid across the section's bookings; '' hides it. */
   paidLabel?: string;
+  /** Notes of elements flagged "Needs attention", by element id. */
+  attention?: Map<string, string>;
   onOpen: (elementId: string) => void;
 }
 
 // The trip page's Cars section; same layout as Lodging, with the pickup location on the sub-line.
-export function CarRentalSection({ rows, totalLabel, paidLabel = '', onOpen }: CarRentalSectionProps) {
+export function CarRentalSection({ rows, totalLabel, paidLabel = '', attention, onOpen }: CarRentalSectionProps) {
   const [showArchived, setShowArchived] = useState(false);
   const active = rows.filter(row => !isArchived(row.status));
   const archived = rows.filter(row => isArchived(row.status));
@@ -38,7 +41,7 @@ export function CarRentalSection({ rows, totalLabel, paidLabel = '', onOpen }: C
       onClick={() => onOpen(row.id)}
       onKeyDown={event => handleKeyDown(event, row.id)}
     >
-      <span className={`${classes.name} ${classes.strong}`}>{row.name}</span>
+      <span className={`${classes.name} ${classes.strong}`}>{row.name}{attention?.has(row.id) && <AttentionIcon note={attention.get(row.id)} />}</span>
       <span className={classes.date}>{row.dateLabel}</span>
       <span className={`${classes.price} ${row.status === 'booked' ? '' : classes.muted}`}>{row.priceLabel}</span>
       <span className={classes.confirm}>{row.confirmation}</span>

@@ -12,6 +12,7 @@ function monthDay([year, month, day]: YMD): string {
 export function formatTripDateRange(start?: string | null, end?: string | null): string {
   const s = parseYMD(start);
   const e = parseYMD(end);
+  if (s && !e) return `Starts ${monthDay(s)}, ${s[0]}`;
   if (!s || !e) return '';
   if (s[0] === e[0]) return `${monthDay(s)} – ${monthDay(e)}, ${e[0]}`;
   return `${monthDay(s)}, ${s[0]} – ${monthDay(e)}, ${e[0]}`;
@@ -27,4 +28,15 @@ export function nightsBetween(start?: string | null, end?: string | null): numbe
 
 export function formatNights(nights: number): string {
   return `${nights} night${nights === 1 ? '' : 's'}`;
+}
+
+export function todayYMD(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** A trip is past once its end date (or its start date, when open-ended) is before today. */
+export function isPastTrip(trip: { startDate?: string | null; endDate?: string | null }, today: string = todayYMD()): boolean {
+  const last = (trip.endDate || trip.startDate || '').slice(0, 10);
+  return !!last && last < today;
 }
