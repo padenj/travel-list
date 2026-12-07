@@ -235,8 +235,59 @@ describe('TransactionRepository — trip ledger', () => {
     expect(refund).toMatchObject({ kind: 'refund', amountCash: 50, cost: -50 });
     await expect(repo.addTransaction(hotelBooking, { amountCash: 1, item: 'x' }))
       .rejects.toThrow('Booking transactions take their name and category from the booking');
-    await expect(repo.updateTransaction(pay.id, { categoryId: food }))
+    await expect(repo.updateTransaction(pay.id, { item: 'x' }))
       .rejects.toThrow('Booking transactions take their name and category from the booking');
+    await expect(repo.updateTransaction(pay.id, { categoryId: food }))
+      .rejects.toThrow('Category is set automatically for this booking');
+  });
+
+  it('flags which rows can change category', async () => {
+    const tour = await booking([await element('activity', 'Snorkel')]);
+    const flight = await booking([await element('flight', 'SEA → SJD')]);
+    const car = await booking([await element('car_rental', 'Hertz')]);
+    const flags = async (id: string) => (await repo.addTransaction(id, { amountCash: 1 })).categoryEditable;
+    expect(await flags(tour)).toBe(true);
+    expect(await flags(hotelBooking)).toBe(false);
+    expect(await flags(flight)).toBe(false);
+    expect(await flags(car)).toBe(false);
+    expect((await expense()).categoryEditable).toBe(true);
+    const atm = await repo.addTripTransaction(tripId, { kind: 'withdrawal', item: 'ATM', amountCash: 20, withdrawalMode: 'spend' });
+    expect(atm.categoryEditable).toBe(false);
+  });
+
+  it("changes an activity booking's category from one of its payments", async () => {
+    const tour = await booking([await element('activity', 'Snorkel')]);
+    const first = await repo.addTransaction(tour, { amountCash: 10 });
+    const second = await repo.addTransaction(tour, { amountCash: 20 });
+    const updated = await repo.updateTransaction(first.id, { categoryId: food, amountCash: 15 });
+    expect(updated).toMatchObject({ categoryId: food, categoryName: 'Food', amountCash: 15, categorySource: 'booking' });
+    expect((await repo.getTransactionById(second.id))).toMatchObject({ categoryId: food, categoryName: 'Food' });
+    const db = await getDb();
+    expect((await db.get(`SELECT category_id AS c FROM bookings WHERE id = ?`, [tour])).c).toBe(food);
+    expect((await db.get(`SELECT category_id AS c FROM transactions WHERE id = ?`, [first.id])).c).toBeNull();
+
+    const cleared = await repo.updateTransaction(second.id, { categoryId: null });
+    expect(cleared).toMatchObject({ categoryId: null, categoryName: 'Uncategorized' });
+  });
+
+  it('rejects an unusable activity category without saving anything', async () => {
+    const tour = await booking([await element('activity', 'Snorkel')]);
+    const pay = await repo.addTransaction(tour, { amountCash: 10 });
+    const cash = (await new ExpenseCategoryRepository().getBySystemKey(familyId, 'cash_withdrawal')).id;
+    await expect(repo.updateTransaction(pay.id, { categoryId: cash, amountCash: 99 })).rejects.toThrow('Unknown category');
+    await expect(repo.updateTransaction(pay.id, { categoryId: 'nope' })).rejects.toThrow('Unknown category');
+    await expect(repo.updateTransaction(pay.id, { categoryId: 5 })).rejects.toThrow('Unknown category');
+    await expect(repo.updateTransaction(pay.id, { categoryId: food, amountCash: 'x' })).rejects.toThrow('Amount must be a number');
+    expect(await repo.getTransactionById(pay.id)).toMatchObject({ amountCash: 10, categoryId: null });
+  });
+
+  it("lets an activity payment keep its booking's archived category", async () => {
+    const categories = new ExpenseCategoryRepository();
+    const tour = await booking([await element('activity', 'Snorkel')]);
+    await (await getDb()).run(`UPDATE bookings SET category_id = ? WHERE id = ?`, [food, tour]);
+    const pay = await repo.addTransaction(tour, { amountCash: 10 });
+    await categories.update(familyId, food, { archived: true });
+    expect(await repo.updateTransaction(pay.id, { categoryId: food, notes: 'kept' })).toMatchObject({ categoryId: food, notes: 'kept' });
   });
 
   it('derives categories for flight, car and activity bookings', async () => {

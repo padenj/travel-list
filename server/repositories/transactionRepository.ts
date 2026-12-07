@@ -20,6 +20,8 @@ export interface TripTransaction {
   categoryId: string | null;
   categoryName: string;
   categorySource: 'booking' | 'custom';
+  /** Manual expenses and activity bookings; flight, stay, car and withdrawal rows are categorised automatically. */
+  categoryEditable: boolean;
   amountCash: number;
   amountPoints: number;
   loyaltyProgramId: string | null;
@@ -100,7 +102,7 @@ function textOrNull(v: unknown, message: string): string | null {
   return v.trim() || null;
 }
 
-interface BookingContext { label: string; categoryId: string | null; elementId: string | null }
+interface BookingContext { label: string; categoryId: string | null; elementId: string | null; categoryEditable: boolean }
 
 // Label, category and first element of every booking on the trip (spec §2.1). Soft-deleted elements still
 // supply the category and (when no live element remains) the label; only `elementId` ignores them.
@@ -121,13 +123,15 @@ async function bookingContexts(db: any, tripId: string, categories: ExpenseCateg
     const live = elements.filter((e: Row) => !e.deleted);
     const named = live.length > 0 ? live : elements;
     const types = new Set(elements.map((e: Row) => e.type));
+    // Same rule as BookingRepository.resolveCategory: only all-activity bookings carry their own category.
+    const categoryEditable = elements.length > 0 && elements.every((e: Row) => e.type === 'activity');
     const categoryId = types.has('flight') ? system('flight')
       : types.has('hotel') ? system('lodging')
         : types.has('car_rental') ? system('transit')
           : b.categoryId ?? null;
     const names = named.map((e: Row) => (e.name ?? '').trim() || ELEMENT_NOUN[e.type] || 'Booking');
     const label = names.length > 0 ? names.join(' + ') : b.conf ? `Booking ${b.conf}` : 'Booking';
-    out.set(b.id, { label, categoryId, elementId: live[0]?.id ?? null });
+    out.set(b.id, { label, categoryId, elementId: live[0]?.id ?? null, categoryEditable });
   }
   return out;
 }
@@ -148,6 +152,7 @@ function fromRow(r: Row, booking: BookingContext | undefined, categories: Map<st
     categoryId,
     categoryName: (categoryId && categories.get(categoryId)?.name) || 'Uncategorized',
     categorySource: r.booking_id ? 'booking' : 'custom',
+    categoryEditable: r.booking_id ? booking?.categoryEditable ?? false : kind === 'expense',
     amountCash: s * (r.amount_cash ?? 0) || 0,
     amountPoints: s * (r.amount_points ?? 0) || 0,
     loyaltyProgramId: r.loyalty_program_id ?? null,
@@ -236,6 +241,20 @@ export class TransactionRepository {
     return rows.map(r => fromRow(r, r.booking_id ? contexts.get(r.booking_id) : undefined, byId));
   }
 
+  // An activity booking's category, changed from one of its transactions; other bookings are categorised by kind.
+  private async setBookingCategory(familyId: string, tripId: string, bookingId: string, raw: unknown): Promise<void> {
+    const db = await this.db;
+    const categories = await this.categories.list(familyId, true);
+    const context = (await bookingContexts(db, tripId, categories)).get(bookingId);
+    if (!context?.categoryEditable) throw new TransactionError('Category is set automatically for this booking');
+    let categoryId: string | null = null;
+    if (raw !== null) {
+      if (typeof raw !== 'string' || !raw) throw new TransactionError('Unknown category');
+      categoryId = await this.categories.usableId(familyId, raw, context.categoryId);
+    }
+    await db.run(`UPDATE bookings SET category_id = ?, updated_at = datetime('now') WHERE id = ?`, [categoryId, bookingId]);
+  }
+
   // Validates `input` merged over `current` (null when adding) and writes the row. Returns its id.
   private async save(current: Row | null, target: Target, input: TransactionInput): Promise<string> {
     const db = await this.db;
@@ -250,9 +269,8 @@ export class TransactionRepository {
       let item: string | null = null;
       let categoryId: string | null = null;
       if (bookingId) {
-        if (has(input, 'item') || has(input, 'categoryId')) {
-          throw new TransactionError('Booking transactions take their name and category from the booking');
-        }
+        if (has(input, 'item')) throw new TransactionError('Booking transactions take their name and category from the booking');
+        if (has(input, 'categoryId')) await this.setBookingCategory(familyId, tripId, bookingId, input.categoryId);
       } else {
         const rawItem = pick('item', current?.item);
         item = typeof rawItem === 'string' ? rawItem.trim() : '';

@@ -226,6 +226,63 @@ describe('TransactionFormModal — booking mode', () => {
   });
 });
 
+describe('TransactionFormModal — activity booking category', () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => cleanup());
+
+  const activity = makeBookingTransaction({
+    bookingId: 'b2', label: 'Snorkel', categoryId: 'food', categoryName: 'Food', categoryEditable: true,
+  });
+  const renderLedger = (transaction: typeof activity, props: Partial<React.ComponentProps<typeof TransactionFormModal>> = {}) =>
+    renderModal({ bookingId: undefined, transaction, editBookingCategory: true, ...props });
+
+  it("changes the booking's category from the expense dialog", async () => {
+    (tripApi.updateBookingTransaction as any).mockResolvedValue({});
+    renderLedger(activity);
+    expect(await screen.findByText('Applies to every payment on this booking.')).toBeTruthy();
+    expect(screen.getByText('Snorkel')).toBeTruthy();
+    await waitFor(() => expect((screen.getByRole('textbox', { name: 'Category' }) as HTMLInputElement).value).toBe('Food'));
+    await pickOption('Category', 'Lodging');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(tripApi.updateBookingTransaction).toHaveBeenCalledWith(
+      'trip-1', 'b2', 't1', expect.objectContaining({ categoryId: 'lodging', amountCash: 10 }),
+    ));
+  });
+
+  it('can clear the category to Uncategorized', async () => {
+    (tripApi.updateBookingTransaction as any).mockResolvedValue({});
+    renderLedger(activity);
+    await waitFor(() => expect((screen.getByRole('textbox', { name: 'Category' }) as HTMLInputElement).value).toBe('Food'));
+    const input = screen.getByRole('textbox', { name: 'Category' });
+    const clear = input.closest('.mantine-Input-wrapper')?.querySelector('button');
+    fireEvent.click(clear!);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(tripApi.updateBookingTransaction).toHaveBeenCalledWith(
+      'trip-1', 'b2', 't1', expect.objectContaining({ categoryId: null }),
+    ));
+  });
+
+  it('sends no category when it is unchanged', async () => {
+    (tripApi.updateBookingTransaction as any).mockResolvedValue({});
+    renderLedger(activity);
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(tripApi.updateBookingTransaction).toHaveBeenCalled());
+    expect((tripApi.updateBookingTransaction as any).mock.calls[0][3]).not.toHaveProperty('categoryId');
+  });
+
+  it('shows no picker for bookings categorised by kind', async () => {
+    renderLedger(makeBookingTransaction());
+    expect(await screen.findByText('Coast Hotel · Lodging')).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'Category' })).toBeNull();
+  });
+
+  it('shows no picker unless the caller allows it', async () => {
+    renderLedger(activity, { editBookingCategory: false });
+    expect(await screen.findByText('Snorkel · Food')).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'Category' })).toBeNull();
+  });
+});
+
 describe('TransactionFormModal — trip mode', () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => cleanup());
