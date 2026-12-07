@@ -5,7 +5,7 @@ import { TripTransaction } from '../types/trip';
 export function makeTransaction(overrides: Partial<TripTransaction> = {}): TripTransaction {
   return {
     id: 't1', tripId: 'trip-1', bookingId: null, elementId: null, kind: 'expense', item: 'Lunch', label: 'Lunch',
-    categoryId: 'food', categoryName: 'Food', categorySource: 'custom',
+    categoryId: 'food', categoryName: 'Food', categorySource: 'custom', categoryEditable: true,
     amountCash: 10, amountPoints: 0, loyaltyProgramId: null, loyaltyProgramName: null,
     transactionDate: '2026-09-29', notes: null,
     paymentMethodId: null, paymentMethodNickname: null, paymentMethodIsCash: false,
@@ -20,6 +20,6 @@ export function makeTransaction(overrides: Partial<TripTransaction> = {}): TripT
 export function makeBookingTransaction(overrides: Partial<TripTransaction> = {}): TripTransaction {
   return makeTransaction({
     bookingId: 'b1', elementId: 'el-1', kind: 'payment', item: null, label: 'Coast Hotel',
-    categoryId: 'lodging', categoryName: 'Lodging', categorySource: 'booking', ...overrides,
+    categoryId: 'lodging', categoryName: 'Lodging', categorySource: 'booking', categoryEditable: false, ...overrides,
   });
 }

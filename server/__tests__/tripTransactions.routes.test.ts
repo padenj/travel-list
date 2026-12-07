@@ -39,6 +39,18 @@ describe('/api/trips/:tripId/transactions', () => {
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('Booking transactions take their name and category from the booking');
     expect((await t.patch(`/transactions/${rows[0].id}`, { notes: 'deposit' })).body.notes).toBe('deposit');
+    const category = await t.patch(`/transactions/${rows[0].id}`, { categoryId: food });
+    expect(category.status).toBe(400);
+    expect(category.body.error).toBe('Category is set automatically for this booking');
+  });
+
+  it("changes an activity booking's category from its payment", async () => {
+    await t.activity({}, { dueAtBookingCash: 40 }, { firstTransaction: { transactionDate: '2027-01-01' } });
+    const [row] = (await t.get('/transactions')).body;
+    expect(row).toMatchObject({ categorySource: 'booking', categoryEditable: true });
+    const res = await t.patch(`/transactions/${row.id}`, { categoryId: food });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ categoryId: food, categoryName: 'Food' });
   });
 
   it('only creates expenses and withdrawals', async () => {

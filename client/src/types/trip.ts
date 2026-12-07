@@ -330,6 +330,8 @@ export interface TripTransaction {
   /** Category name, or 'Uncategorized'. */
   categoryName: string;
   categorySource: 'booking' | 'custom';
+  /** Manual expenses and activity bookings (changing it on a booking row changes the booking's category). */
+  categoryEditable: boolean;
   amountCash: number;
   amountPoints: number;
   loyaltyProgramId: string | null;

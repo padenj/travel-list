@@ -34,6 +34,8 @@ interface TransactionFormModalProps {
   kind?: TransactionKind;
   /** The trip's ledger, for the default currency and the cash rate. */
   tripTransactions?: TripTransaction[];
+  /** Offer the category of an activity booking's payment (changes the booking's category). */
+  editBookingCategory?: boolean;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -89,7 +91,7 @@ function payingCashKey(d: TransactionDraft, cashMethodId: string | null): string
 }
 
 export function TransactionFormModal({
-  opened, tripId, mode, bookingId, transaction, kind, tripTransactions = NO_ROWS, onClose, onSaved,
+  opened, tripId, mode, bookingId, transaction, kind, tripTransactions = NO_ROWS, editBookingCategory = false, onClose, onSaved,
 }: TransactionFormModalProps) {
   const isMobile = Boolean(useMediaQuery('(max-width: 48em)'));
   const newKind = kind ?? (mode === 'trip' ? 'expense' : 'payment');
@@ -150,6 +152,7 @@ export function TransactionFormModal({
 
   const booking = isBookingKind(draft.kind);
   const isRefund = draft.kind === 'refund';
+  const showBookingCategory = editBookingCategory && booking && Boolean(transaction?.categoryEditable);
   const noun = TITLES[draft.kind];
   const title = `${transaction ? 'Edit' : 'Add'} ${noun}`;
   const showLoyalty = draft.kind !== 'withdrawal' && Number(draft.points || 0) !== 0;
@@ -168,6 +171,7 @@ export function TransactionFormModal({
       return;
     }
     const payload = transactionPayload(draft, Boolean(transaction));
+    if (showBookingCategory && draft.categoryId !== transaction?.categoryId) payload.categoryId = draft.categoryId;
     try {
       setSaving(true);
       setError(null);
@@ -205,7 +209,9 @@ export function TransactionFormModal({
 
   return (
     <Modal opened={opened} onClose={onClose} title={title} size="md" zIndex={300} fullScreen={isMobile} centered={!isMobile}>
-      {transaction?.bookingId && <Text size="sm" fw={500}>{`${transaction.label} · ${transaction.categoryName}`}</Text>}
+      {transaction?.bookingId && (
+        <Text size="sm" fw={500}>{showBookingCategory ? transaction.label : `${transaction.label} · ${transaction.categoryName}`}</Text>
+      )}
       {transaction && booking && <Text size="sm" c="dimmed" mb="sm">{transactionSummary(transaction)}</Text>}
       {error && <Alert color="red" mb="sm">{error}</Alert>}
       <Stack gap="xs">
@@ -220,6 +226,12 @@ export function TransactionFormModal({
             onChange={e => set({ transactionDate: e.currentTarget.value })} />
           {draft.kind === 'expense' && (
             <ExpenseCategorySelect required value={draft.categoryId} onChange={categoryId => set({ categoryId })} />
+          )}
+          {showBookingCategory && (
+            <Stack gap={2}>
+              <ExpenseCategorySelect clearable value={draft.categoryId} onChange={categoryId => set({ categoryId })} />
+              <Text size="xs" c="dimmed">Applies to every payment on this booking.</Text>
+            </Stack>
           )}
         </SimpleGrid>
         {!booking && (

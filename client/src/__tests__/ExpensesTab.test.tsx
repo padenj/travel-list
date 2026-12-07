@@ -141,6 +141,19 @@ describe('ExpensesTab', () => {
     await waitFor(() => expect(onBookingsChanged).toHaveBeenCalled());
   });
 
+  it("offers the category of an activity booking's payment", async () => {
+    const snorkel = makeBookingTransaction({
+      id: 'a1', bookingId: 'b2', label: 'Snorkel', categoryId: 'food', categoryName: 'Food', categoryEditable: true, transactionDate: '2026-09-30',
+    });
+    (tripApi.listTripTransactions as any).mockResolvedValue([hotel, snorkel]);
+    renderTab();
+    await screen.findByRole('table', { name: 'Expenses' });
+    fireEvent.click(screen.getByRole('button', { name: 'Snorkel' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit transaction' });
+    expect(within(dialog).getByRole('textbox', { name: 'Category' })).toBeTruthy();
+    expect(within(dialog).getByText('Applies to every payment on this booking.')).toBeTruthy();
+  });
+
   it('opens the booking from a booking row', async () => {
     const { onOpenBooking } = renderTab();
     await screen.findByRole('table', { name: 'Expenses' });
