@@ -146,7 +146,7 @@ export class PaymentMethodRepository {
       if (await flagged()) return;
       const named = await db.get(
         `SELECT id FROM payment_methods WHERE family_id = ? AND archived_at IS NULL AND lower(nickname) = 'cash'`, [familyId]);
-      if (named) await db.run(`UPDATE payment_methods SET is_cash = 1 WHERE id = ?`, [named.id]);
+      if (named) await db.run(`UPDATE payment_methods SET is_cash = 1, refunds_fx_fees = 0, refunds_atm_fees = 0, refunds_bank_fees = 0 WHERE id = ?`, [named.id]);
       else await db.run(`INSERT INTO payment_methods (id, family_id, nickname, is_cash) VALUES (?, ?, 'Cash', 1)`, [uuidv4(), familyId]);
     });
   }

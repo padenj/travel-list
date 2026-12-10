@@ -72,4 +72,20 @@ describe('payment method refund settings', () => {
     expect(res.status).toBe(400);
     expect(res.body.error).toBe("The Cash payment method can't be changed");
   });
+
+  it('clears the refund flags when a method named Cash is adopted as the Cash method', async () => {
+    const created = await t.api.post('/payment-methods', { nickname: 'Cash', refundsAtmFees: true });
+    expect(created.body.refundsAtmFees).toBe(true);
+    const listed = (await t.api.get('/payment-methods')).body.filter((m: Row) => m.isCash);
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({ id: created.body.id, refundsFxFees: false, refundsAtmFees: false, refundsBankFees: false });
+  });
+
+  it('rejects non-boolean flags on create without creating a row', async () => {
+    const res = await t.api.post('/payment-methods', { nickname: 'Amex', refundsFxFees: 'yes' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('Refund settings must be true or false');
+    const names = (await t.api.get('/payment-methods')).body.map((m: Row) => m.nickname);
+    expect(names).not.toContain('Amex');
+  });
 });
