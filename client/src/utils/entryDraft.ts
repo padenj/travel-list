@@ -139,12 +139,17 @@ export function entryDraftFromTransaction(t: TripTransaction): EntryDraft {
     needsAttention: t.needsAttentionManual,
     withdrawalMode: t.withdrawalMode ?? 'track',
   };
-  // Expenses keep their stored USD and rate; a withdrawal's charge (withdrawn + ATM fee) is re-derived from its rate.
+  // Expenses keep their stored USD and rate; a withdrawal's charge (withdrawn + ATM fee) is derived from its stored USD.
   let priced = base;
   if (entered && kind === 'expense') {
     priced = { ...base, chargedUsd: t.amountCash.toFixed(2), rate: String(t.exchangeRate), usdSource: 'usd' };
   } else if (entered) {
-    priced = syncStatement({ ...base, rate: String(t.exchangeRate), usdSource: 'rate' });
+    // The charge comes from the stored USD (withdrawn share of withdrawn + ATM fee), so saving reproduces it; a rounded rate would not.
+    const withdrawn = positive(base.amount);
+    const charged = chargedForeign(base);
+    priced = withdrawn !== null && charged !== null
+      ? { ...base, chargedUsd: round2(t.amountCash * charged / withdrawn).toFixed(2), rate: String(t.exchangeRate), usdSource: 'usd' }
+      : syncStatement({ ...base, rate: String(t.exchangeRate), usdSource: 'rate' });
   }
   return { ...priced, statementOpen: hasStatementData(priced) };
 }
@@ -223,7 +228,12 @@ export function entryPayload(d: EntryDraft, isEdit: boolean): TransactionPayload
   if (foreign) {
     if (rate === null) amountCash = 0;
     else if (d.kind === 'expense') amountCash = round2(Number(d.chargedUsd));
-    else amountCash = round2(amount * rate);
+    else {
+      // A typed USD is split between the withdrawal and its ATM fee directly: a rounded rate would skew it for low-value currencies.
+      const usd = positive(d.chargedUsd);
+      const base = chargedForeign(d);
+      amountCash = d.usdSource === 'usd' && usd !== null && base !== null ? round2(usd * amount / base) : round2(amount * rate);
+    }
   }
   const points = d.kind === 'withdrawal' ? 0 : Math.trunc(Number(d.points || 0));
   const loyalty = points === 0 ? { loyaltyProgramId: null } : d.loyaltyProgram ? loyaltyProgramPayload(d.loyaltyProgram) : {};

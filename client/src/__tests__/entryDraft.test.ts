@@ -54,6 +54,15 @@ describe('statement side', () => {
     expect(entryPayload(d, false)).toMatchObject({ amountCash: 149.14, exchangeRate: 0.745707, foreignAmount: 200, atmFeeForeign: 5 });
   });
 
+  it('keeps the typed USD for a withdrawal in a low-value currency', () => {
+    const w = setEntryAtmFee({ ...newEntryDraft('withdrawal', 'IDR', DAY), amount: '2000000' }, '50000');
+    const d = editStatement(w, 'usd', '79.00');
+    expect(d.rate).toBe('0.000039');
+    expect(entryPayload(d, false)).toMatchObject({ amountCash: 77.07, exchangeRate: 0.000039, foreignAmount: 2000000, atmFeeForeign: 50000 });
+    const byRate = editStatement(w, 'rate', '0.000039');
+    expect(entryPayload(byRate, false)).toMatchObject({ amountCash: 78, exchangeRate: 0.000039 });
+  });
+
   it('clears the statement side when the currency changes', () => {
     const d = editStatement(sgdLunch(), 'usd', '13.72');
     expect(setEntryCurrency(d, 'THB')).toMatchObject({ currency: 'THB', chargedUsd: '', rate: '', usdSource: null });
@@ -187,18 +196,38 @@ describe('entryDraftFromTransaction', () => {
     expect(entryDraftFromTransaction(pending)).toMatchObject({ amount: '18.4', rate: '' });
   });
 
-  it('reads a withdrawal, re-deriving its charge from the rate', () => {
+  it('reads a withdrawal, deriving its charge from the stored USD', () => {
     const w = makeTransaction({
       kind: 'withdrawal', item: 'ATM withdrawal', withdrawalMode: 'spend', foreignCurrency: 'SGD', foreignAmount: 200, atmFeeForeign: 5,
       exchangeRate: 0.7457, amountCash: 149.14, rateSource: 'entered',
     });
     expect(entryDraftFromTransaction(w)).toMatchObject({
-      kind: 'withdrawal', amount: '200', atmFee: '5', rate: '0.7457', chargedUsd: '152.87', usdSource: 'rate', withdrawalMode: 'spend',
+      kind: 'withdrawal', amount: '200', atmFee: '5', rate: '0.7457', chargedUsd: '152.87', usdSource: 'usd', withdrawalMode: 'spend',
     });
   });
 
   it('reads a USD row and a tip row', () => {
     expect(entryDraftFromTransaction(makeTransaction())).toMatchObject({ currency: 'USD', amount: '10', statementOpen: false });
     expect(entryDraftFromTransaction(makeTransaction({ parentTransactionId: 'p' })).parentId).toBe('p');
+  });
+});
+
+describe('edit round-trip', () => {
+  it('reproduces a reconciled foreign expense', () => {
+    const t = makeTransaction({
+      item: 'Hawker', categoryId: 'food', foreignCurrency: 'SGD', foreignAmount: 18.4, exchangeRate: 0.745652, amountCash: 13.72,
+      rateSource: 'entered', paymentMethodId: 'visa',
+    });
+    expect(entryPayload(entryDraftFromTransaction(t), true)).toMatchObject({ amountCash: 13.72, exchangeRate: 0.745652, foreignAmount: 18.4 });
+  });
+
+  it('reproduces a low-value-currency withdrawal and shows the charged USD', () => {
+    const t = makeTransaction({
+      kind: 'withdrawal', item: 'ATM withdrawal', withdrawalMode: 'track', foreignCurrency: 'IDR', foreignAmount: 2000000, atmFeeForeign: 50000,
+      exchangeRate: 0.000039, amountCash: 77.07, rateSource: 'entered',
+    });
+    const d = entryDraftFromTransaction(t);
+    expect(d).toMatchObject({ chargedUsd: '79.00', rate: '0.000039', usdSource: 'usd' });
+    expect(entryPayload(d, true)).toMatchObject({ amountCash: 77.07, exchangeRate: 0.000039, foreignAmount: 2000000, atmFeeForeign: 50000 });
   });
 });
