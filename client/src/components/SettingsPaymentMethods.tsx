@@ -1,10 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActionIcon, Alert, Badge, Button, Card, Group, Stack, Table, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Alert, Badge, Button, Card, Checkbox, Group, Stack, Table, Text, TextInput } from '@mantine/core';
 import { IconArchive, IconArchiveOff, IconLock, IconPencil, IconTrash } from '@tabler/icons-react';
-import { PaymentMethod } from '../types/trip';
+import { PaymentMethod, RefundFlags } from '../types/trip';
 import { paymentMethodApi } from '../api/paymentMethodApi';
 
 const countLabel = (n: number) => `${n} transaction${n === 1 ? '' : 's'}`;
+
+const REFUND_FLAGS: { key: keyof RefundFlags; label: string }[] = [
+  { key: 'refundsFxFees', label: 'Refunds FX fees' },
+  { key: 'refundsAtmFees', label: 'Refunds ATM fees' },
+  { key: 'refundsBankFees', label: 'Refunds bank fees' },
+];
 
 export default function SettingsPaymentMethods(): React.ReactElement {
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
@@ -84,11 +90,28 @@ export default function SettingsPaymentMethods(): React.ReactElement {
                         <Button size="compact-xs" variant="default" onClick={() => setRenamingId(null)}>Cancel</Button>
                       </Group>
                     ) : (
-                      <Group gap="xs">
-                        <Text size="sm">{m.nickname}</Text>
-                        {m.archived && <Badge size="xs" color="gray">Archived</Badge>}
-                        {m.isCash && <Badge size="xs" color="gray" leftSection={<IconLock size={10} />}>Built-in</Badge>}
-                      </Group>
+                      <Stack gap={4}>
+                        <Group gap="xs">
+                          <Text size="sm">{m.nickname}</Text>
+                          {m.archived && <Badge size="xs" color="gray">Archived</Badge>}
+                          {m.isCash && <Badge size="xs" color="gray" leftSection={<IconLock size={10} />}>Built-in</Badge>}
+                        </Group>
+                        {/* New expenses on this method start with these fees marked "refund expected". */}
+                        {!m.isCash && (
+                          <Group gap="sm">
+                            {REFUND_FLAGS.map(f => (
+                              <Checkbox
+                                key={f.key} size="xs" label={f.label} aria-label={`${f.label} for ${m.nickname}`}
+                                checked={Boolean(m[f.key])}
+                                onChange={e => {
+                                  const checked = e.currentTarget.checked;
+                                  run(() => paymentMethodApi.update(m.id, { [f.key]: checked } as RefundFlags));
+                                }}
+                              />
+                            ))}
+                          </Group>
+                        )}
+                      </Stack>
                     )}
                   </Table.Td>
                   <Table.Td><Text size="sm" c="dimmed">{countLabel(m.transactionCount)}</Text></Table.Td>

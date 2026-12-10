@@ -12,8 +12,14 @@ import { paymentMethodApi } from '../api/paymentMethodApi';
 import SettingsPaymentMethods from '../components/SettingsPaymentMethods';
 
 const api = vi.mocked(paymentMethodApi);
-const method = (id: string, nickname: string, extra: Partial<{ archived: boolean; isCash: boolean; transactionCount: number }> = {}) =>
-  ({ id, nickname, archived: false, isCash: false, transactionCount: 0, createdAt: '', updatedAt: '', ...extra });
+type MethodExtra = Partial<{
+  archived: boolean; isCash: boolean; transactionCount: number;
+  refundsFxFees: boolean; refundsAtmFees: boolean; refundsBankFees: boolean;
+}>;
+const method = (id: string, nickname: string, extra: MethodExtra = {}) => ({
+  id, nickname, archived: false, isCash: false, transactionCount: 0, createdAt: '', updatedAt: '',
+  refundsFxFees: false, refundsAtmFees: false, refundsBankFees: false, ...extra,
+});
 
 describe('SettingsPaymentMethods', () => {
   afterEach(() => cleanup());
@@ -87,5 +93,23 @@ describe('SettingsPaymentMethods', () => {
     expect(screen.queryByRole('button', { name: 'Rename Cash' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Archive Cash' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Rename Visa - 1234' })).toBeTruthy();
+  });
+
+  it('saves which fees a method refunds', async () => {
+    api.list.mockResolvedValue([
+      method('pm1', 'Visa - 1234', { refundsFxFees: true }),
+      method('cash', 'Cash', { isCash: true }),
+    ]);
+    api.update.mockResolvedValue(method('pm1', 'Visa - 1234'));
+    renderWithMantine(<SettingsPaymentMethods />);
+    const fx = (await screen.findByRole('checkbox', { name: 'Refunds FX fees for Visa - 1234' })) as HTMLInputElement;
+    expect(fx.checked).toBe(true);
+    const atm = screen.getByRole('checkbox', { name: 'Refunds ATM fees for Visa - 1234' }) as HTMLInputElement;
+    expect(atm.checked).toBe(false);
+    expect(screen.queryByRole('checkbox', { name: /for Cash$/ })).toBeNull();
+    await userEvent.click(atm);
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith('pm1', { refundsAtmFees: true }));
+    await userEvent.click(fx);
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith('pm1', { refundsFxFees: false }));
   });
 });
