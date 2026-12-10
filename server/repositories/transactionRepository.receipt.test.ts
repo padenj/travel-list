@@ -128,6 +128,15 @@ describe('TransactionRepository — receipt-first entry', () => {
       expect(await sgd(30, { paymentMethodId: cash, exchangeRate: 0.8, amountCash: 24 })).toMatchObject({ exchangeRate: 0.8, rateSource: 'entered' });
       expect((await sgd(30, { paymentMethodId: visa })).usdPending).toBe(true);
     });
+
+    it('goes back to pending when the payment method stops being Cash', async () => {
+      await withdrawal({ foreignCurrency: 'SGD', foreignAmount: 200, exchangeRate: 0.745, amountCash: 149, transactionDate: '2026-12-14' });
+      const t = await sgd(30, { paymentMethodId: cash, transactionDate: '2026-12-15' });
+      expect(t.rateSource).toBe('cash');
+      expect(await repo.updateTransaction(t.id, { paymentMethodId: visa })).toMatchObject({
+        amountCash: 0, exchangeRate: null, rateSource: null, usdPending: true, needsAttention: true, cost: 0,
+      });
+    });
   });
 
   describe('fee refunds', () => {
@@ -202,6 +211,14 @@ describe('TransactionRepository — receipt-first entry', () => {
       const t = await expense();
       await expect(repo.updateTransaction(t.id, { tip: { amount: 1, paidWith: 'cash' } })).rejects.toThrow('A tip can only be added with a new expense');
       expect((await expense({ includedTip: 2.5 })).includedTip).toBe(2.5);
+    });
+
+    it('saves nothing when the nested tip cannot be saved', async () => {
+      const db = await getDb();
+      await db.exec(`CREATE TRIGGER fail_tip BEFORE INSERT ON transactions WHEN NEW.parent_transaction_id IS NOT NULL
+        BEGIN SELECT RAISE(ABORT, 'tip failed'); END`);
+      await expect(expense({ item: 'Grab', tip: { amount: 2, paidWith: 'separate' } })).rejects.toThrow('tip failed');
+      expect(await repo.getTransactionsForTrip(tripId)).toEqual([]);
     });
   });
 });
