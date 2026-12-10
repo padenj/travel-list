@@ -103,3 +103,70 @@ describe('trip default currency', () => {
     expect(bad.body.error).toBe('defaultCurrency must be a 3-letter currency code');
   });
 });
+
+describe('cash on hand', () => {
+  const cashId = async () => (await t.api.get('/payment-methods')).body.find((m: Row) => m.isCash).id;
+
+  it('tracks withdrawals and cash spending per currency', async () => {
+    const visa = await t.paymentMethod('Visa');
+    const cash = await cashId();
+    await t.post('/transactions', {
+      kind: 'withdrawal', item: 'ATM withdrawal', paymentMethodId: visa, foreignCurrency: 'SGD', foreignAmount: 200, amountCash: 149,
+      exchangeRate: 0.745, transactionDate: '2027-03-01',
+    });
+    await t.post('/transactions', {
+      kind: 'expense', item: 'Hawker', categoryId: food, paymentMethodId: cash, foreignCurrency: 'SGD', foreignAmount: 12.5, amountCash: 0,
+      transactionDate: '2027-03-02',
+    });
+    await t.post('/transactions', { kind: 'expense', item: 'Taxi', categoryId: food, paymentMethodId: cash, amountCash: 20, transactionDate: '2027-03-02' });
+    const res = await t.get('/cash');
+    expect(res.status).toBe(200);
+    expect(res.body.map((b: Row) => [b.currency, b.balance])).toEqual([['SGD', 187.5], ['USD', -20]]);
+    expect(res.body[0].history.map((l: Row) => l.label)).toEqual(['ATM withdrawal', 'Hawker']);
+  });
+
+  it('sets and replaces the starting amount, and removes it', async () => {
+    const first = await t.put('/cash/sgd/start', { amount: 50, exchangeRate: 0.74, date: '2027-03-01' });
+    expect(first.status).toBe(200);
+    expect(first.body).toMatchObject({ currency: 'SGD', balance: 50, start: { amount: 50, exchangeRate: 0.74, date: '2027-03-01' } });
+    const second = await t.put('/cash/SGD/start', { amount: 80, date: '2027-03-01' });
+    expect(second.body).toMatchObject({ balance: 80, start: { amount: 80, exchangeRate: null } });
+    expect((await t.del(`/cash/entries/${second.body.start.entryId}`)).status).toBe(204);
+    expect((await t.get('/cash')).body.map((b: Row) => b.currency)).toEqual(['USD']);
+    expect((await t.del('/cash/entries/nope')).status).toBe(404);
+    const bad = await t.put('/cash/dollars/start', { amount: 1, date: '2027-03-01' });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error).toBe('Currency must be a 3-letter code');
+  });
+
+  it('records a shortfall as unrecorded spending and a surplus as a correction', async () => {
+    await t.put('/cash/SGD/start', { amount: 100, exchangeRate: 0.74, date: '2027-03-01' });
+    const short = await t.post('/cash/SGD/count', { counted: 90, date: '2027-03-03' });
+    expect(short.status).toBe(200);
+    expect(short.body).toMatchObject({ balance: { currency: 'SGD', balance: 90 }, createdEntryId: null });
+    const spent = (await t.get('/transactions')).body.find((x: Row) => x.id === short.body.createdTransactionId);
+    expect(spent).toMatchObject({
+      item: 'Unrecorded cash spending', categoryName: 'Other', foreignAmount: 10, paymentMethodIsCash: true,
+      exchangeRate: 0.74, amountCash: 7.4, rateSource: 'cash', transactionDate: '2027-03-03',
+    });
+    const over = await t.post('/cash/SGD/count', { counted: 95, date: '2027-03-04' });
+    expect(over.body).toMatchObject({ balance: { balance: 95 }, createdTransactionId: null, createdEntryId: expect.any(String) });
+    const same = await t.post('/cash/SGD/count', { counted: 95, date: '2027-03-04' });
+    expect(same.body).toMatchObject({ createdTransactionId: null, createdEntryId: null });
+  });
+
+  it('asks for a category when the family has no active Other', async () => {
+    await t.seed.db.run(`UPDATE expense_categories SET archived_at = datetime('now') WHERE lower(name) = 'other'`);
+    await t.put('/cash/USD/start', { amount: 100, date: '2027-03-01' });
+    const res = await t.post('/cash/USD/count', { counted: 60, date: '2027-03-02' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('Choose a category for the unrecorded spending');
+    const ok = await t.post('/cash/USD/count', { counted: 60, date: '2027-03-02', categoryId: food });
+    expect(ok.body.balance.balance).toBe(60);
+  });
+
+  it("is closed to other families", async () => {
+    const res = await t.api.get(`/trips/${t.tripId}/cash`, await t.otherFamilyAuth());
+    expect(res.status).toBe(403);
+  });
+});
