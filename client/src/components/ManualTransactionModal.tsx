@@ -77,7 +77,7 @@ export function ManualTransactionModal({
 
   // Re-derive the draft in the same render the modal opens or switches row, so "Use points" never sees the previous one.
   const formKey = opened
-    ? transaction?.id ?? (parentTransaction ? `tip:${parentTransaction.id}` : `new:${kind}:${defaultCurrency}`)
+    ? transaction?.id ?? (parentTransaction ? `tip:${parentTransaction.id}` : `new:${kind}`)
     : null;
   const [seenFormKey, setSeenFormKey] = useState(formKey);
   if (seenFormKey !== formKey) {
@@ -171,9 +171,11 @@ export function ManualTransactionModal({
   };
 
   return (
-    <Modal opened={opened} onClose={onClose} title={title} size="md" zIndex={300} fullScreen={isMobile} centered={!isMobile}>
+    <Modal
+      opened={opened} onClose={onClose} title={title} size="md" zIndex={300} fullScreen={isMobile} centered={!isMobile}
+      closeOnEscape={!saving} closeOnClickOutside={!saving} withCloseButton={!saving}
+    >
       {tipHeader && <Text size="sm" fw={500} mb="xs">{tipHeader}</Text>}
-      {error && <Alert color="red" mb="sm">{error}</Alert>}
       <Stack gap="xs">
         {!transaction && !isTip && (
           <SegmentedControl
@@ -204,7 +206,7 @@ export function ManualTransactionModal({
           <>
             <PointsToggle control={points} />
             {points.show && (
-              <TextInput id={`${uid}-points`} label="Points" type="number" step="1" value={draft.points}
+              <TextInput id={`${uid}-points`} label="Points" type="number" inputMode="numeric" step="1" value={draft.points}
                 onChange={e => set({ points: e.currentTarget.value })} />
             )}
             {Number(draft.points || 0) !== 0 && (
@@ -234,20 +236,21 @@ export function ManualTransactionModal({
           />
         )}
       </Stack>
+      {error && <Alert color="red" mt="md">{error}</Alert>}
       <Group mt="md" justify="space-between" gap="xs">
         <div>
           {transaction && (confirmingDelete ? (
             <Group gap={4}>
               <Text size="sm">{transaction.tipTransactionId ? `Delete this ${noun} and its tip?` : `Delete this ${noun}?`}</Text>
               <Button size="compact-sm" color="red" onClick={remove} loading={saving}>Confirm</Button>
-              <Button size="compact-sm" variant="default" onClick={() => setConfirmingDelete(false)}>Keep</Button>
+              <Button size="compact-sm" variant="default" onClick={() => setConfirmingDelete(false)} disabled={saving}>Keep</Button>
             </Group>
           ) : (
             <Button variant="subtle" color="red" onClick={() => setConfirmingDelete(true)}>Delete</Button>
           ))}
         </div>
         <Group gap="xs">
-          <Button variant="default" onClick={onClose}>Cancel</Button>
+          <Button variant="default" onClick={onClose} disabled={saving}>Cancel</Button>
           <Button onClick={submit} loading={saving}>{transaction ? 'Save' : title}</Button>
         </Group>
       </Group>

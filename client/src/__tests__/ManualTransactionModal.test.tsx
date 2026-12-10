@@ -2,6 +2,7 @@
 /* @vitest-environment jsdom */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { cleanup, screen, waitFor, fireEvent } from '@testing-library/react';
+import { MantineProvider } from '@mantine/core';
 import { renderWithMantine } from '../test-utils/renderWithMantine';
 import { makeTransaction } from '../test-utils/transactions';
 
@@ -45,10 +46,13 @@ const update = tripApi.updateTripTransaction as ReturnType<typeof vi.fn>;
 function renderManual(props: Partial<React.ComponentProps<typeof ManualTransactionModal>> = {}) {
   const onClose = vi.fn();
   const onSaved = vi.fn();
-  renderWithMantine(
-    <ManualTransactionModal opened tripId="trip-1" transaction={null} defaultCurrency="SGD" onClose={onClose} onSaved={onSaved} {...props} />,
+  const element = (extra: Partial<React.ComponentProps<typeof ManualTransactionModal>> = {}) => (
+    <MantineProvider env="test">
+      <ManualTransactionModal opened tripId="trip-1" transaction={null} defaultCurrency="SGD" onClose={onClose} onSaved={onSaved} {...props} {...extra} />
+    </MantineProvider>
   );
-  return { onClose, onSaved };
+  const view = renderWithMantine(element().props.children);
+  return { onClose, onSaved, rerenderWith: (extra: Partial<React.ComponentProps<typeof ManualTransactionModal>>) => view.rerender(element(extra)) };
 }
 
 async function pickOption(label: string, option: string) {
@@ -231,6 +235,34 @@ describe('ManualTransactionModal', () => {
     expect(screen.getByText('Delete this expense and its tip?')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(tripApi.deleteTripTransaction).toHaveBeenCalledWith('trip-1', 'p1'));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  });
+
+  it('keeps the typed draft when the default currency changes while open', async () => {
+    const { rerenderWith } = renderManual();
+    await fillReceipt('Hawker stall', '18.40');
+    rerenderWith({ defaultCurrency: 'THB' });
+    expect((screen.getByRole('textbox', { name: 'Vendor' }) as HTMLInputElement).value).toBe('Hawker stall');
+    expect((screen.getByLabelText('Amount (SGD)') as HTMLInputElement).value).toBe('18.40');
+  });
+
+  it('shows a save error next to the buttons and does not report success', async () => {
+    create.mockRejectedValue(new Error('Server says no'));
+    const { onSaved } = renderManual();
+    await fillReceipt('Hawker stall', '18.40');
+    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+    expect(await screen.findByText('Server says no')).toBeTruthy();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it('cannot be cancelled while a save is in flight', async () => {
+    let finish: (v: unknown) => void = () => {};
+    create.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    const { onSaved } = renderManual();
+    await fillReceipt('Hawker stall', '18.40');
+    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(true));
+    finish({});
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
   });
 });
