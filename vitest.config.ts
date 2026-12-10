@@ -121,6 +121,7 @@ export default defineConfig({
       'client/src/__tests__/entryCurrency.test.ts', // Manual entry currency and cash rate hint
       'client/src/__tests__/entryDraft.test.ts', // Receipt-first form draft, validation and payload
       'client/src/__tests__/ManualTransactionModal.test.tsx', // Receipt-first expense / tip / withdrawal form
+      'client/src/__tests__/CashOnHandDrawer.test.tsx', // Cash on hand drawer: balances, start, count
       'src/**/*.test.{ts,tsx}',           // Frontend unit tests
       'server/**/*.test.ts',              // Backend unit tests
       'tests/integration/**/*.test.ts',   // Integration tests
