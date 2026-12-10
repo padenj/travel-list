@@ -197,6 +197,24 @@ describe('ExpensesTab', () => {
     await waitFor(() => expect(ledgerItems()).toEqual(['Coast Hotel', 'Zeeks Pizza', 'Compass Cafe']));
   });
 
+  it('keeps the footer to rows that match the filter when a context parent is shown', async () => {
+    const grab = makeTransaction({
+      id: 'g1', item: 'Grab', label: 'Grab', transactionDate: '2026-12-14', amountCash: 14.91, cost: 14.91, tipTransactionId: 'g1-tip',
+    });
+    const tip = makeTransaction({
+      id: 'g1-tip', item: 'Grab', label: 'Grab', parentTransactionId: 'g1', transactionDate: '2026-12-14', amountCash: 3, cost: 3,
+      needsAttention: true,
+    });
+    (tripApi.listTripTransactions as any).mockResolvedValue([grab, tip, cafe]);
+    renderTab();
+    await screen.findByRole('table', { name: 'Expenses' });
+    fireEvent.click(screen.getByRole('button', { name: '⚠ Needs attention · 1' }));
+    await waitFor(() => expect(ledgerItems()).toEqual(['Grab', '↳ Tip']));
+    const footer = screen.getByText('Total (1)').closest('tfoot')!;
+    expect(within(footer).getByText('$3.00')).toBeTruthy();
+    expect(summaryTotal()).toBe('Total$3.00');
+  });
+
   it('hides the attention toggle when nothing needs attention', async () => {
     renderTab();
     await screen.findByRole('table', { name: 'Expenses' });

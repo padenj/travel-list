@@ -11,6 +11,8 @@ import { AttentionIcon } from './AttentionIcon';
 interface ExpenseLedgerProps {
   /** Already filtered and sorted, each tip right after its expense (see `ledgerRows`). */
   rows: TripTransaction[];
+  /** The rows the footer counts and sums: those matching the filters, without the context parents. Defaults to `rows`. */
+  totalRows?: TripTransaction[];
   onOpen: (row: TripTransaction) => void;
   onOpenBooking: (elementId: string) => void;
 }
@@ -103,7 +105,7 @@ function Footer({ rows }: { rows: TripTransaction[] }) {
 }
 
 // All trip spending: desktop table, or cards grouped by day on small screens. Clicking a row edits it.
-export function ExpenseLedger({ rows, onOpen, onOpenBooking }: ExpenseLedgerProps) {
+export function ExpenseLedger({ rows, totalRows = rows, onOpen, onOpenBooking }: ExpenseLedgerProps) {
   const isMobile = Boolean(useMediaQuery('(max-width: 61.99em)'));
   const ids = new Set(rows.map(r => r.id));
   const isTip = (r: TripTransaction) => Boolean(r.parentTransactionId && ids.has(r.parentTransactionId));
@@ -136,7 +138,7 @@ export function ExpenseLedger({ rows, onOpen, onOpenBooking }: ExpenseLedgerProp
             })}
           </Fragment>
         ))}
-        <Footer rows={rows} />
+        <Footer rows={totalRows} />
       </Stack>
     );
   }
@@ -167,7 +169,7 @@ export function ExpenseLedger({ rows, onOpen, onOpenBooking }: ExpenseLedgerProp
       </Table.Tbody>
       <Table.Tfoot>
         <Table.Tr>
-          <Table.Td colSpan={6}><Footer rows={rows} /></Table.Td>
+          <Table.Td colSpan={6}><Footer rows={totalRows} /></Table.Td>
         </Table.Tr>
       </Table.Tfoot>
     </Table>

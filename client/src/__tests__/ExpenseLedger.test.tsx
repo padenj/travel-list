@@ -97,6 +97,19 @@ describe('ExpenseLedger — desktop', () => {
   });
 });
 
+describe('ExpenseLedger — footer rows', () => {
+  afterEach(() => { cleanup(); setMobileViewport(false); });
+
+  it('totals only totalRows while still listing every row', () => {
+    const [, , cafe, withdrawal] = rows;
+    renderWithMantine(<ExpenseLedger rows={[cafe, withdrawal]} totalRows={[withdrawal]} onOpen={vi.fn()} onOpenBooking={vi.fn()} />);
+    expect(screen.getByText('Café de Flore')).toBeTruthy();
+    const footer = screen.getByText('Total (1)').closest('tfoot')!;
+    expect(within(footer).getByText('$5.00')).toBeTruthy();
+    expect(screen.queryByText('Total (2)')).toBeNull();
+  });
+});
+
 describe('ExpenseLedger — mobile', () => {
   afterEach(() => { cleanup(); setMobileViewport(false); });
 

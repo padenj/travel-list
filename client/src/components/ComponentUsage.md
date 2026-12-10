@@ -482,7 +482,7 @@ Loads the trip ledger, trip default currency, cash balances, categories and paym
 **Used in:**
   - `ExpensesTab`
 
-Table (Date, Item, Category, Amount, Payment method, Notes, total footer) or, on small screens, cards grouped by day. Booking rows show 🔗 and "Open booking"; rows needing attention show `AttentionIcon`; USD-pending rows show the receipt amount in italics and "USD not entered"; tips follow their expense as "↳ Tip"; withdrawals show "+SGD 200.00 cash · ATM fee …". The footer adds "not yet in USD" and "Fees awaiting refund" lines.
+Table (Date, Item, Category, Amount, Payment method, Notes, total footer) or, on small screens, cards grouped by day. Booking rows show 🔗 and "Open booking"; rows needing attention show `AttentionIcon`; USD-pending rows show the receipt amount in italics and "USD not entered"; tips follow their expense as "↳ Tip"; withdrawals show "+SGD 200.00 cash · ATM fee …". The footer adds "not yet in USD" and "Fees awaiting refund" lines; it counts only `totalRows` (the rows matching the filters), not parents shown just for context.
 
 ### ExpenseSummary
 **Used in:**
