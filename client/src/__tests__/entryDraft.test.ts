@@ -97,6 +97,29 @@ describe('refund defaults', () => {
   });
 });
 
+describe('refund defaults on an existing row', () => {
+  const stored = (over = {}) => makeTransaction({
+    foreignCurrency: 'SGD', foreignAmount: 18.4, exchangeRate: 0.745652, amountCash: 13.72, rateSource: 'entered', paymentMethodId: 'visa', ...over,
+  });
+
+  it('keep stored statuses when the payment method changes', () => {
+    const d = entryDraftFromTransaction(stored({ fxFeeCash: 0.41, fxFeeRefund: 'refunded', bankFeeCash: 0.5, bankFeeRefund: 'none' }));
+    expect(applyRefundDefaults(d, method({ refundsFxFees: false, refundsBankFees: true })).refunds)
+      .toEqual({ fx: 'refunded', atm: 'none', bank: 'none' });
+    expect(applyRefundDefaults(d, method({ refundsFxFees: true })).refunds.fx).toBe('refunded');
+  });
+
+  it('keep a stored status on a fee that has none', () => {
+    const d = entryDraftFromTransaction(stored({ fxFeeCash: 0.41, fxFeeRefund: 'none' }));
+    expect(applyRefundDefaults(d, method({ refundsFxFees: true })).refunds.fx).toBe('none');
+  });
+
+  it('still default a fee that was 0 and is still untouched', () => {
+    const d = entryDraftFromTransaction(stored());
+    expect(applyRefundDefaults(d, method({ refundsFxFees: true })).refunds.fx).toBe('expected');
+  });
+});
+
 describe('entryDraftError', () => {
   it('blocks only what can never be reconciled later', () => {
     const empty = newEntryDraft('expense', 'SGD', DAY);

@@ -130,6 +130,22 @@ describe('ManualTransactionModal', () => {
     expect(fx().value).toBe('refunded');
   });
 
+  it.each([
+    ['refunded', 'pm1', 'Cash'],
+    ['none', 'cash', 'Visa 2002'],
+  ] as const)('keeps a stored %s FX fee status when the method of an existing row changes', async (status, from, to) => {
+    const row = makeTransaction({
+      id: 'e1', item: 'Hawker', foreignCurrency: 'SGD', foreignAmount: 18.4, exchangeRate: 0.745652, amountCash: 13.72,
+      rateSource: 'entered', paymentMethodId: from, fxFeeCash: 0.41, fxFeeRefund: status,
+    });
+    renderManual({ transaction: row });
+    await screen.findByText('Edit expense', { selector: 'h2' });
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Payment method' }), { target: { value: to } });
+    expect((screen.getByLabelText('FX fee refund') as HTMLSelectElement).value).toBe(status);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith('trip-1', 'e1', expect.objectContaining({ fxFeeRefund: status })));
+  });
+
   it('derives the rate from the charged USD', async () => {
     renderManual();
     await fillReceipt('Hawker stall', '18.40');

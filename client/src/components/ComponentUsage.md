@@ -445,7 +445,7 @@ A booking's payment or refund (full screen on mobile): amounts, "Use points" (`P
 **Used in:**
   - `TransactionFormModal` (trip mode)
 
-Receipt-first form for expenses, tips and cash withdrawals (full screen on mobile). Order: Expense | Cash withdrawal (add only), `VendorAutocomplete` (or Description), Date + Category, `EntryAmountFields`, points, payment method ("Withdrawn from"), `TipFields` or `WithdrawalFields`, `StatementDetails`, notes, and a "Needs attention" checkbox (edit only). Saves without a USD amount (the row is then flagged). A tip shows "Tip for <vendor> · <category>" and has no vendor, category or tip fields. Changing the payment method resets untouched fee refund selects to the method's defaults. Delete confirms ("… and its tip?" when there is one). Reports itself open through `NestedModalContext`.
+Receipt-first form for expenses, tips and cash withdrawals (full screen on mobile). Order: Expense | Cash withdrawal (add only), `VendorAutocomplete` (or Description), Date + Category, `EntryAmountFields`, points, payment method ("Withdrawn from"), `TipFields` or `WithdrawalFields`, `StatementDetails`, notes, and a "Needs attention" checkbox (edit only). Saves without a USD amount (the row is then flagged). A tip shows "Tip for <vendor> · <category>" and has no vendor, category or tip fields. Changing the payment method resets untouched fee refund selects to the method's defaults; on an existing row only fees that were 0 and unset follow the new method, so stored refund statuses are kept. Delete confirms ("… and its tip?" when there is one). Reports itself open through `NestedModalContext`.
 
 ### VendorAutocomplete, EntryAmountFields, TipFields, StatementDetails, WithdrawalFields, RefundStatusSelect
 **Used in:**

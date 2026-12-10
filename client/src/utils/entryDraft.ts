@@ -139,6 +139,9 @@ export function entryDraftFromTransaction(t: TripTransaction): EntryDraft {
     needsAttention: t.needsAttentionManual,
     withdrawalMode: t.withdrawalMode ?? 'track',
   };
+  // A stored status is only a default while its fee is still 0 and unset (spec §1.7); otherwise it is the user's.
+  const fees = { fx: t.fxFeeCash, atm: t.atmFeeForeign, bank: t.bankFeeCash };
+  base.refundTouched = FEE_KEYS.filter(key => (fees[key] ?? 0) > 0 || base.refunds[key] !== 'none');
   // Expenses keep their stored USD and rate; a withdrawal's charge (withdrawn + ATM fee) is derived from its stored USD.
   let priced = base;
   if (entered && kind === 'expense') {
