@@ -12,6 +12,15 @@ describe('entryCurrency', () => {
     expect(entryCurrency(rows, 'MYR')).toBe('THB');
   });
 
+  it('ignores the unrecorded cash spending row a cash count creates', () => {
+    const rows = [
+      makeTransaction({ id: 'a', foreignCurrency: 'SGD', foreignAmount: 10, createdAt: '2026-12-14 10:00:00' }),
+      makeTransaction({ id: 'b', item: 'Unrecorded cash spending', createdAt: '2026-12-15 09:00:00' }),
+    ];
+    expect(entryCurrency(rows, 'MYR')).toBe('SGD');
+    expect(entryCurrency([rows[1]], 'MYR')).toBe('MYR');
+  });
+
   it('returns USD when the last manual row was in USD', () => {
     const rows = [
       makeTransaction({ id: 'a', foreignCurrency: 'SGD', foreignAmount: 10, createdAt: '2026-12-14 10:00:00' }),

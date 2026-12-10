@@ -1,12 +1,15 @@
 // client/src/utils/entryCurrency.ts
 import { TripTransaction } from '../types/trip';
 
+// The expense a cash count creates for missing cash (UNRECORDED_CASH in server/repositories/cashOnHandRepository.ts).
+export const UNRECORDED_CASH_ITEM = 'Unrecorded cash spending';
+
 // Currency a new manual expense or withdrawal opens in: the most recently created manual row's,
-// else the trip default, else USD.
+// else the trip default, else USD. A cash count's unrecorded spending says nothing about where the traveller is.
 export function entryCurrency(rows: TripTransaction[], tripDefault: string | null | undefined): string {
   let latest: TripTransaction | null = null;
   for (const r of rows) {
-    if (r.bookingId) continue;
+    if (r.bookingId || r.item === UNRECORDED_CASH_ITEM) continue;
     if (!latest || r.createdAt >= latest.createdAt) latest = r;
   }
   if (latest) return latest.foreignCurrency ?? 'USD';
