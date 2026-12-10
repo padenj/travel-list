@@ -1,4 +1,4 @@
-import { PaymentMethod } from '../types/trip';
+import { PaymentMethod, RefundFlags } from '../types/trip';
 import { getAuthToken } from '../api';
 
 const API_BASE = '/api/payment-methods';
@@ -26,7 +26,7 @@ export const paymentMethodApi = {
   create: async (nickname: string): Promise<PaymentMethod> =>
     handle(await fetch(API_BASE, { method: 'POST', headers: headers(true), body: JSON.stringify({ nickname }) })),
 
-  update: async (id: string, updates: { nickname?: string; archived?: boolean }): Promise<PaymentMethod> =>
+  update: async (id: string, updates: { nickname?: string; archived?: boolean } & RefundFlags): Promise<PaymentMethod> =>
     handle(await fetch(`${API_BASE}/${id}`, { method: 'PATCH', headers: headers(true), body: JSON.stringify(updates) })),
 
   remove: async (id: string): Promise<void> =>

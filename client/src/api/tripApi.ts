@@ -3,7 +3,7 @@ import {
   TripParticipant, Booking, CreateBookingPayload, BookingTransaction, AddBookingTransactionPayload, FlightTravelerSeat,
   FlightLeg, FlightLegPayload, RoomPayload, LodgingRoom, ActivityBookingPayload, FirstTransactionPayload,
   TripDestination, DestinationWritePayload, SplitListPayload, SplitResult, CopyTripPayload, CopyTripResult,
-  CancelPayload, RebookPayload, MarkBookedPayload, TripTransaction, TransactionPayload,
+  CancelPayload, RebookPayload, MarkBookedPayload, TripTransaction, TransactionPayload, CashBalance, CashCountResult,
 } from '../types/trip';
 import { getAuthToken } from '../api';
 
@@ -397,6 +397,32 @@ export const tripApi = {
       const body = await response.json().catch(() => ({}));
       throw new Error(body?.error || `Failed to delete transaction: ${response.status}`);
     }
+  },
+
+  // Cash on hand per currency (USD always listed)
+  getCash: async (tripId: string): Promise<CashBalance[]> => {
+    const response = await fetch(`${API_BASE}/${tripId}/cash`, { headers: authHeaders() });
+    return handleResponse(response);
+  },
+
+  setCashStart: async (
+    tripId: string, currency: string, body: { amount: number; exchangeRate: number | null; date: string },
+  ): Promise<CashBalance> => {
+    const response = await fetch(`${API_BASE}/${tripId}/cash/${currency}/start`, {
+      method: 'PUT',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(body),
+    });
+    return handleResponse(response);
+  },
+
+  countCash: async (
+    tripId: string, currency: string, body: { counted: number; date: string; categoryId?: string },
+  ): Promise<CashCountResult> => postJson(`${API_BASE}/${tripId}/cash/${currency}/count`, body),
+
+  deleteCashEntry: async (tripId: string, entryId: string): Promise<void> => {
+    const response = await fetch(`${API_BASE}/${tripId}/cash/entries/${entryId}`, { method: 'DELETE', headers: authHeaders() });
+    if (!response.ok) await handleResponse(response);
   },
 
   // Flight seats

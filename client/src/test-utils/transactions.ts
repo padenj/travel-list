@@ -12,6 +12,11 @@ export function makeTransaction(overrides: Partial<TripTransaction> = {}): TripT
     foreignCurrency: null, foreignAmount: null, exchangeRate: null,
     fxFeeCash: 0, otherFeesCash: 0, otherFeesLabel: null, withdrawalMode: null,
     cost: 10, createdAt: '', updatedAt: '',
+    usdPending: false, pendingForeign: null, rateSource: null, needsAttention: false, needsAttentionManual: false,
+    parentTransactionId: null, tipTransactionId: null, includedTip: null,
+    atmFeeForeign: null, atmFeeCash: null, bankFeeCash: 0,
+    fxFeeRefund: 'none', atmFeeRefund: 'none', bankFeeRefund: 'none',
+    feesAwaitingRefund: { usd: 0, foreign: null },
     ...overrides,
   };
 }

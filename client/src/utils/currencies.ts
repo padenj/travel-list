@@ -47,3 +47,8 @@ export function currencyOptions(current?: string | null): { value: string; label
   if (current && !COMMON_CURRENCIES.some(c => c.code === current)) options.unshift({ value: current, label: current });
   return options;
 }
+
+// Manual expense currency select: USD first, then the common currencies (and a saved code outside the list).
+export function currencyOptionsWithUsd(current?: string | null): { value: string; label: string }[] {
+  return [{ value: 'USD', label: 'USD — US dollar' }, ...currencyOptions(current === 'USD' ? null : current)];
+}
