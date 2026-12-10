@@ -8,6 +8,10 @@ export interface PaymentMethod {
   archived: boolean;
   /** The family's built-in "Cash" method. */
   isCash: boolean;
+  /** Defaults for new fees paid with this method: the bank refunds them (receipt-first spec §1.7). */
+  refundsFxFees: boolean;
+  refundsAtmFees: boolean;
+  refundsBankFees: boolean;
   transactionCount: number;
   createdAt: string;
   updatedAt: string;
@@ -22,14 +26,37 @@ export class PaymentMethodError extends Error {
 
 const SELECT = `
   SELECT pm.id, pm.nickname, pm.archived_at as archivedAt, pm.is_cash as isCash, pm.created_at as createdAt, pm.updated_at as updatedAt,
+         pm.refunds_fx_fees as refundsFxFees, pm.refunds_atm_fees as refundsAtmFees, pm.refunds_bank_fees as refundsBankFees,
          (SELECT COUNT(*) FROM transactions t WHERE t.payment_method_id = pm.id) as transactionCount
   FROM payment_methods pm`;
 
 function hydrate(row: any): PaymentMethod {
   return {
     id: row.id, nickname: row.nickname, archived: row.archivedAt != null, isCash: Boolean(row.isCash),
+    refundsFxFees: Boolean(row.refundsFxFees), refundsAtmFees: Boolean(row.refundsAtmFees), refundsBankFees: Boolean(row.refundsBankFees),
     transactionCount: Number(row.transactionCount ?? 0), createdAt: row.createdAt, updatedAt: row.updatedAt,
   };
+}
+
+export interface RefundFlags {
+  refundsFxFees?: unknown;
+  refundsAtmFees?: unknown;
+  refundsBankFees?: unknown;
+}
+
+const FLAG_COLUMNS = { refundsFxFees: 'refunds_fx_fees', refundsAtmFees: 'refunds_atm_fees', refundsBankFees: 'refunds_bank_fees' } as const;
+type FlagKey = keyof typeof FLAG_COLUMNS;
+
+// The flags present in `input`, validated.
+function readFlags(input: RefundFlags): Partial<Record<FlagKey, boolean>> {
+  const out: Partial<Record<FlagKey, boolean>> = {};
+  for (const key of Object.keys(FLAG_COLUMNS) as FlagKey[]) {
+    const value = input[key];
+    if (value === undefined) continue;
+    if (typeof value !== 'boolean') throw new PaymentMethodError('Refund settings must be true or false', 400);
+    out[key] = value;
+  }
+  return out;
 }
 
 const CASH_LOCKED = "The Cash payment method can't be changed";
@@ -60,31 +87,40 @@ export class PaymentMethodRepository {
     return row ? hydrate(row) : null;
   }
 
-  async create(familyId: string, rawNickname: unknown): Promise<PaymentMethod> {
+  async create(familyId: string, rawNickname: unknown, rawFlags: RefundFlags = {}): Promise<PaymentMethod> {
     const nickname = normalizeNickname(rawNickname);
+    const flags = readFlags(rawFlags);
     await this.assertUnique(familyId, nickname, null);
     const id = uuidv4();
     const db = await this.db;
-    await db.run(`INSERT INTO payment_methods (id, family_id, nickname) VALUES (?, ?, ?)`, [id, familyId, nickname]);
+    await db.run(
+      `INSERT INTO payment_methods (id, family_id, nickname, refunds_fx_fees, refunds_atm_fees, refunds_bank_fees) VALUES (?, ?, ?, ?, ?, ?)`,
+      [id, familyId, nickname, flags.refundsFxFees ? 1 : 0, flags.refundsAtmFees ? 1 : 0, flags.refundsBankFees ? 1 : 0]
+    );
     return (await this.getById(familyId, id))!;
   }
 
-  async update(familyId: string, id: string, updates: { nickname?: unknown; archived?: unknown }): Promise<PaymentMethod> {
+  async update(
+    familyId: string, id: string, updates: { nickname?: unknown; archived?: unknown } & RefundFlags,
+  ): Promise<PaymentMethod> {
     const existing = await this.getById(familyId, id);
     if (!existing) throw new PaymentMethodError('Payment method not found', 404);
-    if (existing.isCash && (updates.nickname !== undefined || updates.archived !== undefined)) {
+    const flags = readFlags(updates);
+    if (existing.isCash && (updates.nickname !== undefined || updates.archived !== undefined || Object.keys(flags).length > 0)) {
       throw new PaymentMethodError(CASH_LOCKED, 400);
     }
     const nickname = updates.nickname !== undefined ? normalizeNickname(updates.nickname) : existing.nickname;
     const archived = updates.archived !== undefined ? Boolean(updates.archived) : existing.archived;
     if (!archived) await this.assertUnique(familyId, nickname, id);
+    const flag = (key: FlagKey) => ((flags[key] ?? existing[key]) ? 1 : 0);
     const db = await this.db;
     await db.run(
       `UPDATE payment_methods
        SET nickname = ?, archived_at = CASE WHEN ? THEN COALESCE(archived_at, datetime('now')) ELSE NULL END,
+           refunds_fx_fees = ?, refunds_atm_fees = ?, refunds_bank_fees = ?,
            updated_at = datetime('now')
        WHERE id = ? AND family_id = ?`,
-      [nickname, archived ? 1 : 0, id, familyId]
+      [nickname, archived ? 1 : 0, flag('refundsFxFees'), flag('refundsAtmFees'), flag('refundsBankFees'), id, familyId]
     );
     return (await this.getById(familyId, id))!;
   }

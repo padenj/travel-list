@@ -50,3 +50,26 @@ describe('receipt-first transactions', () => {
     expect(res.body.error).toBe('Booking transactions have no tips or ATM fees');
   });
 });
+
+describe('payment method refund settings', () => {
+  it('creates, lists and updates the refund flags', async () => {
+    const created = await t.api.post('/payment-methods', { nickname: 'Schwab', refundsAtmFees: true });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({ refundsFxFees: false, refundsAtmFees: true, refundsBankFees: false });
+    const patched = await t.api.patch(`/payment-methods/${created.body.id}`, { refundsFxFees: true });
+    expect(patched.body).toMatchObject({ nickname: 'Schwab', refundsFxFees: true, refundsAtmFees: true, refundsBankFees: false });
+    const listed = (await t.api.get('/payment-methods')).body.find((m: Row) => m.id === created.body.id);
+    expect(listed).toMatchObject({ refundsFxFees: true, refundsAtmFees: true });
+    const bad = await t.api.patch(`/payment-methods/${created.body.id}`, { refundsBankFees: 'yes' });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error).toBe('Refund settings must be true or false');
+  });
+
+  it('keeps the Cash method without refunds', async () => {
+    const cash = (await t.api.get('/payment-methods')).body.find((m: Row) => m.isCash);
+    expect(cash).toMatchObject({ refundsFxFees: false, refundsAtmFees: false, refundsBankFees: false });
+    const res = await t.api.patch(`/payment-methods/${cash.id}`, { refundsAtmFees: true });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("The Cash payment method can't be changed");
+  });
+});
