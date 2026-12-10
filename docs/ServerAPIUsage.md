@@ -218,6 +218,7 @@ This document maps server routes implemented in `server/routes.ts` to their purp
 
 - PUT /trips/:tripId
   - Purpose: Update a trip. A rename also renames any destination that had the trip's old name, then renames the destination lists to their new labels.
+  - Also accepts `defaultCurrency` (3-letter code, uppercased, or null; 400 "defaultCurrency must be a 3-letter currency code"). Trip responses include it. New manual expenses open in it until the trip has a manual row.
   - Client helper: `tripApi.updateTrip`
 
 - DELETE /trips/:tripId
@@ -273,14 +274,33 @@ This document maps server routes implemented in `server/routes.ts` to their purp
 
 - GET /trips/:tripId/transactions, POST …/transactions, PATCH …/transactions/:id, DELETE …/transactions/:id
   - Purpose: The trip ledger. GET returns every transaction on the trip (booking payments/refunds and manual rows) sorted by date, then creation, as `TripTransaction`: `{ id, tripId, bookingId, elementId, kind, item, label, categoryId, categoryName, categorySource, categoryEditable, amountCash, amountPoints, loyaltyProgramId, loyaltyProgramName, transactionDate, notes, paymentMethodId, paymentMethodNickname, paymentMethodIsCash, foreignCurrency, foreignAmount, exchangeRate, fxFeeCash, otherFeesCash, otherFeesLabel, withdrawalMode, cost, createdAt, updatedAt }`. `label` is the item, or the booking's element names joined with " + " (else `Booking <confirmation>` / `Booking`); `elementId` is the booking's first live element (for "Open booking"; null when every linked element was deleted — payments of deleted elements stay in the ledger and keep their category and, absent live elements, the deleted elements' names); `categorySource` is `'booking'` or `'custom'`; `categoryEditable` is true for manual expenses and for payments/refunds of activity bookings (every linked element is an activity), false for withdrawals and flight, stay and car-rental bookings; `categoryName` is 'Uncategorized' for an activity booking without a category; `cost` is amount + fees with the sign applied (a tracked withdrawal costs only its fees; refunds are negative).
-  - POST creates a manual row: `kind` `'expense' | 'withdrawal'` (else 400 "kind must be 'expense' or 'withdrawal'"), `item` (1–120 chars), `categoryId` for expenses (an active family category other than Cash withdrawal, else 400 "Unknown category"; withdrawals always get Cash withdrawal), `withdrawalMode` `'track' | 'spend'` for withdrawals (a withdrawal needs a positive USD amount and has no points), plus the money fields below. Points on a manual row need a loyalty program (400 "Choose a loyalty program for the points"). `transactionDate` defaults to today.
+  - POST creates a manual row: `kind` `'expense' | 'withdrawal'` (else 400 "kind must be 'expense' or 'withdrawal'"), `item` (1–120 chars), `categoryId` for expenses (an active family category other than Cash withdrawal, else 400 "Unknown category"; withdrawals always get Cash withdrawal), `withdrawalMode` for withdrawals (new ones are always `'track'`; `'spend'` is rejected with 400 "New withdrawals always track cash"; a withdrawal needs a positive USD amount, or a pending foreign amount, and has no points), plus the money fields below. Points on a manual row need a loyalty program (400 "Choose a loyalty program for the points"). `transactionDate` defaults to today.
   - PATCH updates any row on the trip, merged over its stored values; `kind` cannot change. Booking rows reject `item` (400 "Booking transactions take their name and category from the booking"). `categoryId` on a booking row sets the **booking's** category (so every payment/refund of that booking moves) in the same DB transaction: allowed only when `categoryEditable` (else 400 "Category is set automatically for this booking"); `null` = Uncategorized; otherwise an active family category other than Cash withdrawal, or the booking's current (possibly archived) one (else 400 "Unknown category"). DELETE returns 204. 404 "Transaction not found" when the row is not on the trip.
-  - Money fields (both route families): `amountCash`, `amountPoints`, `transactionDate`, `notes`, `paymentMethodId` **or** `paymentMethodName`, `loyaltyProgramId` **or** `loyaltyProgramName` (a name matching no active entry case-insensitively creates one in the same DB transaction; both id and name → 400), `foreignCurrency` (3-letter ISO, stored uppercase), `foreignAmount` (> 0) and `exchangeRate` (USD per 1 unit, > 0, rounded to 6 decimals) — all three or none, and `|amountCash| ≈ foreignAmount × exchangeRate` within `0.01 + foreignAmount × 1e-6 + 0.005 × exchangeRate` (400 otherwise; foreign amounts are recorded to cents, so the product can drift by half a cent of foreign currency) — `fxFeeCash`, `otherFeesCash` (≥ 0) and `otherFeesLabel` (≤ 60 chars).
+  - Money fields (both route families): `amountCash`, `amountPoints`, `transactionDate`, `notes`, `paymentMethodId` **or** `paymentMethodName`, `loyaltyProgramId` **or** `loyaltyProgramName` (a name matching no active entry case-insensitively creates one in the same DB transaction; both id and name → 400), `foreignCurrency` (3-letter ISO, stored uppercase), `foreignAmount` (> 0) and `exchangeRate` (USD per 1 unit, > 0, rounded to 6 decimals) — all three or none (a manual row may leave out the rate and USD amount while USD pending, see above), and `|amountCash| ≈ foreignAmount × exchangeRate` within `0.01 + foreignAmount × 1e-6 + 0.005 × exchangeRate` (400 otherwise; foreign amounts are recorded to cents, so the product can drift by half a cent of foreign currency) — `fxFeeCash`, `otherFeesCash` (≥ 0) and `otherFeesLabel` (≤ 60 chars).
+  - Receipt-first fields (manual rows): `needsAttention` (manual flag), `includedTip` (expenses, ≥ 0, in the row's currency, informational), `atmFeeForeign` (withdrawals, in the row's currency), `bankFeeCash` (USD), `fxFeeRefund` / `atmFeeRefund` / `bankFeeRefund` (`'none' | 'expected' | 'refunded'`; when omitted they default from the payment method's refund flags, for a fee above 0). POST also takes `parentTransactionId` (add a tip to that expense) or `tip: { amount, paidWith: 'separate' | 'cash' }` (create the expense and its tip together). Tips reject `item` and `categoryId` (they copy the parent's); one tip per expense; no tip on a tip. Deleting an expense deletes its tip.
+  - USD pending: a manual row may have `foreignCurrency` + `foreignAmount` with `exchangeRate` null and `amountCash` 0. A Cash-paid foreign expense with no rate is priced at read time from the trip's tracked withdrawals in that currency (latest on or before its date, else the earliest after, else the starting cash rate); `rateSource` is `'cash'`. New withdrawals are always `track`; the mode can't change.
+  - Response adds `usdPending`, `pendingForeign`, `rateSource`, `needsAttention` (manual flag or USD pending), `needsAttentionManual`, `parentTransactionId`, `tipTransactionId`, `includedTip`, `atmFeeForeign`, `atmFeeCash`, `bankFeeCash`, the three refund statuses and `feesAwaitingRefund: { usd, foreign }`. `cost` leaves out fees whose refund is expected or done.
   - Client helper: `tripApi.listTripTransactions`, `tripApi.createTripTransaction`, `tripApi.updateTripTransaction`, `tripApi.deleteTripTransaction`
 
 - GET /trips/:tripId/bookings/:bookingId/transactions, POST …/transactions, PATCH …/transactions/:id, DELETE …/transactions/:id
   - Purpose: A booking's payments and refunds, in the `TripTransaction` shape above. POST/PATCH accept the money fields above, and `categoryId` with the booking-row rule above. POST also accepts `kind` (`'payment' | 'refund'`, default payment; else 400); `kind` cannot change on PATCH; refund amounts are sent and returned positive (stored negative). Points without a loyalty program use the booking's program (null when the booking has none — shown as "Unknown program"). `confirmationNumber` was removed from transactions.
   - Client helper: `tripApi.listBookingTransactions`, `tripApi.addBookingTransaction`, `tripApi.updateBookingTransaction`, `tripApi.deleteBookingTransaction`
+
+- GET /trips/:tripId/cash
+  - Purpose: Cash on hand per currency (foreign currencies A–Z, then USD, which is always listed): `[{ currency, balance, start: { entryId, amount, exchangeRate, date } | null, history: [{ date, label, amount, transactionId, entryId }] }]`. Balance = starting amount + tracked withdrawals − Cash-paid rows (booking payments included) + Cash refunds + corrections.
+  - Client helper: `tripApi.getCash`
+
+- PUT /trips/:tripId/cash/:currency/start
+  - Purpose: Body `{ amount ≥ 0, exchangeRate?: > 0 | null, date }`. Creates or replaces the starting amount (USD takes no rate). Returns the currency's balance.
+  - Client helper: `tripApi.setCashStart`
+
+- POST /trips/:tripId/cash/:currency/count
+  - Purpose: Body `{ counted ≥ 0, date, categoryId? }`. Less than the balance: creates an "Unrecorded cash spending" expense paid with Cash (category: `categoryId`, else the family's "Other"). More: adds a correction entry. Returns `{ balance, createdTransactionId, createdEntryId }`.
+  - Client helper: `tripApi.countCash`
+
+- DELETE /trips/:tripId/cash/entries/:entryId
+  - Purpose: Removes a starting or correction entry. 204; 404 when not on this trip.
+  - Client helper: `tripApi.deleteCashEntry`
 
 - POST /trips/:tripId/elements/:elementId/rooms, PUT /trips/:tripId/rooms/:roomId, DELETE /trips/:tripId/rooms/:roomId
   - Purpose: Rooms of a hotel stay: `roomType`, `beds`, `description`, `amenities` (room amenities: `fridge`, `microwave`, `kitchenette`, `jetted_tub`, `balcony`), `otherAmenities`, `travelerIds`. 400 when the element is not a hotel or a field is invalid; 409 when a traveler is already in another room of the stay. Create returns 201, delete 204.
@@ -293,7 +313,7 @@ This document maps server routes implemented in `server/routes.ts` to their purp
 Family-scoped nicknames (e.g. "Southwest CC - 1234"); any signed-in family member may manage them.
 
 - GET /payment-methods?includeArchived=1
-  - Purpose: The family's methods sorted by nickname (active first) as `{ id, nickname, archived, isCash, transactionCount, createdAt, updatedAt }`; archived omitted unless `includeArchived=1`. Each family has one built-in Cash method (`isCash`), created on first use; it cannot be renamed, archived or deleted (400 "The Cash payment method can't be changed").
+  - Purpose: The family's methods sorted by nickname (active first) as `{ id, nickname, archived, isCash, refundsFxFees, refundsAtmFees, refundsBankFees, transactionCount, createdAt, updatedAt }`; archived omitted unless `includeArchived=1`. Each family has one built-in Cash method (`isCash`), created on first use; it cannot be renamed, archived or deleted (400 "The Cash payment method can't be changed").
   - Client helper: `paymentMethodApi.list`
 
 - POST /payment-methods
@@ -301,12 +321,20 @@ Family-scoped nicknames (e.g. "Southwest CC - 1234"); any signed-in family membe
   - Client helper: `paymentMethodApi.create`
 
 - PATCH /payment-methods/:id
-  - Purpose: Body `{ nickname?, archived? }`. Rename and/or archive/unarchive; 409 when the result duplicates an active nickname; 404 outside the family.
+  - Purpose: Body `{ nickname?, archived?, refundsFxFees?, refundsAtmFees?, refundsBankFees? }`. Rename and/or archive/unarchive, or set which fees the method refunds (new rows default those fees to "refund expected"; the Cash method can't set them, 400); 409 when the result duplicates an active nickname; 404 outside the family.
   - Client helper: `paymentMethodApi.update`
 
 - DELETE /payment-methods/:id
   - Purpose: 204 when unused; 409 "Payment method is used by N transactions. Archive it instead." otherwise.
   - Client helper: `paymentMethodApi.remove`
+
+---
+
+## Expense Vendors
+
+- GET /expense-vendors
+  - Purpose: Previous manual expense names across the family's trips, for the vendor type-ahead: `[{ name, categoryId, paymentMethodId, count, lastUsedAt }]`, most recently used first; case-insensitive duplicates are merged (latest spelling wins); tips and "Unrecorded cash spending" are left out; archived category or method come back as null.
+  - Client helper: `expenseVendorApi.list`
 
 ---
 
