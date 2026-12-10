@@ -115,6 +115,13 @@ export class PaymentMethodRepository {
     });
   }
 
+  // The family's Cash method id (created on first use).
+  async cashId(familyId: string): Promise<string> {
+    await this.ensureCash(familyId);
+    const db = await this.db;
+    return (await db.get(`SELECT id FROM payment_methods WHERE family_id = ? AND is_cash = 1`, [familyId])).id;
+  }
+
   // Used by create-on-save: an active method with this nickname (any case), or a new one.
   async findOrCreate(familyId: string, rawNickname: unknown): Promise<PaymentMethod> {
     const nickname = normalizeNickname(rawNickname);
