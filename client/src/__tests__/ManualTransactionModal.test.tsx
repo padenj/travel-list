@@ -265,4 +265,27 @@ describe('ManualTransactionModal', () => {
     finish({});
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
   });
+
+  it('creates a new payment method typed into the select', async () => {
+    const { onSaved } = renderManual();
+    await fillReceipt('Café de Flore', '12.50');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Payment method' }), { target: { value: 'Amex 7777' } });
+    expect(await screen.findByText(/New payment method "Amex 7777" will be created on save/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+    await waitFor(() => expect(create).toHaveBeenCalledWith('trip-1', expect.objectContaining({ item: 'Café de Flore', paymentMethodName: 'Amex 7777' })));
+    expect(create.mock.calls[0][1]).not.toHaveProperty('paymentMethodId');
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  });
+
+  it('blocks points without a loyalty program', async () => {
+    renderManual();
+    await fillReceipt('Museum', '20');
+    expect(screen.queryByLabelText('Points')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Use points'));
+    fireEvent.change(screen.getByLabelText('Points'), { target: { value: '500' } });
+    expect(await screen.findByRole('textbox', { name: 'Loyalty program' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+    expect(await screen.findByText('Choose the loyalty program for these points')).toBeTruthy();
+    expect(create).not.toHaveBeenCalled();
+  });
 });
