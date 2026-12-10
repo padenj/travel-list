@@ -1,18 +1,23 @@
 // client/src/components/ExpensesTab.tsx
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Grid, Group, Loader, MultiSelect, Select, Stack, Text } from '@mantine/core';
-import { IconPlus } from '@tabler/icons-react';
-import { ExpenseCategory, PaymentMethod, TripTransaction } from '../types/trip';
+import { IconCash, IconPlus } from '@tabler/icons-react';
+import { CashBalance, ExpenseCategory, PaymentMethod, TripTransaction } from '../types/trip';
 import { tripApi } from '../api/tripApi';
 import { expenseCategoryApi } from '../api/expenseCategoryApi';
 import { paymentMethodApi } from '../api/paymentMethodApi';
 import {
-  ExpenseFilters, ExpenseSort, NO_FILTERS, NO_PAYMENT_METHOD, UNCATEGORIZED, filterRows, sortRows,
+  ExpenseFilters, ExpenseSort, NO_FILTERS, NO_PAYMENT_METHOD, UNCATEGORIZED, filterRows, ledgerRows,
 } from '../utils/expenseSummary';
 import { round2 } from '../utils/transactionMath';
+import { entryCurrency } from '../utils/entryCurrency';
+import { currencyOptions } from '../utils/currencies';
+import { formatCurrency } from '../utils/expenseFormat';
 import { ExpenseLedger } from './ExpenseLedger';
 import { ExpenseSummary } from './ExpenseSummary';
 import { TransactionFormModal } from './TransactionFormModal';
+import { CashOnHandDrawer } from './CashOnHandDrawer';
+import { ResponsiveSelect } from './ResponsiveSelect';
 
 interface ExpensesTabProps {
   tripId: string;
@@ -36,17 +41,31 @@ const SORT_OPTIONS: { value: ExpenseSort; label: string }[] = [
 interface ModalState {
   open: boolean;
   transaction: TripTransaction | null;
+  /** Adding a tip to this expense. */
+  parent: TripTransaction | null;
+}
+
+// "Cash: SGD 212.40 · $40.00": every currency with cash, else $0.00.
+function cashLabel(balances: CashBalance[]): string {
+  const held = balances.filter(b => b.balance !== 0);
+  const parts = held.length ? held.map(b => formatCurrency(b.balance, b.currency)) : [formatCurrency(0, 'USD')];
+  return `Cash: ${parts.join(' · ')}`;
 }
 
 export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChanged, onTotalChange }: ExpensesTabProps) {
   const [rows, setRows] = useState<TripTransaction[] | null>(null);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
+  const [cash, setCash] = useState<CashBalance[]>([]);
+  const [tripCurrency, setTripCurrency] = useState<string | null>(null);
+  // Set by the Trip currency select: the next new entry opens in it even though no row uses it yet.
+  const [currencyOverride, setCurrencyOverride] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<ExpenseFilters>(NO_FILTERS);
   const [sort, setSort] = useState<ExpenseSort>('date-asc');
   // The transaction stays set after closing so the modal doesn't change title while it fades out.
-  const [modal, setModal] = useState<ModalState>({ open: false, transaction: null });
+  const [modal, setModal] = useState<ModalState>({ open: false, transaction: null, parent: null });
+  const [cashOpen, setCashOpen] = useState(false);
 
   const onTotalChangeRef = useRef(onTotalChange);
   onTotalChangeRef.current = onTotalChange;
@@ -62,9 +81,24 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
     }
   }, [tripId]);
 
+  const loadCash = useCallback(async () => {
+    try {
+      setCash(await tripApi.getCash(tripId));
+    } catch {
+      setCash([]);
+    }
+  }, [tripId]);
+
   useEffect(() => {
     loadRows();
-  }, [loadRows, refreshKey]);
+    loadCash();
+  }, [loadRows, loadCash, refreshKey]);
+
+  useEffect(() => {
+    let alive = true;
+    tripApi.getTrip(tripId).then(trip => { if (alive) setTripCurrency(trip.defaultCurrency ?? null); }).catch(() => {});
+    return () => { alive = false; };
+  }, [tripId]);
 
   useEffect(() => {
     let alive = true;
@@ -73,7 +107,10 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
     return () => { alive = false; };
   }, []);
 
-  const shown = useMemo(() => sortRows(filterRows(rows ?? [], filters), sort), [rows, filters, sort]);
+  const shown = useMemo(() => ledgerRows(rows ?? [], filters, sort), [rows, filters, sort]);
+  const filtered = useMemo(() => filterRows(rows ?? [], filters), [rows, filters]);
+  const attentionCount = useMemo(() => (rows ?? []).filter(r => r.needsAttention).length, [rows]);
+  const newCurrency = currencyOverride ?? entryCurrency(rows ?? [], tripCurrency);
 
   // Active entries plus any archived one still used on this trip.
   const categoryOptions = useMemo(() => {
@@ -92,30 +129,37 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
     return [{ value: ALL, label: 'All' }, ...options, { value: NO_PAYMENT_METHOD, label: 'None' }];
   }, [methods, rows]);
 
-  const openAdd = () => setModal({ open: true, transaction: null });
-  const openRow = (row: TripTransaction) => setModal({ open: true, transaction: row });
+  const changeTripCurrency = async (value: string | null) => {
+    const previous = tripCurrency;
+    setTripCurrency(value);
+    setCurrencyOverride(value ?? 'USD');
+    try {
+      await tripApi.updateTrip(tripId, { defaultCurrency: value });
+    } catch (err) {
+      setTripCurrency(previous);
+      setError(err instanceof Error ? err.message : 'Failed to save the trip currency');
+    }
+  };
+
+  const openAdd = () => setModal({ open: true, transaction: null, parent: null });
+  const openRow = (row: TripTransaction) => setModal({ open: true, transaction: row, parent: null });
+  const openTip = (parent: TripTransaction, tip: TripTransaction | null) =>
+    setModal({ open: true, transaction: tip, parent: tip ? null : parent });
   const close = () => setModal(m => ({ ...m, open: false }));
   const saved = async () => {
     const wasBooking = Boolean(modal.transaction?.bookingId);
+    if (!wasBooking) setCurrencyOverride(null);
     close();
-    await loadRows();
+    await Promise.all([loadRows(), loadCash()]);
     if (wasBooking) onBookingsChanged();
   };
-
-  const addButton = (
-    <Button leftSection={<IconPlus size={16} />} onClick={openAdd}>Add expense</Button>
-  );
+  const cashChanged = () => Promise.all([loadRows(), loadCash()]);
 
   let body;
   if (rows === null) {
     body = error ? null : <Group justify="center" p="xl"><Loader size="sm" /></Group>;
   } else if (rows.length === 0) {
-    body = (
-      <Stack align="center" p="xl" gap="sm">
-        <Text c="dimmed">No expenses yet</Text>
-        {addButton}
-      </Stack>
-    );
+    body = <Text c="dimmed" ta="center" p="xl">No expenses yet</Text>;
   } else {
     body = (
       <Grid gutter="md">
@@ -125,7 +169,7 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
             : <ExpenseLedger rows={shown} onOpen={openRow} onOpenBooking={onOpenBooking} />}
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 4 }} order={{ base: 1, md: 2 }}>
-          <ExpenseSummary rows={shown} categories={categories} />
+          <ExpenseSummary rows={filtered} categories={categories} />
         </Grid.Col>
       </Grid>
     );
@@ -134,6 +178,24 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
   return (
     <Stack gap="md">
       {error && <Alert color="red">{error}</Alert>}
+      <Group align="flex-end" gap="sm" wrap="wrap">
+        <ResponsiveSelect
+          label="Trip currency" placeholder="USD" clearable searchable data={currencyOptions(tripCurrency)}
+          value={tripCurrency} onChange={changeTripCurrency}
+        />
+        {(attentionCount > 0 || filters.needsAttention) && (
+          <Button
+            variant={filters.needsAttention ? 'filled' : 'light'} color="orange" aria-pressed={Boolean(filters.needsAttention)}
+            onClick={() => setFilters(f => ({ ...f, needsAttention: !f.needsAttention }))}
+          >
+            {`⚠ Needs attention · ${attentionCount}`}
+          </Button>
+        )}
+        <Button variant="light" leftSection={<IconCash size={16} />} onClick={() => setCashOpen(true)}>{cashLabel(cash)}</Button>
+        <div style={{ marginLeft: 'auto' }}>
+          <Button leftSection={<IconPlus size={16} />} onClick={openAdd}>Add expense</Button>
+        </div>
+      </Group>
       {rows && rows.length > 0 && (
         <Group align="flex-end" gap="sm" wrap="wrap">
           <MultiSelect
@@ -150,7 +212,6 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
             label="Sort" data={SORT_OPTIONS} allowDeselect={false} w={{ base: '100%', sm: 140 }}
             value={sort} onChange={v => setSort((v as ExpenseSort) ?? 'date-asc')}
           />
-          <div style={{ marginLeft: 'auto' }}>{addButton}</div>
         </Group>
       )}
       {body}
@@ -159,10 +220,18 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
         tripId={tripId}
         mode={modal.transaction?.bookingId ? 'booking' : 'trip'}
         transaction={modal.transaction}
+        parentTransaction={modal.parent}
         tripTransactions={rows ?? undefined}
+        defaultCurrency={newCurrency}
+        cashBalances={cash}
+        onOpenTip={openTip}
         editBookingCategory
         onClose={close}
         onSaved={saved}
+      />
+      <CashOnHandDrawer
+        opened={cashOpen} tripId={tripId} balances={cash} initialCurrency={newCurrency}
+        onClose={() => setCashOpen(false)} onChanged={cashChanged}
       />
     </Stack>
   );
