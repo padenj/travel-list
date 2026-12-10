@@ -259,4 +259,45 @@ describe('ExpensesTab', () => {
     const tipDialog = await screen.findByRole('dialog', { name: 'Edit tip' });
     expect(within(tipDialog).getByText('Tip for Grab · Food')).toBeTruthy();
   });
+
+  it('rolls back the trip currency and the next entry currency when the save fails', async () => {
+    (tripApi.updateTrip as any).mockRejectedValue(new Error('Save failed'));
+    renderTab();
+    await screen.findByRole('table', { name: 'Expenses' });
+    await choose('Trip currency', 'SGD — Singapore dollar');
+    expect(await screen.findByText('Save failed')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add expense' });
+    expect(within(dialog).getByLabelText('Amount (USD)')).toBeTruthy();
+  });
+
+  it('keeps the trip currency choice after editing an existing expense', async () => {
+    (tripApi.updateTripTransaction as any).mockResolvedValue({});
+    renderTab();
+    await screen.findByRole('table', { name: 'Expenses' });
+    await choose('Trip currency', 'SGD — Singapore dollar');
+    await waitFor(() => expect(tripApi.updateTrip).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'Zeeks Pizza' }));
+    const edit = await screen.findByRole('dialog', { name: 'Edit expense' });
+    fireEvent.click(within(edit).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(tripApi.listTripTransactions).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit expense' })).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add expense' });
+    expect(within(dialog).getByLabelText('Amount (SGD)')).toBeTruthy();
+  });
+
+  it('keeps the last cash balances when a reload fails', async () => {
+    (tripApi.getCash as any).mockResolvedValue([{ currency: 'SGD', balance: 50, start: null, history: [] }]);
+    const { onOpenBooking, onBookingsChanged, rerender } = renderTab();
+    await screen.findByText('Cash: SGD 50.00');
+    (tripApi.getCash as any).mockRejectedValue(new Error('down'));
+    rerender(
+      <MantineProvider env="test">
+        <ExpensesTab tripId="trip-1" refreshKey={1} onOpenBooking={onOpenBooking} onBookingsChanged={onBookingsChanged} />
+      </MantineProvider>,
+    );
+    await waitFor(() => expect(tripApi.getCash).toHaveBeenCalledTimes(2));
+    expect(screen.getByText('Cash: SGD 50.00')).toBeTruthy();
+  });
 });

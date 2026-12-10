@@ -61,6 +61,7 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
   // Set by the Trip currency select: the next new entry opens in it even though no row uses it yet.
   const [currencyOverride, setCurrencyOverride] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [currencyError, setCurrencyError] = useState<string | null>(null);
   const [filters, setFilters] = useState<ExpenseFilters>(NO_FILTERS);
   const [sort, setSort] = useState<ExpenseSort>('date-asc');
   // The transaction stays set after closing so the modal doesn't change title while it fades out.
@@ -69,6 +70,8 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
 
   const onTotalChangeRef = useRef(onTotalChange);
   onTotalChangeRef.current = onTotalChange;
+  // Counts Trip currency changes: only the latest one may apply state or roll back, and the first load must not overwrite a change.
+  const currencyRequest = useRef(0);
 
   const loadRows = useCallback(async () => {
     try {
@@ -85,7 +88,7 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
     try {
       setCash(await tripApi.getCash(tripId));
     } catch {
-      setCash([]);
+      // Keep the last known balances rather than showing $0.00.
     }
   }, [tripId]);
 
@@ -96,7 +99,9 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
 
   useEffect(() => {
     let alive = true;
-    tripApi.getTrip(tripId).then(trip => { if (alive) setTripCurrency(trip.defaultCurrency ?? null); }).catch(() => {});
+    tripApi.getTrip(tripId).then(trip => {
+      if (alive && currencyRequest.current === 0) setTripCurrency(trip.defaultCurrency ?? null);
+    }).catch(() => {});
     return () => { alive = false; };
   }, [tripId]);
 
@@ -130,14 +135,19 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
   }, [methods, rows]);
 
   const changeTripCurrency = async (value: string | null) => {
+    const request = ++currencyRequest.current;
     const previous = tripCurrency;
+    const previousOverride = currencyOverride;
     setTripCurrency(value);
     setCurrencyOverride(value ?? 'USD');
+    setCurrencyError(null);
     try {
       await tripApi.updateTrip(tripId, { defaultCurrency: value });
     } catch (err) {
+      if (request !== currencyRequest.current) return;
       setTripCurrency(previous);
-      setError(err instanceof Error ? err.message : 'Failed to save the trip currency');
+      setCurrencyOverride(previousOverride);
+      setCurrencyError(err instanceof Error ? err.message : 'Failed to save the trip currency');
     }
   };
 
@@ -148,7 +158,8 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
   const close = () => setModal(m => ({ ...m, open: false }));
   const saved = async () => {
     const wasBooking = Boolean(modal.transaction?.bookingId);
-    if (!wasBooking) setCurrencyOverride(null);
+    // The override only lasts until a new top-level entry is created.
+    if (!modal.transaction && !modal.parent) setCurrencyOverride(null);
     close();
     await Promise.all([loadRows(), loadCash()]);
     if (wasBooking) onBookingsChanged();
@@ -178,6 +189,7 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
   return (
     <Stack gap="md">
       {error && <Alert color="red">{error}</Alert>}
+      {currencyError && <Alert color="red" withCloseButton onClose={() => setCurrencyError(null)}>{currencyError}</Alert>}
       <Group align="flex-end" gap="sm" wrap="wrap">
         <ResponsiveSelect
           label="Trip currency" placeholder="USD" clearable searchable data={currencyOptions(tripCurrency)}
@@ -191,7 +203,12 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
             {`⚠ Needs attention · ${attentionCount}`}
           </Button>
         )}
-        <Button variant="light" leftSection={<IconCash size={16} />} onClick={() => setCashOpen(true)}>{cashLabel(cash)}</Button>
+        <Button
+          variant="light" leftSection={<IconCash size={16} />} onClick={() => setCashOpen(true)}
+          maw="100%" h="auto" mih={36} py={6} styles={{ label: { whiteSpace: 'normal', textAlign: 'left' } }}
+        >
+          {cashLabel(cash)}
+        </Button>
         <div style={{ marginLeft: 'auto' }}>
           <Button leftSection={<IconPlus size={16} />} onClick={openAdd}>Add expense</Button>
         </div>
