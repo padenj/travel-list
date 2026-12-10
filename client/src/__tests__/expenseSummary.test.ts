@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { byCategory, cashOnHand, filterRows, NO_PAYMENT_METHOD, pointsByProgram, sortRows, UNCATEGORIZED } from '../utils/expenseSummary';
+import {
+  NO_FILTERS, NO_PAYMENT_METHOD, UNCATEGORIZED, awaitingRefundLine, byCategory, cashOnHand, filterRows, ledgerRows, pendingLine,
+  pointsByProgram, sortRows,
+} from '../utils/expenseSummary';
 import { makeBookingTransaction, makeTransaction } from '../test-utils/transactions';
 import type { ExpenseCategory } from '../types/trip';
 
@@ -141,5 +144,62 @@ describe('sortRows', () => {
   it('does not mutate the input', () => {
     sortRows(rows, 'amount-desc');
     expect(ids(rows)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+const plain = (s: string | null) => (s === null ? null : s.replace(/\u00a0/g, ' '));
+
+describe('filterRows — needs attention', () => {
+  it('keeps only flagged rows', () => {
+    const rows = [makeTransaction({ id: 'a', needsAttention: true }), makeTransaction({ id: 'b' })];
+    expect(filterRows(rows, { ...NO_FILTERS, needsAttention: true }).map(r => r.id)).toEqual(['a']);
+    expect(filterRows(rows, NO_FILTERS).map(r => r.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('ledgerRows', () => {
+  const rows = [
+    makeTransaction({ id: 'a', transactionDate: '2026-12-14', cost: 20, tipTransactionId: 'a-tip' }),
+    makeTransaction({ id: 'b', transactionDate: '2026-12-15', cost: 5, categoryId: 'gifts' }),
+    makeTransaction({ id: 'a-tip', parentTransactionId: 'a', transactionDate: '2026-12-16', cost: 3, needsAttention: true }),
+  ];
+  const ids = (list: { id: string }[]) => list.map(r => r.id);
+
+  it('puts each tip right after its parent and sorts parents only', () => {
+    expect(ids(ledgerRows(rows, NO_FILTERS, 'date-asc'))).toEqual(['a', 'a-tip', 'b']);
+    expect(ids(ledgerRows(rows, NO_FILTERS, 'date-desc'))).toEqual(['b', 'a', 'a-tip']);
+  });
+
+  it('keeps a parent when it or its tip matches the filters', () => {
+    expect(ids(ledgerRows(rows, { ...NO_FILTERS, needsAttention: true }, 'date-asc'))).toEqual(['a', 'a-tip']);
+    expect(ids(ledgerRows(rows, { ...NO_FILTERS, categoryIds: ['gifts'] }, 'date-asc'))).toEqual(['b']);
+  });
+
+  it('shows a tip whose parent is missing on its own', () => {
+    expect(ids(ledgerRows([rows[2]], NO_FILTERS, 'date-asc'))).toEqual(['a-tip']);
+  });
+});
+
+describe('pendingLine / awaitingRefundLine', () => {
+  it('sums pending foreign amounts per currency, leaving out withdrawals', () => {
+    const rows = [
+      makeTransaction({ id: 'a', usdPending: true, pendingForeign: { currency: 'SGD', amount: 18.4 } }),
+      makeTransaction({ id: 'b', usdPending: true, pendingForeign: { currency: 'SGD', amount: 1.6 } }),
+      makeTransaction({ id: 'c', usdPending: true, pendingForeign: { currency: 'MYR', amount: 30 } }),
+      makeTransaction({ id: 'w', kind: 'withdrawal', usdPending: true, pendingForeign: { currency: 'SGD', amount: 205 } }),
+      makeTransaction({ id: 'd' }),
+    ];
+    expect(plain(pendingLine(rows))).toBe('+ 3 not yet in USD (MYR 30.00, SGD 20.00)');
+    expect(pendingLine([makeTransaction()])).toBeNull();
+  });
+
+  it('sums fees awaiting refund in USD and per foreign currency', () => {
+    const rows = [
+      makeTransaction({ id: 'a', feesAwaitingRefund: { usd: 0.41, foreign: null } }),
+      makeTransaction({ id: 'b', feesAwaitingRefund: { usd: 2, foreign: { currency: 'SGD', amount: 5 } } }),
+      makeTransaction({ id: 'c' }),
+    ];
+    expect(plain(awaitingRefundLine(rows))).toBe('Fees awaiting refund: $2.41 + SGD 5.00');
+    expect(awaitingRefundLine([makeTransaction()])).toBeNull();
   });
 });
