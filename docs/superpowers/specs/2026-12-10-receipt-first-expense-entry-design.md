@@ -46,12 +46,13 @@ ALTER TABLE transactions ADD COLUMN bank_fee_cash DECIMAL NOT NULL DEFAULT 0;
 ALTER TABLE transactions ADD COLUMN fx_fee_refund TEXT NOT NULL DEFAULT 'none' CHECK (fx_fee_refund IN ('none','expected','refunded'));
 ALTER TABLE transactions ADD COLUMN atm_fee_refund TEXT NOT NULL DEFAULT 'none' CHECK (atm_fee_refund IN ('none','expected','refunded'));
 ALTER TABLE transactions ADD COLUMN bank_fee_refund TEXT NOT NULL DEFAULT 'none' CHECK (bank_fee_refund IN ('none','expected','refunded'));
-CREATE INDEX idx_transactions_parent ON transactions(parent_transaction_id);
 ```
+
+No index on `parent_transaction_id`: `SCHEMAS.indexes` in `server/db.ts` runs before migrations on existing databases (it would fail on the missing column), and tips are matched per trip in memory.
 
 Existing rows get defaults; nothing is back-filled. Existing `other_fees_cash` / `other_fees_label` stay (no refund status).
 
-Down migration drops the index and the new columns (`ALTER TABLE … DROP COLUMN`), deleting tip rows (`parent_transaction_id IS NOT NULL`) first so their amounts are not left as unlinked expenses.
+Down migration drops the new columns (`ALTER TABLE … DROP COLUMN`), deleting tip rows (`parent_transaction_id IS NOT NULL`) first so their amounts are not left as unlinked expenses.
 
 ### 1.2 USD pending
 
@@ -218,7 +219,7 @@ Currency in the path is uppercased and must be `USD` or a 3-letter code (400).
 ### 2.4 Payment methods and trips
 
 - Payment method create/PATCH accept `refundsFxFees`, `refundsAtmFees`, `refundsBankFees` (booleans); the list returns them.
-- Trip PATCH accepts `defaultCurrency` (3-letter code, uppercased, or null); trip responses include it.
+- Trip update (`PUT /api/trips/:tripId`) accepts `defaultCurrency` (3-letter code, uppercased, or null); trip responses include it.
 
 ## 3. Client
 
@@ -245,14 +246,14 @@ Currency in the path is uppercased and must be `USD` or a 3-letter code (400).
 
 ### 3.2 Expenses tab
 
-- Toolbar adds: **⚠ Needs attention · N** chip (toggles a `needsAttention` filter in `ExpenseFilters`; hidden when N = 0), **Cash** chip ("Cash: SGD 212.40 · $40", opens `CashOnHandDrawer`), **Trip currency** select (PATCHes `defaultCurrency`).
+- Toolbar adds: **⚠ Needs attention · N** chip (toggles a `needsAttention` filter in `ExpenseFilters`; hidden when N = 0), **Cash** chip ("Cash: SGD 212.40 · $40", opens `CashOnHandDrawer`), **Trip currency** select (saves `defaultCurrency` via `tripApi.updateTrip`).
 - `ExpenseLedger`:
   - `AttentionIcon` after the label of rows with `needsAttention`.
   - USD-pending rows show `pendingForeign` (e.g. "SGD 18.40") in dimmed italic in place of the USD amount, and "USD not entered" in the meta line.
   - Tip rows render directly after their parent, indented with a left border, label "↳ Tip"; if the tip's date differs from the parent's it is shown in the meta line. Sorting and filtering apply to parents; a parent matches a filter when it or its tip matches, and a tip is always shown with its parent.
   - Withdrawal meta line: "+SGD 200 cash · ATM fee SGD 5 (refund expected)".
   - Footer: `Total (N)` (USD, pending rows contribute 0), then "+ N not yet in USD" with per-currency sums, then "Fees awaiting refund" with the USD sum and any foreign sums.
-- `ExpenseSummary`: totals use `cost` as today; adds the "not yet in USD" and "fees awaiting refund" lines.
+- `ExpenseSummary`: totals use `cost` as today; adds the "not yet in USD" and "fees awaiting refund" lines. Its client-computed "Cash on hand" block (withdrawn / spent / unaccounted) and `cashOnHand()` in `utils/expenseSummary.ts` are removed; the server-backed chip and drawer replace them.
 
 ### 3.3 `CashOnHandDrawer` (new)
 
@@ -264,7 +265,7 @@ Drawer (bottom sheet on mobile) with a chip per currency, the selected currency'
 
 ### 3.5 Docs
 
-Update `client/src/APIUsage.md` (new API helpers: vendors, cash, trip default currency), `client/src/components/ComponentUsage.md` (new components), and the in-app user docs page for expense entry, needs attention, tips, fee refunds and cash on hand.
+Update `docs/ServerAPIUsage.md` (new fields and endpoints), `client/src/APIUsage.md` (new API helpers: vendors, cash, trip default currency, payment method refund flags) and `client/src/components/ComponentUsage.md` (new components; `ForeignCurrencyFields` now booking-only).
 
 ## 4. Errors and testing
 
