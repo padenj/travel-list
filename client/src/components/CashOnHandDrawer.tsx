@@ -119,11 +119,15 @@ export function CashOnHandDrawer({ opened, tripId, balances, initialCurrency, on
       return;
     }
     const counted = round2(Number(amount));
-    const diff = round2(counted - selected.balance);
     run(async () => {
       const result = await tripApi.countCash(tripId, currency, { counted, date, ...(categoryId ? { categoryId } : {}) });
-      if (result.createdTransactionId) return `Recorded ${formatCurrency(-diff, currency)} as Unrecorded cash spending`;
-      if (result.createdEntryId) return `Added a correction of ${formatCurrency(diff, currency)}`;
+      // The server decides what was recorded; the amount comes from its history so stale props can't skew it.
+      const created = result.balance.history.find(h =>
+        (result.createdTransactionId && h.transactionId === result.createdTransactionId)
+        || (result.createdEntryId && h.entryId === result.createdEntryId));
+      const diff = created ? created.amount : round2(counted - selected.balance);
+      if (result.createdTransactionId) return `Recorded ${formatCurrency(Math.abs(diff), currency)} as Unrecorded cash spending`;
+      if (result.createdEntryId) return `Added a correction of ${signed(diff, currency)}`;
       return 'The count matches';
     });
   };
@@ -143,7 +147,7 @@ export function CashOnHandDrawer({ opened, tripId, balances, initialCurrency, on
         {message && <Alert color="teal">{message}</Alert>}
         <SegmentedControl
           aria-label="Currency" data={list.map(b => b.currency)} value={currency}
-          onChange={code => { setCurrency(code); setForm(null); }}
+          onChange={code => { setCurrency(code); setForm(null); setMessage(null); setError(null); }}
         />
         <Text fw={700}>{`Balance ${formatCurrency(selected.balance, currency)}`}</Text>
         {selected.history.length === 0 ? (

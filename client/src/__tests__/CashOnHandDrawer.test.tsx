@@ -103,4 +103,44 @@ describe('CashOnHandDrawer', () => {
     expect(await screen.findByText('Enter an amount of 0 or more')).toBeTruthy();
     expect(tripApi.countCash).not.toHaveBeenCalled();
   });
+
+  it('picks the message from the server result, not from stale balances', async () => {
+    (tripApi.countCash as ReturnType<typeof vi.fn>).mockResolvedValue({
+      balance: { ...sgd, balance: 300, history: [...sgd.history, { date: '2026-12-15', label: 'Cash correction', amount: 87.6, transactionId: null, entryId: 'c1' }] },
+      createdTransactionId: null, createdEntryId: 'c1',
+    });
+    renderDrawer();
+    fireEvent.click(await screen.findByRole('button', { name: 'Count cash…' }));
+    fireEvent.change(screen.getByLabelText('Counted (SGD)'), { target: { value: '100' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save count' }));
+    expect(await screen.findByText('Added a correction of +SGD 87.60')).toBeTruthy();
+    expect(screen.queryByText(/Unrecorded cash spending/)).toBeNull();
+  });
+
+  it('says the count matches when the server created nothing', async () => {
+    (tripApi.countCash as ReturnType<typeof vi.fn>).mockResolvedValue({ balance: sgd, createdTransactionId: null, createdEntryId: null });
+    renderDrawer();
+    fireEvent.click(await screen.findByRole('button', { name: 'Count cash…' }));
+    fireEvent.change(screen.getByLabelText('Counted (SGD)'), { target: { value: '100' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save count' }));
+    expect(await screen.findByText('The count matches')).toBeTruthy();
+  });
+
+  it('clears alerts when the currency changes', async () => {
+    (tripApi.countCash as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ balance: sgd, createdTransactionId: null, createdEntryId: null });
+    renderDrawer();
+    fireEvent.click(await screen.findByRole('button', { name: 'Count cash…' }));
+    fireEvent.change(screen.getByLabelText('Counted (SGD)'), { target: { value: '-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save count' }));
+    expect(await screen.findByText('Enter an amount of 0 or more')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'USD' }));
+    await waitFor(() => expect(screen.queryByText('Enter an amount of 0 or more')).toBeNull());
+    fireEvent.click(screen.getByRole('radio', { name: 'SGD' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Count cash…' }));
+    fireEvent.change(screen.getByLabelText('Counted (SGD)'), { target: { value: '212.4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save count' }));
+    expect(await screen.findByText('The count matches')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'USD' }));
+    await waitFor(() => expect(screen.queryByText('The count matches')).toBeNull());
+  });
 });
