@@ -75,7 +75,7 @@ A row paid with the Cash payment method in a foreign currency, with no stored `e
 3. Else the rate of that currency's starting cash entry (§1.6), if it has one.
 4. Else the row stays USD pending.
 
-The row's USD value is then `round2(foreign_amount × rate)`, and `rateSource = 'cash'`. A rate the user types is stored and wins (`rateSource = 'entered'`). This replaces the client-side "suggested cash rate" auto-fill in `TransactionFormModal`; the form shows the computed rate as a hint instead.
+The row's USD value is then `round2(foreign_amount × rate)`, and `rateSource = 'cash'`. A rate the user types is stored and wins (`rateSource = 'entered'`). For manual rows this replaces the client-side "suggested cash rate" auto-fill (the manual form shows the computed rate as a hint); booking payments keep today's auto-fill. When editing a row whose `rateSource` is `'cash'`, the form leaves USD and rate empty so saving keeps the rate derived.
 
 ### 1.4 Tips
 
@@ -174,13 +174,13 @@ Existing routes (`/api/trips/:tripId/transactions`, booking transaction routes) 
 | `parentTransactionId: string` | Create only — adds a tip to that expense (same trip). |
 | `tip: { amount: number, paidWith: 'separate' \| 'cash' }` | Create of an expense only — creates parent and tip in one DB transaction. The tip gets the parent's currency (amount in that currency), date and category; payment method = parent's (`separate`) or the family's Cash method (`cash`). |
 
-`exchangeRate` and `amountCash` may be omitted/null on manual rows with a foreign amount (USD pending). Booking rows reject `parentTransactionId`, `tip`, `includedTip` and `atmFeeForeign` (400).
+`exchangeRate` may be null and `amountCash` 0 on manual rows with a foreign amount (USD pending). Booking rows reject `parentTransactionId`, `tip`, `includedTip` and `atmFeeForeign` (400).
 
 `TripTransaction` response adds:
 
 ```ts
 {
-  amountCash: number | null,            // null while USD pending
+  amountCash: number,                   // 0 while USD pending (check usdPending); cash-rate rows: derived USD
   usdPending: boolean,
   pendingForeign: { currency: string, amount: number } | null,   // amount incl. ATM fee for withdrawals
   rateSource: 'entered' | 'cash' | null,
