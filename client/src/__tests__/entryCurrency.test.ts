@@ -46,6 +46,22 @@ describe('cashRateHint', () => {
     expect(cashRateHint([], 'SGD', '2026-12-01')).toBeNull();
   });
 
+  it('prefers the latest-created of two same-date withdrawals before the date', () => {
+    const rows = [
+      withdrawal('late', '2026-12-14', 0.76, { createdAt: '2026-12-14 18:00:00' }),
+      withdrawal('early', '2026-12-14', 0.74, { createdAt: '2026-12-14 08:00:00' }),
+    ];
+    expect(cashRateHint(rows, 'SGD', '2026-12-15')).toEqual({ rate: 0.76, date: '2026-12-14' });
+  });
+
+  it('prefers the earliest-created of two same-date withdrawals after the date', () => {
+    const rows = [
+      withdrawal('late', '2026-12-20', 0.76, { createdAt: '2026-12-20 18:00:00' }),
+      withdrawal('early', '2026-12-20', 0.74, { createdAt: '2026-12-20 08:00:00' }),
+    ];
+    expect(cashRateHint(rows, 'SGD', '2026-12-01')).toEqual({ rate: 0.74, date: '2026-12-20' });
+  });
+
   it('ignores pending, spend-mode and other-currency withdrawals', () => {
     const rows = [
       withdrawal('p', '2026-12-10', null),
