@@ -202,8 +202,7 @@ describe('TransactionRepository — trip ledger', () => {
       kind: 'withdrawal', item: 'ATM', amountCash: 100, withdrawalMode: 'track', otherFeesCash: 3.5, otherFeesLabel: 'ATM fee',
     });
     expect(t).toMatchObject({ categoryName: 'Cash withdrawal', categorySource: 'custom', withdrawalMode: 'track', cost: 3.5 });
-    await expect(repo.addTripTransaction(tripId, { kind: 'withdrawal', item: 'ATM', amountCash: 100 }))
-      .rejects.toThrow("withdrawalMode must be 'track' or 'spend'");
+    expect((await repo.addTripTransaction(tripId, { kind: 'withdrawal', item: 'ATM', amountCash: 100 })).withdrawalMode).toBe('track');
   });
 
   it('needs a loyalty program for manual points and creates one from a name', async () => {
@@ -251,7 +250,7 @@ describe('TransactionRepository — trip ledger', () => {
     expect(await flags(flight)).toBe(false);
     expect(await flags(car)).toBe(false);
     expect((await expense()).categoryEditable).toBe(true);
-    const atm = await repo.addTripTransaction(tripId, { kind: 'withdrawal', item: 'ATM', amountCash: 20, withdrawalMode: 'spend' });
+    const atm = await repo.addTripTransaction(tripId, { kind: 'withdrawal', item: 'ATM', amountCash: 20 });
     expect(atm.categoryEditable).toBe(false);
   });
 

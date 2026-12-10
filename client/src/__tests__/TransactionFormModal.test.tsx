@@ -36,6 +36,7 @@ vi.mock('../api/expenseCategoryApi', () => ({
     ]),
   },
 }));
+vi.mock('../api/expenseVendorApi', () => ({ expenseVendorApi: { list: vi.fn().mockResolvedValue([]) } }));
 
 import { tripApi } from '../api/tripApi';
 import { TransactionFormModal, transactionSummary } from '../components/TransactionFormModal';
@@ -290,22 +291,24 @@ describe('TransactionFormModal — trip mode', () => {
   const renderTrip = (props: Partial<React.ComponentProps<typeof TransactionFormModal>> = {}) =>
     renderModal({ mode: 'trip', bookingId: undefined, ...props });
 
-  it('adds an expense with a category and a new payment method', async () => {
-    (tripApi.createTripTransaction as any).mockResolvedValue({});
-    const { onSaved } = renderTrip();
-    expect(await screen.findByText('Add expense', { selector: 'h2' })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Expense' })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/Item \/ merchant/), { target: { value: 'Café de Flore' } });
-    await pickOption('Category', 'Food');
-    fireEvent.change(screen.getByLabelText('Amount (USD)'), { target: { value: '12.5' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Payment method' }), { target: { value: 'Visa 2002' } });
-    expect(await screen.findByText(/New payment method "Visa 2002" will be created on save/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
-    await waitFor(() => expect(tripApi.createTripTransaction).toHaveBeenCalledWith('trip-1', {
-      kind: 'expense', transactionDate: todayLocal(), amountCash: 12.5, amountPoints: 0, loyaltyProgramId: null,
-      paymentMethodName: 'Visa 2002', notes: null, item: 'Café de Flore', categoryId: 'food', ...EMPTY_FOREIGN,
-    }));
-    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  it('opens the receipt-first form for manual rows', async () => {
+    renderTrip({ defaultCurrency: 'SGD' });
+    expect(await screen.findByRole('textbox', { name: 'Vendor' })).toBeTruthy();
+    expect(screen.getByLabelText('Amount (SGD)')).toBeTruthy();
+    expect(screen.queryByLabelText('Amount (cash)')).toBeNull();
+  });
+
+  it('opens a withdrawal in the receipt-first form', async () => {
+    renderTrip({ kind: 'withdrawal' });
+    expect(await screen.findByText('Add cash withdrawal', { selector: 'h2' })).toBeTruthy();
+    expect(screen.getByLabelText('Withdrawn (USD)')).toBeTruthy();
+  });
+
+  it('edits a booking row from the ledger in the booking form', async () => {
+    renderTrip({ transaction: makeBookingTransaction() });
+    expect(await screen.findByText('Edit transaction', { selector: 'h2' })).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'Vendor' })).toBeNull();
+    expect(screen.getByLabelText('Amount (cash)')).toBeTruthy();
   });
 
   it('never offers the Cash withdrawal category', async () => {
@@ -314,70 +317,9 @@ describe('TransactionFormModal — trip mode', () => {
     expect(await screen.findByRole('option', { name: 'Food' })).toBeTruthy();
     expect(screen.queryByRole('option', { name: 'Cash withdrawal' })).toBeNull();
   });
-
-  it('validates item, category and points program', async () => {
-    renderTrip();
-    fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
-    expect(await screen.findByText('Enter an item or merchant')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/Item \/ merchant/), { target: { value: 'Museum' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
-    expect(await screen.findByText('Choose a category')).toBeTruthy();
-    await pickOption('Category', 'Food');
-    expect(screen.queryByLabelText('Points')).toBeNull();
-    fireEvent.click(screen.getByLabelText('Use points'));
-    fireEvent.change(screen.getByLabelText('Points'), { target: { value: '500' } });
-    expect(await screen.findByRole('textbox', { name: 'Loyalty program' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
-    expect(await screen.findByText('Choose the loyalty program for these points')).toBeTruthy();
-    expect(tripApi.createTripTransaction).not.toHaveBeenCalled();
-  });
-
-  it('adds a cash withdrawal', async () => {
-    (tripApi.createTripTransaction as any).mockResolvedValue({});
-    renderTrip();
-    fireEvent.click(await screen.findByRole('radio', { name: 'Cash withdrawal' }));
-    expect(await screen.findByText('Add cash withdrawal', { selector: 'h2' })).toBeTruthy();
-    expect((screen.getByLabelText(/Item \/ merchant/) as HTMLInputElement).value).toBe('ATM withdrawal');
-    expect(screen.queryByLabelText('Points')).toBeNull();
-    expect(screen.queryByLabelText('Use points')).toBeNull();
-    expect(screen.queryByRole('textbox', { name: 'Category' })).toBeNull();
-    expect(screen.getByRole('textbox', { name: 'Withdrawn from' })).toBeTruthy();
-    expect((screen.getByRole('radio', { name: 'Track cash purchases' }) as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(screen.getByRole('radio', { name: 'Count as spending' }));
-    expect(await screen.findByText("Don't also record purchases made with this cash.")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Amount (USD)'), { target: { value: '200' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add cash withdrawal' }));
-    await waitFor(() => expect(tripApi.createTripTransaction).toHaveBeenCalledWith('trip-1', expect.objectContaining({
-      kind: 'withdrawal', item: 'ATM withdrawal', amountCash: 200, amountPoints: 0, withdrawalMode: 'spend',
-    })));
-  });
-
-  it('edits an expense without changing its kind', async () => {
-    (tripApi.updateTripTransaction as any).mockResolvedValue({});
-    renderTrip({ transaction: makeTransaction() });
-    expect(await screen.findByText('Edit expense', { selector: 'h2' })).toBeTruthy();
-    expect(screen.queryByRole('radio', { name: 'Cash withdrawal' })).toBeNull();
-    fireEvent.change(screen.getByLabelText('Amount (USD)'), { target: { value: '11' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(tripApi.updateTripTransaction).toHaveBeenCalledWith('trip-1', 't1', expect.objectContaining({
-      item: 'Lunch', categoryId: 'food', amountCash: 11,
-    })));
-    expect((tripApi.updateTripTransaction as any).mock.calls[0][2]).not.toHaveProperty('kind');
-  });
-
-  it('deletes after confirming', async () => {
-    (tripApi.deleteTripTransaction as any).mockResolvedValue(undefined);
-    const { onSaved } = renderTrip({ transaction: makeTransaction() });
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
-    expect(screen.getByText('Delete this expense?')).toBeTruthy();
-    expect(tripApi.deleteTripTransaction).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-    await waitFor(() => expect(tripApi.deleteTripTransaction).toHaveBeenCalledWith('trip-1', 't1'));
-    await waitFor(() => expect(onSaved).toHaveBeenCalled());
-  });
 });
 
-describe('TransactionFormModal — foreign currency & fees', () => {
+describe('TransactionFormModal — booking foreign currency & fees', () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => cleanup());
 
@@ -389,49 +331,47 @@ describe('TransactionFormModal — foreign currency & fees', () => {
     foreignCurrency: 'EUR', foreignAmount: 200, exchangeRate: 1.081, amountCash: 216.2, otherFeesCash: 5, cost: 5,
   });
   const openPanel = () => fireEvent.click(screen.getByRole('button', { name: /Foreign currency & fees/ }));
+  const cashTrip = [eurLunch, eurWithdrawal];
+  const rateInput = () => screen.getByLabelText('Rate (USD per EUR)') as HTMLInputElement;
+  const usdInput = () => screen.getByLabelText('Amount (cash)') as HTMLInputElement;
 
-  it('adds a foreign expense: USD from amount × rate, fees in the total', async () => {
-    (tripApi.createTripTransaction as any).mockResolvedValue({});
-    renderModal({ mode: 'trip', bookingId: undefined, tripTransactions: [eurLunch] });
-    fireEvent.change(await screen.findByLabelText(/Item \/ merchant/), { target: { value: 'Café de Flore' } });
-    await pickOption('Category', 'Food');
+  it('adds a foreign payment: USD from amount × rate, fees in the total', async () => {
+    (tripApi.addBookingTransaction as any).mockResolvedValue({});
+    renderModal({ tripTransactions: [eurLunch] });
+    await screen.findByText('Add transaction', { selector: 'h2' });
     openPanel();
     expect(screen.getByLabelText('Rate (USD per EUR)')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Foreign amount'), { target: { value: '12.50' } });
     fireEvent.change(screen.getByLabelText('Rate (USD per EUR)'), { target: { value: '1.0824' } });
-    const usd = screen.getByLabelText('Amount (USD)') as HTMLInputElement;
-    expect(usd.value).toBe('13.53');
-    expect(usd.getAttribute('data-computed')).toBe('true');
+    expect(usdInput().value).toBe('13.53');
+    expect(usdInput().getAttribute('data-computed')).toBe('true');
     expect(screen.getByText('= €12.50 × 1.0824')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('FX fee (USD)'), { target: { value: '0.41' } });
     expect(screen.getByText('Total cost $13.94 = $13.53 + $0.41 FX fee')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
-    await waitFor(() => expect(tripApi.createTripTransaction).toHaveBeenCalledWith('trip-1', expect.objectContaining({
+    fireEvent.click(screen.getByRole('button', { name: 'Add transaction' }));
+    await waitFor(() => expect(tripApi.addBookingTransaction).toHaveBeenCalledWith('trip-1', 'b1', expect.objectContaining({
       amountCash: 13.53, foreignCurrency: 'EUR', foreignAmount: 12.5, exchangeRate: 1.0824, fxFeeCash: 0.41, otherFeesCash: 0,
     })));
   });
 
   it('opens the panel when editing a foreign row; a new USD amount recomputes the rate', async () => {
-    (tripApi.updateTripTransaction as any).mockResolvedValue({});
+    (tripApi.updateBookingTransaction as any).mockResolvedValue({});
     renderModal({
-      mode: 'trip', bookingId: undefined,
-      transaction: makeTransaction({ amountCash: 13.53, foreignCurrency: 'EUR', foreignAmount: 12.5, exchangeRate: 1.0824, cost: 13.53 }),
+      transaction: makeBookingTransaction({
+        id: 't9', bookingId: 'b1', amountCash: 13.53, foreignCurrency: 'EUR', foreignAmount: 12.5, exchangeRate: 1.0824, cost: 13.53,
+      }),
     });
     expect(((await screen.findByLabelText('Foreign amount')) as HTMLInputElement).value).toBe('12.5');
-    fireEvent.change(screen.getByLabelText('Amount (USD)'), { target: { value: '14' } });
+    fireEvent.change(usdInput(), { target: { value: '14' } });
     expect((screen.getByLabelText(/Rate \(USD per EUR\)/) as HTMLInputElement).value).toBe('1.12');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(tripApi.updateTripTransaction).toHaveBeenCalledWith('trip-1', 't1', expect.objectContaining({
+    await waitFor(() => expect(tripApi.updateBookingTransaction).toHaveBeenCalledWith('trip-1', 'b1', 't9', expect.objectContaining({
       amountCash: 14, foreignAmount: 12.5, exchangeRate: 1.12,
     })));
   });
 
-  const cashTrip = [eurLunch, eurWithdrawal];
-  const rateInput = () => screen.getByLabelText('Rate (USD per EUR)') as HTMLInputElement;
-  const usdInput = () => screen.getByLabelText('Amount (USD)') as HTMLInputElement;
-
   it('fills the tracked withdrawal rate once a foreign amount is typed for cash', async () => {
-    renderModal({ mode: 'trip', bookingId: undefined, tripTransactions: cashTrip });
+    renderModal({ tripTransactions: cashTrip });
     await pickOption('Payment method', 'Cash');
     openPanel();
     expect(rateInput().value).toBe('');
@@ -444,7 +384,7 @@ describe('TransactionFormModal — foreign currency & fees', () => {
   });
 
   it('keeps an emptied cash rate empty so another can be typed', async () => {
-    renderModal({ mode: 'trip', bookingId: undefined, tripTransactions: cashTrip });
+    renderModal({ tripTransactions: cashTrip });
     await pickOption('Payment method', 'Cash');
     openPanel();
     fireEvent.change(screen.getByLabelText('Foreign amount'), { target: { value: '30' } });
@@ -456,24 +396,22 @@ describe('TransactionFormModal — foreign currency & fees', () => {
     expect(usdInput().value).toBe('33.00');
   });
 
-  it('does not turn a USD cash expense into a foreign one by opening the panel', async () => {
-    (tripApi.createTripTransaction as any).mockResolvedValue({});
-    renderModal({ mode: 'trip', bookingId: undefined, tripTransactions: cashTrip });
-    fireEvent.change(await screen.findByLabelText(/Item \/ merchant/), { target: { value: 'Market' } });
-    await pickOption('Category', 'Food');
+  it('does not turn a USD cash payment into a foreign one by opening the panel', async () => {
+    (tripApi.addBookingTransaction as any).mockResolvedValue({});
+    renderModal({ tripTransactions: cashTrip });
     await pickOption('Payment method', 'Cash');
     fireEvent.change(usdInput(), { target: { value: '20' } });
     openPanel();
     expect(rateInput().value).toBe('');
     expect((screen.getByLabelText('Foreign amount') as HTMLInputElement).value).toBe('');
-    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
-    await waitFor(() => expect(tripApi.createTripTransaction).toHaveBeenCalledWith('trip-1', expect.objectContaining({
+    fireEvent.click(screen.getByRole('button', { name: 'Add transaction' }));
+    await waitFor(() => expect(tripApi.addBookingTransaction).toHaveBeenCalledWith('trip-1', 'b1', expect.objectContaining({
       amountCash: 20, foreignCurrency: null, foreignAmount: null, exchangeRate: null,
     })));
   });
 
   it('leaves the rate empty when the panel is opened and collapsed before USD is typed', async () => {
-    renderModal({ mode: 'trip', bookingId: undefined, tripTransactions: cashTrip });
+    renderModal({ tripTransactions: cashTrip });
     await pickOption('Payment method', 'Cash');
     openPanel();
     openPanel();
@@ -484,7 +422,7 @@ describe('TransactionFormModal — foreign currency & fees', () => {
   });
 
   it('does not fill the rate for a non-cash payment method', async () => {
-    renderModal({ mode: 'trip', bookingId: undefined, tripTransactions: cashTrip });
+    renderModal({ tripTransactions: cashTrip });
     await pickOption('Payment method', 'Southwest CC 1234');
     openPanel();
     fireEvent.change(screen.getByLabelText('Foreign amount'), { target: { value: '30' } });
@@ -492,16 +430,7 @@ describe('TransactionFormModal — foreign currency & fees', () => {
     expect(usdInput().value).toBe('');
   });
 
-  it('shows the withdrawal fee as the total cost of tracked cash', async () => {
-    renderModal({ mode: 'trip', bookingId: undefined, kind: 'withdrawal' });
-    fireEvent.change(await screen.findByLabelText('Amount (USD)'), { target: { value: '216.20' } });
-    openPanel();
-    fireEvent.change(screen.getByLabelText('Other fees (USD)'), { target: { value: '5' } });
-    fireEvent.change(screen.getByLabelText('Other fee label'), { target: { value: 'ATM fee' } });
-    expect(screen.getByText('Total cost $5.00 = $5.00 ATM fee')).toBeTruthy();
-  });
-
-  it('rejects foreign details without a currency (booking mode)', async () => {
+  it('rejects foreign details without a currency', async () => {
     renderModal();
     fireEvent.change(await screen.findByLabelText('Amount (cash)'), { target: { value: '10' } });
     openPanel();

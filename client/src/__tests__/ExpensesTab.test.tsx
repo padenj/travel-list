@@ -10,8 +10,10 @@ vi.mock('../api/tripApi', () => ({
   tripApi: {
     listTripTransactions: vi.fn(), createTripTransaction: vi.fn(), updateTripTransaction: vi.fn(), deleteTripTransaction: vi.fn(),
     addBookingTransaction: vi.fn(), updateBookingTransaction: vi.fn(),
+    getTrip: vi.fn(), updateTrip: vi.fn(), getCash: vi.fn(), setCashStart: vi.fn(), countCash: vi.fn(), deleteCashEntry: vi.fn(),
   },
 }));
+vi.mock('../api/expenseVendorApi', () => ({ expenseVendorApi: { list: vi.fn().mockResolvedValue([]) } }));
 vi.mock('../api/expenseCategoryApi', () => ({
   expenseCategoryApi: {
     list: vi.fn().mockResolvedValue([
@@ -69,6 +71,9 @@ describe('ExpensesTab', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (tripApi.listTripTransactions as any).mockResolvedValue([hotel, pizza, cafe]);
+    (tripApi.getTrip as any).mockResolvedValue({ id: 'trip-1', name: 'Trip', defaultCurrency: null });
+    (tripApi.updateTrip as any).mockResolvedValue({});
+    (tripApi.getCash as any).mockResolvedValue([{ currency: 'USD', balance: 0, start: null, history: [] }]);
   });
   afterEach(() => cleanup());
 
@@ -178,5 +183,139 @@ describe('ExpensesTab', () => {
     (tripApi.listTripTransactions as any).mockRejectedValue(new Error('Trip not found'));
     renderTab();
     expect(await screen.findByText('Trip not found')).toBeTruthy();
+  });
+
+  it('filters to rows needing attention', async () => {
+    (tripApi.listTripTransactions as any).mockResolvedValue([hotel, { ...pizza, needsAttention: true }, cafe]);
+    renderTab();
+    await screen.findByRole('table', { name: 'Expenses' });
+    const toggle = screen.getByRole('button', { name: '⚠ Needs attention · 1' });
+    fireEvent.click(toggle);
+    await waitFor(() => expect(ledgerItems()).toEqual(['Zeeks Pizza']));
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(toggle);
+    await waitFor(() => expect(ledgerItems()).toEqual(['Coast Hotel', 'Zeeks Pizza', 'Compass Cafe']));
+  });
+
+  it('keeps the footer to rows that match the filter when a context parent is shown', async () => {
+    const grab = makeTransaction({
+      id: 'g1', item: 'Grab', label: 'Grab', transactionDate: '2026-12-14', amountCash: 14.91, cost: 14.91, tipTransactionId: 'g1-tip',
+    });
+    const tip = makeTransaction({
+      id: 'g1-tip', item: 'Grab', label: 'Grab', parentTransactionId: 'g1', transactionDate: '2026-12-14', amountCash: 3, cost: 3,
+      needsAttention: true,
+    });
+    (tripApi.listTripTransactions as any).mockResolvedValue([grab, tip, cafe]);
+    renderTab();
+    await screen.findByRole('table', { name: 'Expenses' });
+    fireEvent.click(screen.getByRole('button', { name: '⚠ Needs attention · 1' }));
+    await waitFor(() => expect(ledgerItems()).toEqual(['Grab', '↳ Tip']));
+    const footer = screen.getByText('Total (1)').closest('tfoot')!;
+    expect(within(footer).getByText('$3.00')).toBeTruthy();
+    expect(summaryTotal()).toBe('Total$3.00');
+  });
+
+  it('hides the attention toggle when nothing needs attention', async () => {
+    renderTab();
+    await screen.findByRole('table', { name: 'Expenses' });
+    expect(screen.queryByRole('button', { name: /Needs attention/ })).toBeNull();
+  });
+
+  it('shows cash on hand and opens the drawer', async () => {
+    (tripApi.getCash as any).mockResolvedValue([
+      { currency: 'SGD', balance: 212.4, start: null, history: [] },
+      { currency: 'USD', balance: 40, start: null, history: [] },
+    ]);
+    renderTab();
+    fireEvent.click(await screen.findByText('Cash: SGD 212.40 · $40.00'));
+    const drawer = await screen.findByRole('dialog', { name: 'Cash on hand' });
+    expect(within(drawer).getByText('Balance $40.00')).toBeTruthy();
+    fireEvent.click(within(drawer).getByRole('radio', { name: 'SGD' }));
+    expect(await within(drawer).findByText('Balance SGD 212.40')).toBeTruthy();
+  });
+
+  it('saves the trip currency and opens the next expense in it', async () => {
+    renderTab();
+    await screen.findByRole('table', { name: 'Expenses' });
+    await choose('Trip currency', 'SGD — Singapore dollar');
+    await waitFor(() => expect(tripApi.updateTrip).toHaveBeenCalledWith('trip-1', { defaultCurrency: 'SGD' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add expense' });
+    expect(within(dialog).getByLabelText('Amount (SGD)')).toBeTruthy();
+  });
+
+  it('opens a new expense in the currency of the last manual entry', async () => {
+    const hawker = makeTransaction({
+      id: 'e3', item: 'Hawker', label: 'Hawker', transactionDate: '2026-10-01', foreignCurrency: 'MYR', foreignAmount: 10,
+      amountCash: 0, cost: 0, usdPending: true, pendingForeign: { currency: 'MYR', amount: 10 }, createdAt: '2026-10-01 12:00:00',
+    });
+    (tripApi.listTripTransactions as any).mockResolvedValue([hotel, pizza, hawker]);
+    (tripApi.getTrip as any).mockResolvedValue({ id: 'trip-1', name: 'Trip', defaultCurrency: 'SGD' });
+    renderTab();
+    await screen.findByRole('table', { name: 'Expenses' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add expense' });
+    expect(within(dialog).getByLabelText('Amount (MYR)')).toBeTruthy();
+  });
+
+  it('lists a tip under its expense and opens it from the expense', async () => {
+    const grab = makeTransaction({
+      id: 'g1', item: 'Grab', label: 'Grab', transactionDate: '2026-12-14', foreignCurrency: 'SGD', foreignAmount: 20,
+      exchangeRate: 0.7455, rateSource: 'entered', amountCash: 14.91, cost: 14.91, tipTransactionId: 'g1-tip',
+    });
+    const tip = makeTransaction({
+      id: 'g1-tip', item: 'Grab', label: 'Grab', parentTransactionId: 'g1', transactionDate: '2026-12-15', foreignCurrency: 'SGD',
+      foreignAmount: 3, amountCash: 0, cost: 0, usdPending: true, pendingForeign: { currency: 'SGD', amount: 3 }, needsAttention: true,
+    });
+    (tripApi.listTripTransactions as any).mockResolvedValue([hotel, tip, grab]);
+    renderTab();
+    await screen.findByRole('table', { name: 'Expenses' });
+    expect(ledgerItems()).toEqual(['Coast Hotel', 'Grab', '↳ Tip']);
+    fireEvent.click(screen.getByRole('button', { name: 'Grab' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit expense' });
+    fireEvent.click(within(dialog).getByText('↳ Tip SGD 3.00 · Dec 15'));
+    const tipDialog = await screen.findByRole('dialog', { name: 'Edit tip' });
+    expect(within(tipDialog).getByText('Tip for Grab · Food')).toBeTruthy();
+  });
+
+  it('rolls back the trip currency and the next entry currency when the save fails', async () => {
+    (tripApi.updateTrip as any).mockRejectedValue(new Error('Save failed'));
+    renderTab();
+    await screen.findByRole('table', { name: 'Expenses' });
+    await choose('Trip currency', 'SGD — Singapore dollar');
+    expect(await screen.findByText('Save failed')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add expense' });
+    expect(within(dialog).getByLabelText('Amount (USD)')).toBeTruthy();
+  });
+
+  it('keeps the trip currency choice after editing an existing expense', async () => {
+    (tripApi.updateTripTransaction as any).mockResolvedValue({});
+    renderTab();
+    await screen.findByRole('table', { name: 'Expenses' });
+    await choose('Trip currency', 'SGD — Singapore dollar');
+    await waitFor(() => expect(tripApi.updateTrip).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'Zeeks Pizza' }));
+    const edit = await screen.findByRole('dialog', { name: 'Edit expense' });
+    fireEvent.click(within(edit).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(tripApi.listTripTransactions).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit expense' })).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add expense' });
+    expect(within(dialog).getByLabelText('Amount (SGD)')).toBeTruthy();
+  });
+
+  it('keeps the last cash balances when a reload fails', async () => {
+    (tripApi.getCash as any).mockResolvedValue([{ currency: 'SGD', balance: 50, start: null, history: [] }]);
+    const { onOpenBooking, onBookingsChanged, rerender } = renderTab();
+    await screen.findByText('Cash: SGD 50.00');
+    (tripApi.getCash as any).mockRejectedValue(new Error('down'));
+    rerender(
+      <MantineProvider env="test">
+        <ExpensesTab tripId="trip-1" refreshKey={1} onOpenBooking={onOpenBooking} onBookingsChanged={onBookingsChanged} />
+      </MantineProvider>,
+    );
+    await waitFor(() => expect(tripApi.getCash).toHaveBeenCalledTimes(2));
+    expect(screen.getByText('Cash: SGD 50.00')).toBeTruthy();
   });
 });

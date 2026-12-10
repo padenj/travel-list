@@ -170,14 +170,20 @@ Keep this checklist updated as you complete migration verification and removal s
 - `getBooking`, `linkBookingElement`, `unlinkBookingElement`, `addBookingTraveler`, `removeBookingTraveler`:
   - not used by the UI (kept for API completeness)
 - `listTripTransactions`:
-  - client/src/components/ExpensesTab.tsx (ledger, summary, and the rows passed to `TransactionFormModal` for the default currency and cash rate)
+  - client/src/components/ExpensesTab.tsx (ledger, summary, entry currency, and the rows passed to `TransactionFormModal` for linked tips and the cash rate hint)
   - client/src/pages/TripDetailPage.tsx (USD total on the Expenses tab label)
 - `createTripTransaction`, `updateTripTransaction`, `deleteTripTransaction`:
-  - client/src/components/TransactionFormModal.tsx (trip mode: expenses and cash withdrawals; payload from `transactionPayload` in `utils/transactionDraft.ts`)
+  - client/src/components/ManualTransactionModal.tsx (expenses, tips and cash withdrawals; payload from `entryPayload` in `utils/entryDraft.ts`; opened through `TransactionFormModal` in trip mode)
 - `listBookingTransactions`, `deleteBookingTransaction`:
   - client/src/components/BookingTransactionList.tsx (rendered inside `BookingBlock.tsx`, `BookingHistory.tsx` and `BookingPaymentsTab.tsx`)
 - `addBookingTransaction`, `updateBookingTransaction`:
-  - client/src/components/TransactionFormModal.tsx (booking mode, opened from `BookingTransactionList.tsx` and from booking rows in `ExpensesTab.tsx`; `kind` `payment` or `refund` on add only)
+  - client/src/components/BookingTransactionModal.tsx (opened through `TransactionFormModal` from `BookingTransactionList.tsx` and from booking rows in `ExpensesTab.tsx`; `kind` `payment` or `refund` on add only)
+- `getTrip`, `updateTrip` (`defaultCurrency`):
+  - client/src/components/ExpensesTab.tsx (Trip currency select; `getTrip` is also used by `pages/TripDetailPage.tsx` and others for the trip itself)
+- `getCash`:
+  - client/src/components/ExpensesTab.tsx (Cash chip; the balances go to `CashOnHandDrawer` and, through `TransactionFormModal`, to `ManualTransactionModal` for the withdrawal preview and starting cash rate)
+- `setCashStart`, `countCash`, `deleteCashEntry`:
+  - client/src/components/CashOnHandDrawer.tsx
 - `createElement`, `createBooking`, `rebookBooking` and `markBooked` also accept `firstTransaction`, built by `firstTransactionFor` in `utils/priceEntry.ts` (see `AddLodgingDialog.tsx`, `AddActivityDialog.tsx`, `ActivityDetailsTab.tsx`, `BookingForm.tsx`, `utils/newBookingDraft.ts`): `{ transactionDate, paymentMethodId }` or `{ transactionDate, paymentMethodName }` (from `paymentMethodPayload` in `utils/pickerValue.ts`), plus `amountCash` / `amountPoints` only when the user typed an amount under "Also record payment".
 - Bookings carry `addons` (`{ label, priceCash }` per person, flights only) on create, update, rebook and mark-as-booked; dues include them for every traveler.
 - Stay payloads (`stayPayload` in `utils/stayDraft.ts`) send `loyaltyProgramId` or `loyaltyProgramName` (from `loyaltyProgramPayload` in `utils/pickerValue.ts`), `rateNotes` and no longer send `payAt` or `advertisedIncludesTaxes`; a planned stay's payload leaves the dues out.
@@ -200,7 +206,7 @@ Keep this checklist updated as you complete migration verification and removal s
   - client/src/components/SettingsPaymentMethods.tsx
   - client/src/components/ExpensesTab.tsx (Payment method filter)
 - `paymentMethodApi.create`, `paymentMethodApi.update`, `paymentMethodApi.remove`:
-  - client/src/components/SettingsPaymentMethods.tsx (forms create new methods by sending `paymentMethodName`; see `CreatableAutocomplete`)
+  - client/src/components/SettingsPaymentMethods.tsx (`update` also sets `refundsFxFees` / `refundsAtmFees` / `refundsBankFees`; forms create new methods by sending `paymentMethodName`; see `CreatableAutocomplete`)
 
 ### Loyalty programs (`client/src/api/loyaltyProgramApi.ts`)
 - `loyaltyProgramApi.list`:
@@ -216,6 +222,10 @@ Keep this checklist updated as you complete migration verification and removal s
   - client/src/components/ExpensesTab.tsx (Category filter and summary order)
 - `expenseCategoryApi.create`, `expenseCategoryApi.update`, `expenseCategoryApi.remove`:
   - client/src/components/SettingsExpenseCategories.tsx
+
+### Expense vendors (`client/src/api/expenseVendorApi.ts`)
+- `expenseVendorApi.list`:
+  - client/src/components/ManualTransactionModal.tsx (suggestions for `VendorAutocomplete`; picking one fills an empty category and payment method)
 
 ---
 

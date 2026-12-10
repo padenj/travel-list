@@ -18,7 +18,9 @@ import { withTransaction } from './utils/transaction';
 import { tripRouter } from './routes/tripRoutes';
 import { paymentMethodRouter } from './routes/paymentMethodRoutes';
 import { tripTransactionRouter } from './routes/tripTransactionRoutes';
+import { tripCashRouter } from './routes/tripCashRoutes';
 import { expenseCategoryRouter } from './routes/expenseCategoryRoutes';
+import { expenseVendorRouter } from './routes/expenseVendorRoutes';
 import { loyaltyProgramRouter } from './routes/loyaltyProgramRoutes';
 import { TripDestinationRepository, DestinationConflictError, DestinationValidationError } from './repositories/tripDestinationRepository';
 import { moveSharedItem, MoveValidationError, notify } from './services/tripSplitService';
@@ -2138,9 +2140,11 @@ router.delete('/families/:id', authMiddleware, async (req: Request, res: Respons
 
 // Mount trip router
 router.use('/trips', tripTransactionRouter);
+router.use('/trips', tripCashRouter);
 router.use('/trips', tripRouter);
 router.use('/payment-methods', paymentMethodRouter);
 router.use('/expense-categories', expenseCategoryRouter);
+router.use('/expense-vendors', expenseVendorRouter);
 router.use('/loyalty-programs', loyaltyProgramRouter);
 router.use('/trips/files', tripFileRouter);
 

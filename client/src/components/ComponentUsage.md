@@ -235,7 +235,7 @@ Car rental fields shared by add and edit: company, car class chips (including "A
 
 ### PaymentMethodSelect
 **Used in:**
-  - `TransactionFormModal`
+  - `BookingTransactionModal`, `ManualTransactionModal`
   - `FirstPaymentFields`
   - `CancelFields` ("Refund to")
 
@@ -243,14 +243,14 @@ Family payment-method picker built on `CreatableAutocomplete`; a typed nickname 
 
 ### ExpenseCategorySelect
 **Used in:**
-  - `TransactionFormModal` (expenses)
+  - `BookingTransactionModal` (activity booking category), `ManualTransactionModal` (expenses), `CashOnHandDrawer` (shortfall category)
   - `ActivityForm` (activity booking category)
 
 Family expense-category picker built on `ResponsiveSelect`; hides Cash withdrawal and archived categories (unless currently selected). Optional `clearable` for "Uncategorized".
 
 ### LoyaltyProgramSelect
 **Used in:**
-  - `TransactionFormModal`
+  - `BookingTransactionModal`, `ManualTransactionModal`
   - `BookingForm`
   - `BookingSection` (in `BookingFields`)
   - `NewBookingFields` (flight rebook / mark as booked)
@@ -265,7 +265,8 @@ Family loyalty-program picker built on `CreatableAutocomplete`; a typed name tha
   - `BookingFields` (`PriceSection`)
   - `ActivityForm`
   - `CancelFields` (labelled "Refund includes points")
-  - `TransactionFormModal` (expenses, payments and refunds; not cash withdrawals)
+  - `BookingTransactionModal`
+  - `ManualTransactionModal` (expenses; not tips or cash withdrawals)
 
 The "Use points" checkbox driven by a `PointsControl` from `usePointsToggle` in `utils/pointsToggle.ts`. Every points input in a form sits behind `control.show`; the box starts ticked only when the form already holds non-zero points, and unticking clears the form's points.
 
@@ -291,7 +292,7 @@ Three pieces: `FlightBookingSection` (booking site with suggestions, site itiner
 **Used in:**
   - `AppRoutes` (`/settings/payment-methods`)
 
-Settings page to add, rename, archive/unarchive and delete (when unused) payment methods.
+Settings page to add, rename, archive/unarchive and delete (when unused) payment methods, and to tick which fees each card refunds (FX, ATM, bank; not for Cash).
 
 ### SettingsExpenseCategories
 **Used in:**
@@ -430,13 +431,37 @@ Lists/removes a booking's transactions (date, foreign/fees line, amount, points 
 ### TransactionFormModal
 **Used in:**
   - `BookingTransactionList` (`mode="booking"`)
-  - `ExpensesTab` (`mode="trip"` for expenses and withdrawals; booking rows open in booking mode)
+  - `ExpensesTab` (`mode="trip"`; booking rows open in booking mode)
 
-Add/edit modal (full screen on mobile). Trip mode: Expense | Cash withdrawal switch (add only), Date, Category, Item / merchant, Amount (USD), Points + Loyalty program, Payment method (or "Withdrawn from"), Track cash purchases / Count as spending, Notes, and Delete with inline confirm (edit only). Booking mode: payment/refund amounts, loyalty program (empty = the booking's), payment method ("Refund to"), notes; the edit subtitle shows the booking label and category. In both modes the points input (and so the loyalty program) sits behind a "Use points" checkbox (`PointsToggle`), hidden for cash withdrawals; it starts ticked when the edited transaction has points. Both modes end with `ForeignCurrencyFields` and a "Total cost" line when there are fees. When paying with Cash in a currency withdrawn on the trip, the withdrawal's rate is suggested to `ForeignCurrencyFields` and filled once a foreign amount is typed. Reports itself open through `NestedModalContext` so `ElementDialog` doesn't also close on Escape.
+Dispatcher with the same props for both callers. Manual trip rows go to `ManualTransactionModal`; booking payments and refunds go to `BookingTransactionModal`. Re-exports `transactionSummary`.
+
+### BookingTransactionModal
+**Used in:**
+  - `TransactionFormModal`
+
+A booking's payment or refund (full screen on mobile): amounts, "Use points" (`PointsToggle`) and loyalty program (empty = the booking's), payment method ("Refund to"), notes, `ForeignCurrencyFields` and a "Total cost" line when there are fees; an activity booking's category when `editBookingCategory`. When paying with Cash in a currency withdrawn on the trip, the withdrawal's rate is suggested and filled once a foreign amount is typed. Reports itself open through `NestedModalContext`.
+
+### ManualTransactionModal
+**Used in:**
+  - `TransactionFormModal` (trip mode)
+
+Receipt-first form for expenses, tips and cash withdrawals (full screen on mobile). Order: Expense | Cash withdrawal (add only), `VendorAutocomplete` (or Description), Date + Category, `EntryAmountFields`, points, payment method ("Withdrawn from"), `TipFields` or `WithdrawalFields`, `StatementDetails`, notes, and a "Needs attention" checkbox (edit only). Saves without a USD amount (the row is then flagged). A tip shows "Tip for <vendor> · <category>" and has no vendor, category or tip fields. Changing the payment method resets untouched fee refund selects to the method's defaults; on an existing row only fees that were 0 and unset follow the new method, so stored refund statuses are kept. Delete confirms ("… and its tip?" when there is one). Reports itself open through `NestedModalContext`.
+
+### VendorAutocomplete, EntryAmountFields, TipFields, StatementDetails, WithdrawalFields, RefundStatusSelect
+**Used in:**
+  - `ManualTransactionModal` (`RefundStatusSelect` inside `StatementDetails` and `WithdrawalFields`)
+
+Field groups of the receipt-first form: vendor type-ahead; currency (USD first) + "Amount (CUR)"; tip amount with Included / Separate charge / Cash (edit: included tip plus the linked tip line or "Add tip"); collapsible statement side (Charged (USD) ⇄ Rate, FX / bank / other fees with refund status, pending warning or cash rate hint); ATM fee + refund and the cash-on-hand preview; No refund / Refund expected / Refunded.
+
+### CashOnHandDrawer
+**Used in:**
+  - `ExpensesTab` (Cash chip)
+
+Bottom sheet on mobile, right drawer on desktop: currency switch, balance, history (starting and correction entries can be removed), "Set starting amount…" (amount, optional rate, date) and "Count cash…" (counted, date, shortfall category). The result message follows what the server recorded: a shortfall becomes "Unrecorded cash spending", a surplus a correction, an equal count "The count matches".
 
 ### ForeignCurrencyFields
 **Used in:**
-  - `TransactionFormModal`
+  - `BookingTransactionModal` (booking payments and refunds only)
 
 Collapsible "Foreign currency & fees" panel: Currency, Foreign amount, Rate (USD per unit), FX fee, Other fees and label, "Clear foreign details". Any two of foreign amount, rate and USD compute the third (`editTriad`); the computed one is shaded. Opening fills the trip's most recent foreign currency (`defaultCurrency`); collapsing clears a lone currency when the foreign amount and rate are blank. A `suggestedRate` (the latest tracked cash withdrawal's rate for that currency) shows as the Rate placeholder, "Rate 1.081 from your cash withdrawal".
 
@@ -451,19 +476,19 @@ Type to pick an entry; text matching none shows "New … will be created on save
 **Used in:**
   - `src/pages/TripDetailPage` (Expenses tab)
 
-Loads the trip ledger, categories and payment methods; Category / Payment method / Sort toolbar and "Add expense"; feeds the filtered rows to `ExpenseLedger` and `ExpenseSummary`; opens `TransactionFormModal`.
+Loads the trip ledger, trip default currency, cash balances, categories and payment methods. Toolbar: Trip currency, "⚠ Needs attention · N" filter (shown while any row needs attention or the filter is on), Cash chip (opens `CashOnHandDrawer`) and "Add expense"; Category / Payment method / Sort filters. Feeds `ledgerRows` (tips after their expense) to `ExpenseLedger` and the filtered rows to `ExpenseSummary`; opens `TransactionFormModal`, with new manual rows in the entry currency. Changing Trip currency also sets the currency of the next new entry; that override is cleared only after a new top-level entry is saved (not after edits or added tips).
 
 ### ExpenseLedger
 **Used in:**
   - `ExpensesTab`
 
-Table (Date, Item, Category, Amount, Payment method, Notes, total footer) or, on small screens, cards grouped by day. Booking rows show 🔗 and "Open booking".
+Table (Date, Item, Category, Amount, Payment method, Notes, total footer) or, on small screens, cards grouped by day. Booking rows show 🔗 and "Open booking"; rows needing attention show `AttentionIcon`; USD-pending rows show the receipt amount in italics and "USD not entered"; tips follow their expense as "↳ Tip"; withdrawals show "+SGD 200.00 cash · ATM fee …". The footer adds "not yet in USD" and "Fees awaiting refund" lines; it counts only `totalRows` (the rows matching the filters), not parents shown just for context.
 
 ### ExpenseSummary
 **Used in:**
   - `ExpensesTab`
 
-Totals by category, points per program, and cash on hand per currency for tracked withdrawals; collapsed to the total and points chips on small screens.
+Totals by category, points per program, and the "not yet in USD" and "Fees awaiting refund" lines; collapsed to the total and points chips on small screens.
 
 ### SettingsLoyaltyPrograms
 **Used in:**
@@ -560,6 +585,7 @@ Saves the element's `needsAttention` flag immediately.
 **Used in:**
   - `FlightsSection`, `LodgingSection`, `CarRentalSection`, `ActivitiesSection` (next to the element name)
   - `TripDetailPage` (element dialog title)
+  - `ExpenseLedger` (transactions that need attention)
 
 Alert icon whose tooltip shows the element's note.
 
@@ -637,5 +663,7 @@ Turns a planned booking into a booked one, pre-filled from the estimate, with op
   - `RoomForm` (Room type)
   - `ExpenseCategorySelect`
   - `ForeignCurrencyFields` (Currency)
+  - `EntryAmountFields`, `CashOnHandDrawer` (Currency)
+  - `ExpensesTab` (Trip currency)
 
 A select that renders Mantine's `Select` on desktop and the native `<select>` picker below 48em. Mantine's dropdown scrolls the page to the selected option when it opens, which jumps the form on phones, and a searchable one opens the keyboard over its own list; the native picker opens as an OS sheet over the page. On mobile a blank option (the placeholder) replaces the clear button.

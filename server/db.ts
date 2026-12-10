@@ -238,6 +238,7 @@ const SCHEMAS = {
       end_date TEXT,
       status TEXT,
       notes TEXT,
+      default_currency TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       deleted_at TEXT,
@@ -432,6 +433,9 @@ const SCHEMAS = {
       nickname TEXT NOT NULL,
       archived_at TEXT,
       is_cash INTEGER NOT NULL DEFAULT 0,
+      refunds_fx_fees INTEGER NOT NULL DEFAULT 0,
+      refunds_atm_fees INTEGER NOT NULL DEFAULT 0,
+      refunds_bank_fees INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE
@@ -481,11 +485,31 @@ const SCHEMAS = {
       withdrawal_mode TEXT CHECK (withdrawal_mode IN ('track','spend')),
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      needs_attention INTEGER NOT NULL DEFAULT 0,
+      parent_transaction_id TEXT,
+      included_tip DECIMAL,
+      atm_fee_foreign DECIMAL,
+      bank_fee_cash DECIMAL NOT NULL DEFAULT 0,
+      fx_fee_refund TEXT NOT NULL DEFAULT 'none' CHECK (fx_fee_refund IN ('none','expected','refunded')),
+      atm_fee_refund TEXT NOT NULL DEFAULT 'none' CHECK (atm_fee_refund IN ('none','expected','refunded')),
+      bank_fee_refund TEXT NOT NULL DEFAULT 'none' CHECK (bank_fee_refund IN ('none','expected','refunded')),
       FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE,
       FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
       FOREIGN KEY (category_id) REFERENCES expense_categories(id),
       FOREIGN KEY (loyalty_program_id) REFERENCES loyalty_programs(id),
       FOREIGN KEY (payment_method_id) REFERENCES payment_methods(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS trip_cash_entries (
+      id TEXT PRIMARY KEY,
+      trip_id TEXT NOT NULL,
+      currency TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('start','correction')),
+      amount DECIMAL NOT NULL,
+      exchange_rate DECIMAL,
+      entry_date TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS flight_traveler_seats (
@@ -644,6 +668,8 @@ const SCHEMAS = {
     CREATE UNIQUE INDEX IF NOT EXISTS idx_expense_categories_system ON expense_categories(family_id, system_key) WHERE system_key IS NOT NULL;
     CREATE INDEX IF NOT EXISTS idx_transactions_trip ON transactions(trip_id);
     CREATE INDEX IF NOT EXISTS idx_transactions_booking ON transactions(booking_id);
+    CREATE INDEX IF NOT EXISTS idx_trip_cash_entries_trip ON trip_cash_entries(trip_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_trip_cash_entries_start ON trip_cash_entries(trip_id, currency) WHERE kind = 'start';
     CREATE INDEX IF NOT EXISTS idx_booking_coupons_booking ON booking_coupons(booking_id);
     CREATE INDEX IF NOT EXISTS idx_booking_addons_booking ON booking_addons(booking_id);
     CREATE INDEX IF NOT EXISTS idx_lodging_rooms_element ON lodging_rooms(element_id);

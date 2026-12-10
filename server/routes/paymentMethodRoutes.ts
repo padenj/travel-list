@@ -34,7 +34,7 @@ paymentMethodRouter.post('/', authMiddleware, async (req: Request, res: Response
   const familyId = familyOf(req, res);
   if (!familyId) return;
   try {
-    res.status(201).json(await repo.create(familyId, req.body?.nickname));
+    res.status(201).json(await repo.create(familyId, req.body?.nickname, req.body ?? {}));
   } catch (error) {
     sendError(res, error, 'Failed to create payment method');
   }
@@ -44,8 +44,8 @@ paymentMethodRouter.patch('/:id', authMiddleware, async (req: Request, res: Resp
   const familyId = familyOf(req, res);
   if (!familyId) return;
   try {
-    const { nickname, archived } = req.body ?? {};
-    res.json(await repo.update(familyId, req.params.id, { nickname, archived }));
+    const { nickname, archived, refundsFxFees, refundsAtmFees, refundsBankFees } = req.body ?? {};
+    res.json(await repo.update(familyId, req.params.id, { nickname, archived, refundsFxFees, refundsAtmFees, refundsBankFees }));
   } catch (error) {
     sendError(res, error, 'Failed to update payment method');
   }

@@ -10,6 +10,8 @@ export interface Trip {
   notes?: string | null;
   createdAt: string;
   updatedAt: string;
+  /** ISO code new manual expenses open in when the trip has none yet (null = USD). */
+  defaultCurrency?: string | null;
 }
 
 export interface TripElement {
@@ -315,6 +317,13 @@ export type ActivityBookingPayload = StayBookingPayload & {
 export type TransactionKind = 'payment' | 'refund' | 'expense' | 'withdrawal';
 export type WithdrawalMode = 'track' | 'spend';
 
+export type RefundStatus = 'none' | 'expected' | 'refunded';
+
+export interface ForeignAmount {
+  currency: string;
+  amount: number;
+}
+
 // One row of the trip ledger (server `TripTransaction`). Refund amounts are positive; `cost` has the sign applied.
 export interface TripTransaction {
   id: string;
@@ -352,6 +361,29 @@ export interface TripTransaction {
   cost: number;
   createdAt: string;
   updatedAt: string;
+  /** Manual row with a foreign amount and no rate yet: amountCash is 0 and not real. */
+  usdPending: boolean;
+  /** While USD is pending: what was paid (a withdrawal's includes its ATM fee). */
+  pendingForeign: ForeignAmount | null;
+  /** 'cash': priced at a cash withdrawal's rate, which is not stored on the row. */
+  rateSource: 'entered' | 'cash' | null;
+  needsAttention: boolean;
+  /** The user's own flag; needsAttention is this or usdPending. */
+  needsAttentionManual: boolean;
+  /** Set on a tip row: the expense it belongs to. */
+  parentTransactionId: string | null;
+  /** Set on an expense that has a linked tip row. */
+  tipTransactionId: string | null;
+  /** Tip already inside the amount, for reference (foreign currency when the row is foreign). */
+  includedTip: number | null;
+  /** Withdrawals: ATM fee in the withdrawal's currency, and its USD share once the rate is known. */
+  atmFeeForeign: number | null;
+  atmFeeCash: number | null;
+  bankFeeCash: number;
+  fxFeeRefund: RefundStatus;
+  atmFeeRefund: RefundStatus;
+  bankFeeRefund: RefundStatus;
+  feesAwaitingRefund: { usd: number; foreign: ForeignAmount | null };
 }
 
 export type BookingTransaction = TripTransaction;
@@ -376,6 +408,17 @@ export interface TransactionPayload {
   otherFeesCash?: number;
   otherFeesLabel?: string | null;
   withdrawalMode?: WithdrawalMode | null;
+  needsAttention?: boolean;
+  includedTip?: number | null;
+  atmFeeForeign?: number | null;
+  bankFeeCash?: number;
+  fxFeeRefund?: RefundStatus;
+  atmFeeRefund?: RefundStatus;
+  bankFeeRefund?: RefundStatus;
+  /** Create only: this row is the tip of that expense. */
+  parentTransactionId?: string;
+  /** Create of an expense only: also create its linked tip. */
+  tip?: { amount: number; paidWith: 'separate' | 'cash' };
 }
 
 export type AddBookingTransactionPayload = TransactionPayload;
@@ -419,6 +462,10 @@ export interface PaymentMethod {
   archived: boolean;
   /** The family's built-in Cash method (cannot be renamed, archived or deleted). */
   isCash: boolean;
+  /** Fee refund defaults for new transactions paid with this method. */
+  refundsFxFees?: boolean;
+  refundsAtmFees?: boolean;
+  refundsBankFees?: boolean;
   transactionCount: number;
   createdAt: string;
   updatedAt: string;
@@ -532,4 +579,37 @@ export interface ExpenseCategory {
   transactionCount: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export type RefundFlags = Partial<Pick<PaymentMethod, 'refundsFxFees' | 'refundsAtmFees' | 'refundsBankFees'>>;
+
+/** A previous manual expense name, for the vendor type-ahead. */
+export interface ExpenseVendor {
+  name: string;
+  categoryId: string | null;
+  paymentMethodId: string | null;
+  count: number;
+  lastUsedAt: string;
+}
+
+export interface CashHistoryLine {
+  date: string;
+  label: string;
+  /** Signed: + into the wallet, − out of it. */
+  amount: number;
+  transactionId: string | null;
+  entryId: string | null;
+}
+
+export interface CashBalance {
+  currency: string;
+  balance: number;
+  start: { entryId: string; amount: number; exchangeRate: number | null; date: string } | null;
+  history: CashHistoryLine[];
+}
+
+export interface CashCountResult {
+  balance: CashBalance;
+  createdTransactionId: string | null;
+  createdEntryId: string | null;
 }

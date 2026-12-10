@@ -132,10 +132,18 @@ tripRouter.put('/:tripId', authMiddleware, tripAccessMiddleware, async (req: Req
   if ('name' in body && (typeof body.name !== 'string' || !body.name.trim())) {
     return res.status(400).json({ error: 'name must be a non-empty string' });
   }
+  let defaultCurrency: string | null | undefined;
+  if ('defaultCurrency' in body) {
+    const raw = body.defaultCurrency;
+    if (raw === null || raw === '') defaultCurrency = null;
+    else if (typeof raw === 'string' && /^[A-Za-z]{3}$/.test(raw.trim())) defaultCurrency = raw.trim().toUpperCase();
+    else return res.status(400).json({ error: 'defaultCurrency must be a 3-letter currency code' });
+  }
   try {
     const db = await getDb();
     const oldName = req.trip!.name;
-    const updates = 'name' in body ? { ...body, name: body.name.trim() } : body;
+    const named = 'name' in body ? { ...body, name: body.name.trim() } : body;
+    const updates = defaultCurrency === undefined ? named : { ...named, defaultCurrency };
     const changed = await withTransaction(db, async () => {
       await tripRepository.updateTrip(req.trip!.id, updates);
       return 'name' in updates && updates.name !== oldName
