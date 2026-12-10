@@ -89,3 +89,17 @@ describe('payment method refund settings', () => {
     expect(names).not.toContain('Amex');
   });
 });
+
+describe('trip default currency', () => {
+  it('saves, uppercases and clears it', async () => {
+    expect((await t.get('')).body.defaultCurrency).toBeNull();
+    const saved = await t.put('', { defaultCurrency: 'sgd' });
+    expect(saved.status).toBe(200);
+    expect(saved.body.defaultCurrency).toBe('SGD');
+    expect((await t.get('')).body.defaultCurrency).toBe('SGD');
+    expect((await t.put('', { defaultCurrency: null })).body.defaultCurrency).toBeNull();
+    const bad = await t.put('', { defaultCurrency: 'dollars' });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error).toBe('defaultCurrency must be a 3-letter currency code');
+  });
+});
