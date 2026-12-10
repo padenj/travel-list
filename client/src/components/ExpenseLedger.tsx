@@ -1,14 +1,15 @@
 // client/src/components/ExpenseLedger.tsx
-import { Fragment, MouseEvent, ReactNode } from 'react';
+import { CSSProperties, Fragment, MouseEvent, ReactNode } from 'react';
 import { Anchor, Badge, Button, Card, Group, Stack, Table, Text } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { TripTransaction } from '../types/trip';
 import { formatMoney } from '../utils/money';
-import { dayHeading, foreignLine, pointsLabel, shortDate } from '../utils/expenseFormat';
-import { pointsByProgram } from '../utils/expenseSummary';
+import { dayHeading, foreignLine, formatCurrency, monthDay, pointsLabel, shortDate, withdrawalLine } from '../utils/expenseFormat';
+import { awaitingRefundLine, pendingLine, pointsByProgram } from '../utils/expenseSummary';
+import { AttentionIcon } from './AttentionIcon';
 
 interface ExpenseLedgerProps {
-  /** Already filtered and sorted. */
+  /** Already filtered and sorted, each tip right after its expense (see `ledgerRows`). */
   rows: TripTransaction[];
   onOpen: (row: TripTransaction) => void;
   onOpenBooking: (elementId: string) => void;
@@ -16,14 +17,22 @@ interface ExpenseLedgerProps {
 
 const signedPoints = (r: TripTransaction) => (r.kind === 'refund' ? -r.amountPoints : r.amountPoints);
 const isTracked = (r: TripTransaction) => r.kind === 'withdrawal' && r.withdrawalMode === 'track';
+// A USD-pending expense shows its receipt amount in place of $0. A withdrawal's cash is not spending, so it keeps its fees.
+const pendingAmount = (r: TripTransaction) => (r.usdPending && r.pendingForeign && r.kind !== 'withdrawal' ? r.pendingForeign : null);
+const TIP_STYLE: CSSProperties = { paddingLeft: 16, borderLeft: '3px solid var(--mantine-color-gray-4)' };
 
 function Amount({ row, maw = 140 }: { row: TripTransaction; maw?: number }) {
   const points = signedPoints(row);
+  const pending = pendingAmount(row);
   return (
     <Stack gap={0} align="flex-end" style={{ flexShrink: 0 }}>
       {/* Cash and points always stack so the points badge wraps instead of truncating or crowding its neighbours. */}
       <Group gap={2} justify="flex-end" wrap="nowrap" style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
-        {(row.cost !== 0 || points === 0 || isTracked(row)) && <Text size="sm" fw={500}>{formatMoney(row.cost)}</Text>}
+        {pending ? (
+          <Text size="sm" fs="italic" c="dimmed">{formatCurrency(pending.amount, pending.currency)}</Text>
+        ) : (row.cost !== 0 || points === 0 || isTracked(row)) && (
+          <Text size="sm" fw={500}>{formatMoney(row.cost)}</Text>
+        )}
         {points !== 0 && (
           <Badge
             variant="light" size="sm" tt="none" maw={maw} h="auto" style={{ flexShrink: 0 }}
@@ -33,7 +42,7 @@ function Amount({ row, maw = 140 }: { row: TripTransaction; maw?: number }) {
           </Badge>
         )}
       </Group>
-      {isTracked(row) && (
+      {isTracked(row) && !row.usdPending && (
         <Text size="xs" c="dimmed">
           <Text span td="line-through" inherit>{formatMoney(row.amountCash)}</Text>{' tracking cash'}
         </Text>
@@ -42,17 +51,26 @@ function Amount({ row, maw = 140 }: { row: TripTransaction; maw?: number }) {
   );
 }
 
-function ItemCell({ row, onOpenBooking }: { row: TripTransaction; onOpenBooking: (elementId: string) => void }) {
-  const line = foreignLine(row);
+interface ItemCellProps {
+  row: TripTransaction;
+  isTip: boolean;
+  onOpenBooking: (elementId: string) => void;
+}
+
+function ItemCell({ row, isTip, onOpenBooking }: ItemCellProps) {
+  const line = row.kind === 'withdrawal' ? withdrawalLine(row) : foreignLine(row);
   const openBooking = (e: MouseEvent) => {
     e.stopPropagation();
     if (row.elementId) onOpenBooking(row.elementId);
   };
   return (
-    <Stack gap={0} style={{ minWidth: 0, flex: 1 }}>
+    <Stack gap={0} style={{ minWidth: 0, flex: 1, ...(isTip ? TIP_STYLE : {}) }}>
       <Group gap={6} wrap="wrap">
         {/* The row handles the click; the button makes it reachable by keyboard. */}
-        <Anchor component="button" type="button" size="sm" c="inherit" fw={500} ta="left" style={{ wordBreak: 'break-word' }}>{row.label}</Anchor>
+        <Anchor component="button" type="button" size="sm" c="inherit" fw={500} ta="left" style={{ wordBreak: 'break-word' }}>
+          {isTip ? '↳ Tip' : row.label}
+        </Anchor>
+        {row.needsAttention && <AttentionIcon size={14} note={row.usdPending ? 'USD amount not entered' : null} />}
         {row.bookingId && <span role="img" aria-label="Booking">🔗</span>}
         {row.kind === 'refund' && <Badge size="xs" color="teal" variant="light">Refund</Badge>}
         {row.bookingId && row.elementId && (
@@ -60,32 +78,42 @@ function ItemCell({ row, onOpenBooking }: { row: TripTransaction; onOpenBooking:
         )}
       </Group>
       {line && <Text size="xs" c="dimmed" style={{ wordBreak: 'break-word' }}>{line}</Text>}
+      {row.usdPending && <Text size="xs" c="orange">USD not entered</Text>}
     </Stack>
   );
 }
 
 function Footer({ rows }: { rows: TripTransaction[] }) {
   const total = rows.reduce((sum, r) => sum + r.cost, 0);
+  const pending = pendingLine(rows);
+  const awaiting = awaitingRefundLine(rows);
   return (
-    <Group gap={6} justify="flex-end">
-      <Text size="sm" fw={700}>{`Total (${rows.length})`}</Text>
-      <Text size="sm" fw={700}>{formatMoney(total)}</Text>
-      {pointsByProgram(rows).map(p => (
-        <Badge key={p.programId ?? 'unknown'} variant="light" size="sm" tt="none">{pointsLabel(p.points, p.name)}</Badge>
-      ))}
-    </Group>
+    <Stack gap={2} align="flex-end">
+      <Group gap={6} justify="flex-end">
+        <Text size="sm" fw={700}>{`Total (${rows.length})`}</Text>
+        <Text size="sm" fw={700}>{formatMoney(total)}</Text>
+        {pointsByProgram(rows).map(p => (
+          <Badge key={p.programId ?? 'unknown'} variant="light" size="sm" tt="none">{pointsLabel(p.points, p.name)}</Badge>
+        ))}
+      </Group>
+      {pending && <Text size="xs" c="dimmed">{pending}</Text>}
+      {awaiting && <Text size="xs" c="dimmed">{awaiting}</Text>}
+    </Stack>
   );
 }
 
 // All trip spending: desktop table, or cards grouped by day on small screens. Clicking a row edits it.
 export function ExpenseLedger({ rows, onOpen, onOpenBooking }: ExpenseLedgerProps) {
   const isMobile = Boolean(useMediaQuery('(max-width: 61.99em)'));
+  const ids = new Set(rows.map(r => r.id));
+  const isTip = (r: TripTransaction) => Boolean(r.parentTransactionId && ids.has(r.parentTransactionId));
 
   if (isMobile) {
+    // A tip stays in its expense's day, even when it was charged later.
     const groups: { date: string; rows: TripTransaction[] }[] = [];
     for (const r of rows) {
       const last = groups[groups.length - 1];
-      if (last && last.date === r.transactionDate) last.rows.push(r);
+      if (last && (last.date === r.transactionDate || isTip(r))) last.rows.push(r);
       else groups.push({ date: r.transactionDate, rows: [r] });
     }
     return (
@@ -94,11 +122,12 @@ export function ExpenseLedger({ rows, onOpen, onOpenBooking }: ExpenseLedgerProp
           <Fragment key={`${g.date}-${g.rows[0].id}`}>
             <Text size="sm" fw={700} c="dimmed">{dayHeading(g.date)}</Text>
             {g.rows.map(r => {
-              const meta: ReactNode[] = [r.categoryName, r.paymentMethodNickname, r.notes].filter(Boolean);
+              const otherDay = r.transactionDate !== g.date ? monthDay(r.transactionDate) : null;
+              const meta: ReactNode[] = [otherDay, r.categoryName, r.paymentMethodNickname, r.notes].filter(Boolean);
               return (
                 <Card key={r.id} withBorder padding="xs" onClick={() => onOpen(r)} style={{ cursor: 'pointer' }} data-testid="expense-card">
                   <Group justify="space-between" wrap="nowrap" align="flex-start">
-                    <ItemCell row={r} onOpenBooking={onOpenBooking} />
+                    <ItemCell row={r} isTip={isTip(r)} onOpenBooking={onOpenBooking} />
                     <Amount row={r} />
                   </Group>
                   <Text size="xs" c="dimmed" lineClamp={2}>{meta.join(' · ')}</Text>
@@ -128,7 +157,7 @@ export function ExpenseLedger({ rows, onOpen, onOpenBooking }: ExpenseLedgerProp
         {rows.map(r => (
           <Table.Tr key={r.id} onClick={() => onOpen(r)} style={{ cursor: 'pointer', verticalAlign: 'top' }}>
             <Table.Td>{shortDate(r.transactionDate)}</Table.Td>
-            <Table.Td><ItemCell row={r} onOpenBooking={onOpenBooking} /></Table.Td>
+            <Table.Td><ItemCell row={r} isTip={isTip(r)} onOpenBooking={onOpenBooking} /></Table.Td>
             <Table.Td>{r.categoryName}</Table.Td>
             <Table.Td ta="right"><Amount row={r} maw={180} /></Table.Td>
             <Table.Td c="dimmed">{r.paymentMethodNickname ?? ''}</Table.Td>

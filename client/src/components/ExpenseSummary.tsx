@@ -5,8 +5,8 @@ import { useMediaQuery } from '@mantine/hooks';
 import { IconChevronDown, IconChevronUp } from '@tabler/icons-react';
 import { ExpenseCategory, TripTransaction } from '../types/trip';
 import { formatMoney } from '../utils/money';
-import { formatCurrency, pointsLabel } from '../utils/expenseFormat';
-import { byCategory, cashOnHand, pointsByProgram } from '../utils/expenseSummary';
+import { pointsLabel } from '../utils/expenseFormat';
+import { awaitingRefundLine, byCategory, pendingLine, pointsByProgram } from '../utils/expenseSummary';
 
 interface ExpenseSummaryProps {
   /** Already filtered. */
@@ -14,13 +14,14 @@ interface ExpenseSummaryProps {
   categories: ExpenseCategory[];
 }
 
-// Category totals (USD), points per program, and cash on hand per currency for tracked withdrawals.
+// Category totals (USD), points per program, and what is not yet in USD or awaiting a fee refund.
 export function ExpenseSummary({ rows, categories }: ExpenseSummaryProps) {
   const isMobile = Boolean(useMediaQuery('(max-width: 61.99em)'));
   const [expanded, setExpanded] = useState(false);
   const summary = useMemo(() => byCategory(rows, categories), [rows, categories]);
   const points = useMemo(() => pointsByProgram(rows), [rows]);
-  const cash = useMemo(() => cashOnHand(rows), [rows]);
+  const pending = useMemo(() => pendingLine(rows), [rows]);
+  const awaiting = useMemo(() => awaitingRefundLine(rows), [rows]);
 
   const details = (
     <Stack gap="md">
@@ -47,17 +48,11 @@ export function ExpenseSummary({ rows, categories }: ExpenseSummaryProps) {
           ))}
         </div>
       )}
-      {cash.length > 0 && (
-        <div>
-          <Text fw={600} size="sm" mb={4}>Cash on hand</Text>
-          {cash.map(c => (
-            <Stack key={c.currency} gap={0} fz="sm" mb={4} aria-label={`Cash on hand ${c.currency}`}>
-              <Group justify="space-between"><span>Withdrawn</span><span>{formatCurrency(c.withdrawn, c.currency)}</span></Group>
-              <Group justify="space-between"><span>Spent (Cash)</span><span>{formatCurrency(c.spent, c.currency)}</span></Group>
-              <Group justify="space-between" fw={600}><span>Unaccounted</span><span>{formatCurrency(c.unaccounted, c.currency)}</span></Group>
-            </Stack>
-          ))}
-        </div>
+      {(pending || awaiting) && (
+        <Stack gap={2}>
+          {pending && <Text size="sm">{pending}</Text>}
+          {awaiting && <Text size="sm">{awaiting}</Text>}
+        </Stack>
       )}
       <Text size="xs" c="dimmed">Categories with $0 are hidden.</Text>
     </Stack>

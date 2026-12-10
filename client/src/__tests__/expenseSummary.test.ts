@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  NO_FILTERS, NO_PAYMENT_METHOD, UNCATEGORIZED, awaitingRefundLine, byCategory, cashOnHand, filterRows, ledgerRows, pendingLine,
+  NO_FILTERS, NO_PAYMENT_METHOD, UNCATEGORIZED, awaitingRefundLine, byCategory, filterRows, ledgerRows, pendingLine,
   pointsByProgram, sortRows,
 } from '../utils/expenseSummary';
 import { makeBookingTransaction, makeTransaction } from '../test-utils/transactions';
@@ -68,37 +68,6 @@ describe('pointsByProgram', () => {
       makeBookingTransaction({ id: 'b', kind: 'refund', amountPoints: 100, loyaltyProgramId: 'hy', loyaltyProgramName: 'World of Hyatt' }),
     ];
     expect(pointsByProgram(rows)).toEqual([]);
-  });
-});
-
-describe('cashOnHand', () => {
-  const cash = { paymentMethodId: 'cash', paymentMethodNickname: 'Cash', paymentMethodIsCash: true };
-  const eur = (amount: number, usd: number) => ({ foreignCurrency: 'EUR', foreignAmount: amount, exchangeRate: round(usd / amount), amountCash: usd });
-  const round = (n: number) => Math.round(n * 1e6) / 1e6;
-
-  it('compares tracked withdrawals with cash purchases per currency', () => {
-    const rows = [
-      makeTransaction({ id: 'w1', kind: 'withdrawal', withdrawalMode: 'track', categoryId: 'cw', ...eur(200, 216.48), otherFeesCash: 5, cost: 5 }),
-      makeTransaction({ id: 'w2', kind: 'withdrawal', withdrawalMode: 'spend', ...eur(100, 108.24), cost: 108.24 }),
-      makeTransaction({ id: 'x1', ...cash, ...eur(12.5, 13.53), cost: 13.53 }),
-      makeTransaction({ id: 'x2', ...cash, ...eur(30, 32.47), cost: 32.47 }),
-      makeTransaction({ id: 'x3', ...eur(50, 54.12), cost: 54.12 }),
-      makeTransaction({ id: 'w3', kind: 'withdrawal', withdrawalMode: 'track', amountCash: 100, cost: 0 }),
-      makeTransaction({ id: 'x4', ...cash, amountCash: 20, cost: 20 }),
-      makeBookingTransaction({ id: 'r1', kind: 'refund', ...cash, amountCash: 5, cost: -5 }),
-    ];
-    expect(cashOnHand(rows)).toEqual([
-      { currency: 'USD', withdrawn: 100, spent: 15, unaccounted: 85 },
-      { currency: 'EUR', withdrawn: 200, spent: 42.5, unaccounted: 157.5 },
-    ]);
-  });
-
-  it('is empty without a tracked withdrawal', () => {
-    const rows = [
-      makeTransaction({ id: 'w', kind: 'withdrawal', withdrawalMode: 'spend', amountCash: 100, cost: 100 }),
-      makeTransaction({ id: 'x', ...cash, amountCash: 20, cost: 20 }),
-    ];
-    expect(cashOnHand(rows)).toEqual([]);
   });
 });
 

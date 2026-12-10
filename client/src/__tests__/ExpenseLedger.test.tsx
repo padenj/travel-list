@@ -69,7 +69,7 @@ describe('ExpenseLedger — desktop', () => {
     expect(within(atm).getByText('$5.00')).toBeTruthy();
     expect(within(atm).getByText('$216.20').style.textDecoration).toBe('line-through');
     expect(within(atm).getByText(/tracking cash/)).toBeTruthy();
-    expect(within(atm).getByText('$216.20 + $5.00 ATM fee')).toBeTruthy();
+    expect(within(atm).getByText('+$216.20 cash · $5.00 ATM fee')).toBeTruthy();
   });
 
   it('marks booking rows and opens the booking without editing the row', () => {
@@ -110,5 +110,59 @@ describe('ExpenseLedger — mobile', () => {
     fireEvent.click(screen.getByText('Food · Visa 2002 · Lunch'));
     expect(onOpen).toHaveBeenCalledWith(rows[2]);
     expect(screen.getByText('Total (5)')).toBeTruthy();
+  });
+});
+
+describe('ExpenseLedger — receipt-first rows', () => {
+  afterEach(() => { cleanup(); setMobileViewport(false); });
+
+  const grab = makeTransaction({
+    id: 'p1', item: 'Grab', label: 'Grab', transactionDate: '2026-12-14', amountCash: 0, cost: 0,
+    foreignCurrency: 'SGD', foreignAmount: 20, usdPending: true, pendingForeign: { currency: 'SGD', amount: 20 },
+    needsAttention: true, tipTransactionId: 'tip1',
+  });
+  const tip = makeTransaction({
+    id: 'tip1', item: 'Grab', label: 'Grab', parentTransactionId: 'p1', transactionDate: '2026-12-15', amountCash: 2.24, cost: 2.24,
+    foreignCurrency: 'SGD', foreignAmount: 3, exchangeRate: 0.7467, rateSource: 'entered', fxFeeCash: 0.05, fxFeeRefund: 'expected',
+    feesAwaitingRefund: { usd: 0.05, foreign: null },
+  });
+  const show = (mobile = false) => {
+    setMobileViewport(mobile);
+    renderWithMantine(<ExpenseLedger rows={[grab, tip]} onOpen={vi.fn()} onOpenBooking={vi.fn()} />);
+  };
+
+  it('flags rows needing attention and shows the receipt amount while USD is pending', () => {
+    show();
+    const row = screen.getByRole('button', { name: 'Grab' }).closest('tr')!;
+    expect(within(row).getByRole('img', { name: /Needs attention/ })).toBeTruthy();
+    expect(within(row).getByText('SGD 20.00').style.fontStyle).toBe('italic');
+    expect(within(row).getByText('USD not entered')).toBeTruthy();
+    expect(within(row).queryByText('$0.00')).toBeNull();
+  });
+
+  it('nests a tip right under its expense', () => {
+    show();
+    const trs = screen.getAllByRole('row');
+    const parent = screen.getByRole('button', { name: 'Grab' }).closest('tr')!;
+    const next = trs[trs.indexOf(parent) + 1];
+    expect(within(next).getByRole('button', { name: '↳ Tip' })).toBeTruthy();
+    expect(within(next).getByText('SGD 3.00 @ 0.7467 = $2.24 + $0.05 FX fee (refund expected)')).toBeTruthy();
+    expect(within(next).queryByRole('img', { name: /Needs attention/ })).toBeNull();
+  });
+
+  it('adds pending and awaiting-refund lines to the footer', () => {
+    show();
+    const footer = screen.getByText('Total (2)').closest('tfoot')!;
+    expect(within(footer).getByText('$2.24')).toBeTruthy();
+    expect(within(footer).getByText('+ 1 not yet in USD (SGD 20.00)')).toBeTruthy();
+    expect(within(footer).getByText('Fees awaiting refund: $0.05')).toBeTruthy();
+  });
+
+  it("keeps a tip in its expense's day on mobile, with the tip's own date", () => {
+    show(true);
+    expect(screen.getByText('Mon, Dec 14')).toBeTruthy();
+    expect(screen.queryByText('Tue, Dec 15')).toBeNull();
+    expect(screen.getAllByTestId('expense-card')).toHaveLength(2);
+    expect(screen.getByText('Dec 15 · Food')).toBeTruthy();
   });
 });

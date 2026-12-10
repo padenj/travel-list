@@ -17,15 +17,6 @@ const rows = [
   makeBookingTransaction({ id: 'b2', amountCash: 0, amountPoints: 25000, loyaltyProgramId: 'hy', loyaltyProgramName: 'World of Hyatt', cost: 0 }),
   makeTransaction({ id: 'e1', amountCash: 41.71, cost: 41.71 }),
 ];
-const withdrawal = makeTransaction({
-  id: 'w1', kind: 'withdrawal', categoryId: 'cw', categoryName: 'Cash withdrawal', amountCash: 216.2,
-  foreignCurrency: 'EUR', foreignAmount: 200, exchangeRate: 1.081, withdrawalMode: 'track', otherFeesCash: 5, cost: 5,
-});
-const cashLunch = makeTransaction({
-  id: 'e2', amountCash: 32.43, foreignCurrency: 'EUR', foreignAmount: 30, exchangeRate: 1.081, cost: 32.43,
-  paymentMethodId: 'cash', paymentMethodNickname: 'Cash', paymentMethodIsCash: true,
-});
-
 describe('ExpenseSummary', () => {
   afterEach(() => { cleanup(); setMobileViewport(false); });
 
@@ -44,16 +35,16 @@ describe('ExpenseSummary', () => {
     expect(screen.getByText('25,000')).toBeTruthy();
   });
 
-  it('shows cash on hand only with a tracked withdrawal', () => {
-    renderWithMantine(<ExpenseSummary rows={rows} categories={categories} />);
+  it('lists amounts not yet in USD and fees awaiting refund', () => {
+    const pending = makeTransaction({
+      id: 'p', amountCash: 0, cost: 0, foreignCurrency: 'SGD', foreignAmount: 18.4,
+      usdPending: true, pendingForeign: { currency: 'SGD', amount: 18.4 },
+    });
+    const fee = makeTransaction({ id: 'f', feesAwaitingRefund: { usd: 0.41, foreign: null } });
+    renderWithMantine(<ExpenseSummary rows={[...rows, pending, fee]} categories={categories} />);
+    expect(screen.getByText('+ 1 not yet in USD (SGD 18.40)')).toBeTruthy();
+    expect(screen.getByText('Fees awaiting refund: $0.41')).toBeTruthy();
     expect(screen.queryByText('Cash on hand')).toBeNull();
-    cleanup();
-    renderWithMantine(<ExpenseSummary rows={[...rows, withdrawal, cashLunch]} categories={categories} />);
-    const eur = screen.getByLabelText('Cash on hand EUR');
-    expect(within(eur).getByText('€200.00')).toBeTruthy();
-    expect(within(eur).getByText('€30.00')).toBeTruthy();
-    expect(within(eur).getByText('€170.00')).toBeTruthy();
-    expect(within(eur).getByText('Unaccounted')).toBeTruthy();
   });
 
   it('is collapsed on mobile, showing the total and points chips', () => {

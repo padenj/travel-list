@@ -59,39 +59,6 @@ export function pointsByProgram(rows: TripTransaction[]): ProgramPoints[] {
     .sort((a, b) => Number(a.programId === null) - Number(b.programId === null) || a.name.localeCompare(b.name));
 }
 
-export interface CashOnHand {
-  currency: string;
-  withdrawn: number;
-  spent: number;
-  /** withdrawn − spent */
-  unaccounted: number;
-}
-
-const amountIn = (r: TripTransaction) => r.foreignAmount ?? r.amountCash;
-const currencyOf = (r: TripTransaction) => r.foreignCurrency ?? 'USD';
-
-// Per currency with a tracked withdrawal: cash taken out vs. purchases paid with Cash.
-export function cashOnHand(rows: TripTransaction[]): CashOnHand[] {
-  const withdrawn = new Map<string, number>();
-  for (const r of rows) {
-    if (r.kind === 'withdrawal' && r.withdrawalMode === 'track') {
-      withdrawn.set(currencyOf(r), (withdrawn.get(currencyOf(r)) ?? 0) + amountIn(r));
-    }
-  }
-  const spent = new Map<string, number>();
-  for (const r of rows) {
-    if (!r.paymentMethodIsCash || r.kind === 'withdrawal') continue;
-    const sign = r.kind === 'refund' ? -1 : 1;
-    spent.set(currencyOf(r), (spent.get(currencyOf(r)) ?? 0) + sign * amountIn(r));
-  }
-  return [...withdrawn.entries()]
-    .sort(([a], [b]) => Number(b === 'USD') - Number(a === 'USD') || a.localeCompare(b))
-    .map(([currency, w]) => {
-      const s = round2(spent.get(currency) ?? 0);
-      return { currency, withdrawn: round2(w), spent: s, unaccounted: round2(w - s) };
-    });
-}
-
 export interface ExpenseFilters {
   /** Empty = all. May include UNCATEGORIZED. */
   categoryIds: string[];
