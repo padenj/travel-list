@@ -170,3 +170,26 @@ describe('cash on hand', () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe('GET /api/expense-vendors', () => {
+  it('lists distinct vendors from manual expenses, newest first', async () => {
+    const visa = await t.paymentMethod('Visa');
+    const add = (body: Row) => t.post('/transactions', { kind: 'expense', categoryId: food, amountCash: 5, ...body });
+    await add({ item: 'grab' });
+    await add({ item: 'Hawker' });
+    await add({ item: 'Grab ', paymentMethodId: visa, tip: { amount: 1, paidWith: 'separate' } });
+    await t.post('/transactions', { kind: 'withdrawal', item: 'ATM withdrawal', amountCash: 100 });
+    await t.post('/cash/USD/count', { counted: 90, date: '2027-03-01' });
+
+    const res = await t.api.get('/expense-vendors');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([
+      { name: 'Grab', categoryId: food, paymentMethodId: visa, count: 2, lastUsedAt: expect.any(String) },
+      { name: 'Hawker', categoryId: food, paymentMethodId: null, count: 1, lastUsedAt: expect.any(String) },
+    ]);
+
+    await t.seed.db.run(`UPDATE payment_methods SET archived_at = datetime('now') WHERE id = ?`, [visa]);
+    expect((await t.api.get('/expense-vendors')).body[0].paymentMethodId).toBeNull();
+    expect((await t.api.get('/expense-vendors', await t.otherFamilyAuth())).body).toEqual([]);
+  });
+});

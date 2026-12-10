@@ -20,6 +20,7 @@ import { paymentMethodRouter } from './routes/paymentMethodRoutes';
 import { tripTransactionRouter } from './routes/tripTransactionRoutes';
 import { tripCashRouter } from './routes/tripCashRoutes';
 import { expenseCategoryRouter } from './routes/expenseCategoryRoutes';
+import { expenseVendorRouter } from './routes/expenseVendorRoutes';
 import { loyaltyProgramRouter } from './routes/loyaltyProgramRoutes';
 import { TripDestinationRepository, DestinationConflictError, DestinationValidationError } from './repositories/tripDestinationRepository';
 import { moveSharedItem, MoveValidationError, notify } from './services/tripSplitService';
@@ -2143,6 +2144,7 @@ router.use('/trips', tripCashRouter);
 router.use('/trips', tripRouter);
 router.use('/payment-methods', paymentMethodRouter);
 router.use('/expense-categories', expenseCategoryRouter);
+router.use('/expense-vendors', expenseVendorRouter);
 router.use('/loyalty-programs', loyaltyProgramRouter);
 router.use('/trips/files', tripFileRouter);
 
