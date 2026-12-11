@@ -7,6 +7,7 @@ import {
   costOf, moneyError, REFUND_STATUSES, RefundStatus, round2, round6, TransactionKind, WithdrawalMode,
 } from '../utils/transactionRules';
 import { cashRateFor, WithdrawalRate } from '../utils/cashRate';
+import { estimatedRateFor, RatedTransaction } from '../utils/estimatedRate';
 import { ExpenseCategory, ExpenseCategoryRepository } from './expenseCategoryRepository';
 import { PaymentMethodRepository } from './paymentMethodRepository';
 
@@ -57,6 +58,10 @@ export interface TripTransaction {
   /** While USD pending: the foreign amount (a withdrawal's includes its ATM fee). */
   pendingForeign: ForeignAmount | null;
   rateSource: 'entered' | 'cash' | null;
+  /** While USD pending and a rate is known: the estimate that cost includes. */
+  estimatedUsd: number | null;
+  estimatedRate: number | null;
+  estimatedRateSource: 'nearby' | 'trip' | null;
   /** needsAttentionManual || usdPending */
   needsAttention: boolean;
   needsAttentionManual: boolean;
@@ -197,6 +202,8 @@ async function bookingContexts(db: any, tripId: string, categories: ExpenseCateg
 interface ReadContext {
   withdrawals: WithdrawalRate[];
   startRates: Map<string, number>;
+  rated: RatedTransaction[];
+  tripRates: Map<string, number>;
   tipOf: Map<string, string>;
 }
 
@@ -212,11 +219,20 @@ async function readContext(db: any, tripId: string): Promise<ReadContext> {
     `SELECT currency, exchange_rate AS rate FROM trip_cash_entries WHERE trip_id = ? AND kind = 'start' AND exchange_rate IS NOT NULL`,
     [tripId]
   );
+  const rated: RatedTransaction[] = await db.all(
+    `SELECT foreign_currency AS currency, exchange_rate AS rate, transaction_date AS date, created_at AS createdAt
+     FROM transactions
+     WHERE trip_id = ? AND foreign_currency IS NOT NULL AND exchange_rate IS NOT NULL AND exchange_rate > 0`,
+    [tripId]
+  );
+  const tripRates = await db.all(`SELECT currency, rate FROM trip_estimated_rates WHERE trip_id = ?`, [tripId]);
   const tips = await db.all(
     `SELECT id, parent_transaction_id AS parentId FROM transactions WHERE trip_id = ? AND parent_transaction_id IS NOT NULL`, [tripId]);
   return {
     withdrawals,
     startRates: new Map(starts.map((s: Row) => [s.currency as string, Number(s.rate)])),
+    rated,
+    tripRates: new Map(tripRates.map((t: Row) => [t.currency as string, Number(t.rate)])),
     tipOf: new Map(tips.map((t: Row) => [t.parentId as string, t.id as string])),
   };
 }
@@ -242,9 +258,12 @@ function fromRow(r: Row, booking: BookingContext | undefined, categories: Map<st
   }
   const usdPending = manual && foreignCurrency !== null && foreignAmount !== null && exchangeRate === null;
   const atmFeeForeign: number | null = r.atm_fee_foreign ?? null;
+  const estimate = usdPending ? estimatedRateFor(foreignCurrency!, r.transaction_date, ctx.rated, ctx.tripRates) : null;
+  const estimatedUsd = estimate ? round2(foreignAmount! * estimate.rate) : null;
   const atmFeeCash = atmFeeForeign === null ? null
     : foreignCurrency === null ? atmFeeForeign
       : exchangeRate === null ? null : round2(atmFeeForeign * exchangeRate);
+  const estimatedAtmFee = estimate && atmFeeForeign !== null ? round2(atmFeeForeign * estimate.rate) : atmFeeCash;
   const fxFeeCash: number = r.fx_fee_cash ?? 0;
   const bankFeeCash: number = r.bank_fee_cash ?? 0;
   const otherFeesCash: number = r.other_fees_cash ?? 0;
@@ -287,7 +306,7 @@ function fromRow(r: Row, booking: BookingContext | undefined, categories: Map<st
     otherFeesLabel: r.other_fees_label ?? null,
     withdrawalMode,
     cost: costOf({
-      kind, usd: s * amountCash, fxFeeCash, fxFeeRefund, bankFeeCash, bankFeeRefund, atmFeeCash, atmFeeRefund, otherFeesCash, withdrawalMode,
+      kind, usd: s * (estimatedUsd ?? amountCash), fxFeeCash, fxFeeRefund, bankFeeCash, bankFeeRefund, atmFeeCash: estimatedAtmFee, atmFeeRefund, otherFeesCash, withdrawalMode,
     }),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
@@ -296,6 +315,9 @@ function fromRow(r: Row, booking: BookingContext | undefined, categories: Map<st
       ? { currency: foreignCurrency!, amount: round2(foreignAmount! + (kind === 'withdrawal' ? atmFeeForeign ?? 0 : 0)) }
       : null,
     rateSource,
+    estimatedUsd,
+    estimatedRate: estimate?.rate ?? null,
+    estimatedRateSource: estimate?.source ?? null,
     needsAttention: needsAttentionManual || usdPending,
     needsAttentionManual,
     parentTransactionId,

@@ -512,6 +512,15 @@ const SCHEMAS = {
       FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS trip_estimated_rates (
+      trip_id TEXT NOT NULL,
+      currency TEXT NOT NULL,
+      rate DECIMAL NOT NULL CHECK (rate > 0),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (trip_id, currency),
+      FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS flight_traveler_seats (
       id TEXT PRIMARY KEY,
       leg_id TEXT NOT NULL,

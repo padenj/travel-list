@@ -5,7 +5,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import { TripTransaction } from '../types/trip';
 import { formatMoney } from '../utils/money';
 import { dayHeading, foreignLine, formatCurrency, monthDay, pointsLabel, shortDate, withdrawalLine } from '../utils/expenseFormat';
-import { awaitingRefundLine, pendingLine, pointsByProgram } from '../utils/expenseSummary';
+import { awaitingRefundLine, estimatedLine, pendingLine, pointsByProgram } from '../utils/expenseSummary';
 import { AttentionIcon } from './AttentionIcon';
 
 interface ExpenseLedgerProps {
@@ -20,7 +20,10 @@ interface ExpenseLedgerProps {
 const signedPoints = (r: TripTransaction) => (r.kind === 'refund' ? -r.amountPoints : r.amountPoints);
 const isTracked = (r: TripTransaction) => r.kind === 'withdrawal' && r.withdrawalMode === 'track';
 // A USD-pending expense shows its receipt amount in place of $0. A withdrawal's cash is not spending, so it keeps its fees.
-const pendingAmount = (r: TripTransaction) => (r.usdPending && r.pendingForeign && r.kind !== 'withdrawal' ? r.pendingForeign : null);
+const pendingAmount = (r: TripTransaction) =>
+  (r.usdPending && r.pendingForeign && r.estimatedUsd === null && r.kind !== 'withdrawal' ? r.pendingForeign : null);
+const estimateTitle = (r: TripTransaction) =>
+  `Estimated at ${r.estimatedRate} per ${r.foreignCurrency} (${r.estimatedRateSource === 'trip' ? 'trip estimate' : 'nearby transaction'})`;
 const TIP_STYLE: CSSProperties = { paddingLeft: 16, borderLeft: '3px solid var(--mantine-color-gray-4)' };
 
 function Amount({ row, maw = 140 }: { row: TripTransaction; maw?: number }) {
@@ -33,7 +36,9 @@ function Amount({ row, maw = 140 }: { row: TripTransaction; maw?: number }) {
         {pending ? (
           <Text size="sm" fs="italic" c="dimmed">{formatCurrency(pending.amount, pending.currency)}</Text>
         ) : (row.cost !== 0 || points === 0 || isTracked(row)) && (
-          <Text size="sm" fw={500}>{formatMoney(row.cost)}</Text>
+          row.usdPending && row.estimatedUsd !== null ? (
+            <Text size="sm" fw={500} fs="italic" title={estimateTitle(row)}>{`≈${formatMoney(row.cost)}`}</Text>
+          ) : <Text size="sm" fw={500}>{formatMoney(row.cost)}</Text>
         )}
         {points !== 0 && (
           <Badge
@@ -80,7 +85,9 @@ function ItemCell({ row, isTip, onOpenBooking }: ItemCellProps) {
         )}
       </Group>
       {line && <Text size="xs" c="dimmed" style={{ wordBreak: 'break-word' }}>{line}</Text>}
-      {row.usdPending && <Text size="xs" c="orange">USD not entered</Text>}
+      {row.usdPending && (
+        <Text size="xs" c="orange">{row.estimatedUsd !== null ? 'USD not entered (estimated)' : 'USD not entered'}</Text>
+      )}
     </Stack>
   );
 }
@@ -88,6 +95,7 @@ function ItemCell({ row, isTip, onOpenBooking }: ItemCellProps) {
 function Footer({ rows }: { rows: TripTransaction[] }) {
   const total = rows.reduce((sum, r) => sum + r.cost, 0);
   const pending = pendingLine(rows);
+  const estimated = estimatedLine(rows);
   const awaiting = awaitingRefundLine(rows);
   return (
     <Stack gap={2} align="flex-end">
@@ -98,6 +106,7 @@ function Footer({ rows }: { rows: TripTransaction[] }) {
           <Badge key={p.programId ?? 'unknown'} variant="light" size="sm" tt="none">{pointsLabel(p.points, p.name)}</Badge>
         ))}
       </Group>
+      {estimated && <Text size="xs" c="dimmed">{estimated}</Text>}
       {pending && <Text size="xs" c="dimmed">{pending}</Text>}
       {awaiting && <Text size="xs" c="dimmed">{awaiting}</Text>}
     </Stack>

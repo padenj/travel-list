@@ -193,3 +193,22 @@ describe('GET /api/expense-vendors', () => {
     expect((await t.api.get('/expense-vendors', await t.otherFamilyAuth())).body).toEqual([]);
   });
 });
+
+describe('trip estimated rates', () => {
+  it('sets, lists, applies and clears an estimated rate', async () => {
+    const created = await t.post('/transactions', {
+      kind: 'expense', item: 'Hawker', categoryId: food, foreignCurrency: 'SGD', foreignAmount: 10, amountCash: 0, transactionDate: '2027-03-02',
+    });
+    expect((await t.put('/estimated-rates/sgd', { rate: 0.75 })).body).toEqual([{ currency: 'SGD', rate: 0.75 }]);
+    expect((await t.get('/estimated-rates')).body).toEqual([{ currency: 'SGD', rate: 0.75 }]);
+    const rows = (await t.get('/transactions')).body;
+    expect(rows[0]).toMatchObject({ id: created.body.id, estimatedUsd: 7.5, cost: 7.5, needsAttention: true });
+    expect((await t.del('/estimated-rates/SGD')).status).toBe(204);
+    expect((await t.get('/estimated-rates')).body).toEqual([]);
+  });
+
+  it('rejects a rate that is not positive', async () => {
+    expect((await t.put('/estimated-rates/SGD', { rate: 0 })).status).toBe(400);
+    expect((await t.put('/estimated-rates/SG', { rate: 1 })).status).toBe(400);
+  });
+});

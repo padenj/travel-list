@@ -19,6 +19,7 @@ import { tripRouter } from './routes/tripRoutes';
 import { paymentMethodRouter } from './routes/paymentMethodRoutes';
 import { tripTransactionRouter } from './routes/tripTransactionRoutes';
 import { tripCashRouter } from './routes/tripCashRoutes';
+import { tripEstimatedRateRouter } from './routes/tripEstimatedRateRoutes';
 import { expenseCategoryRouter } from './routes/expenseCategoryRoutes';
 import { expenseVendorRouter } from './routes/expenseVendorRoutes';
 import { loyaltyProgramRouter } from './routes/loyaltyProgramRoutes';
@@ -2141,6 +2142,7 @@ router.delete('/families/:id', authMiddleware, async (req: Request, res: Respons
 // Mount trip router
 router.use('/trips', tripTransactionRouter);
 router.use('/trips', tripCashRouter);
+router.use('/trips', tripEstimatedRateRouter);
 router.use('/trips', tripRouter);
 router.use('/payment-methods', paymentMethodRouter);
 router.use('/expense-categories', expenseCategoryRouter);

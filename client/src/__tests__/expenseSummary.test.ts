@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  NO_FILTERS, NO_PAYMENT_METHOD, UNCATEGORIZED, awaitingRefundLine, byCategory, filterRows, ledgerRows, pendingLine,
+  NO_FILTERS, NO_PAYMENT_METHOD, UNCATEGORIZED, awaitingRefundLine, byCategory, filterRows, ledgerRows, pendingLine, estimatedLine,
   pointsByProgram, sortRows,
 } from '../utils/expenseSummary';
 import { makeBookingTransaction, makeTransaction } from '../test-utils/transactions';
@@ -160,6 +160,17 @@ describe('pendingLine / awaitingRefundLine', () => {
     ];
     expect(plain(pendingLine(rows))).toBe('+ 3 not yet in USD (MYR 30.00, SGD 20.00)');
     expect(pendingLine([makeTransaction()])).toBeNull();
+  });
+
+  it('counts estimated rows in estimatedLine, not pendingLine', () => {
+    const rows = [
+      makeTransaction({ id: 'a', usdPending: true, pendingForeign: { currency: 'SGD', amount: 10 }, estimatedUsd: 7.5, cost: 7.5 }),
+      makeTransaction({ id: 'b', usdPending: true, pendingForeign: { currency: 'SGD', amount: 4 }, estimatedUsd: 3, cost: 3 }),
+      makeTransaction({ id: 'c', usdPending: true, pendingForeign: { currency: 'MYR', amount: 30 } }),
+    ];
+    expect(plain(estimatedLine(rows))).toBe('Includes 2 estimated in USD (≈ $10.50)');
+    expect(plain(pendingLine(rows))).toBe('+ 1 not yet in USD (MYR 30.00)');
+    expect(estimatedLine([makeTransaction()])).toBeNull();
   });
 
   it('sums fees awaiting refund in USD and per foreign currency', () => {

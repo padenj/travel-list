@@ -325,6 +325,12 @@ export interface ForeignAmount {
 }
 
 // One row of the trip ledger (server `TripTransaction`). Refund amounts are positive; `cost` has the sign applied.
+export interface EstimatedRate {
+  currency: string;
+  /** USD per 1 unit of `currency`. */
+  rate: number;
+}
+
 export interface TripTransaction {
   id: string;
   tripId: string;
@@ -367,6 +373,11 @@ export interface TripTransaction {
   pendingForeign: ForeignAmount | null;
   /** 'cash': priced at a cash withdrawal's rate, which is not stored on the row. */
   rateSource: 'entered' | 'cash' | null;
+  /** While USD is pending and a rate is known: the estimate `cost` includes (amountCash stays 0). */
+  estimatedUsd: number | null;
+  estimatedRate: number | null;
+  /** 'nearby': an entered rate on a close transaction; 'trip': the trip's estimated rate. */
+  estimatedRateSource: 'nearby' | 'trip' | null;
   needsAttention: boolean;
   /** The user's own flag; needsAttention is this or usdPending. */
   needsAttentionManual: boolean;
