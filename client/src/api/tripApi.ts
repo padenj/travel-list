@@ -3,7 +3,7 @@ import {
   TripParticipant, Booking, CreateBookingPayload, BookingTransaction, AddBookingTransactionPayload, FlightTravelerSeat,
   FlightLeg, FlightLegPayload, RoomPayload, LodgingRoom, ActivityBookingPayload, FirstTransactionPayload,
   TripDestination, DestinationWritePayload, SplitListPayload, SplitResult, CopyTripPayload, CopyTripResult,
-  CancelPayload, RebookPayload, MarkBookedPayload, TripTransaction, TransactionPayload, CashBalance, CashCountResult,
+  CancelPayload, RebookPayload, MarkBookedPayload, TripTransaction, TransactionPayload, EstimatedRate, CashBalance, CashCountResult,
 } from '../types/trip';
 import { getAuthToken } from '../api';
 
@@ -422,6 +422,26 @@ export const tripApi = {
 
   deleteCashEntry: async (tripId: string, entryId: string): Promise<void> => {
     const response = await fetch(`${API_BASE}/${tripId}/cash/entries/${entryId}`, { method: 'DELETE', headers: authHeaders() });
+    if (!response.ok) await handleResponse(response);
+  },
+
+  // Estimated exchange rates, used until a foreign expense's USD value is entered
+  listEstimatedRates: async (tripId: string): Promise<EstimatedRate[]> => {
+    const response = await fetch(`${API_BASE}/${tripId}/estimated-rates`, { headers: authHeaders() });
+    return handleResponse(response);
+  },
+
+  setEstimatedRate: async (tripId: string, currency: string, rate: number): Promise<EstimatedRate[]> => {
+    const response = await fetch(`${API_BASE}/${tripId}/estimated-rates/${currency}`, {
+      method: 'PUT',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ rate }),
+    });
+    return handleResponse(response);
+  },
+
+  deleteEstimatedRate: async (tripId: string, currency: string): Promise<void> => {
+    const response = await fetch(`${API_BASE}/${tripId}/estimated-rates/${currency}`, { method: 'DELETE', headers: authHeaders() });
     if (!response.ok) await handleResponse(response);
   },
 

@@ -182,6 +182,8 @@ Keep this checklist updated as you complete migration verification and removal s
   - client/src/components/ExpensesTab.tsx (Trip currency select; `getTrip` is also used by `pages/TripDetailPage.tsx` and others for the trip itself)
 - `getCash`:
   - client/src/components/ExpensesTab.tsx (Cash chip; the balances go to `CashOnHandDrawer` and, through `TransactionFormModal`, to `ManualTransactionModal` for the withdrawal preview and starting cash rate)
+- `listEstimatedRates`, `setEstimatedRate`, `deleteEstimatedRate`:
+  - client/src/components/EstimatedRatesModal.tsx
 - `setCashStart`, `countCash`, `deleteCashEntry`:
   - client/src/components/CashOnHandDrawer.tsx
 - `createElement`, `createBooking`, `rebookBooking` and `markBooked` also accept `firstTransaction`, built by `firstTransactionFor` in `utils/priceEntry.ts` (see `AddLodgingDialog.tsx`, `AddActivityDialog.tsx`, `ActivityDetailsTab.tsx`, `BookingForm.tsx`, `utils/newBookingDraft.ts`): `{ transactionDate, paymentMethodId }` or `{ transactionDate, paymentMethodName }` (from `paymentMethodPayload` in `utils/pickerValue.ts`), plus `amountCash` / `amountPoints` only when the user typed an amount under "Also record payment".

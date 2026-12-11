@@ -6,7 +6,7 @@ import { IconChevronDown, IconChevronUp } from '@tabler/icons-react';
 import { ExpenseCategory, TripTransaction } from '../types/trip';
 import { formatMoney } from '../utils/money';
 import { pointsLabel } from '../utils/expenseFormat';
-import { awaitingRefundLine, byCategory, pendingLine, pointsByProgram } from '../utils/expenseSummary';
+import { awaitingRefundLine, byCategory, estimatedLine, pendingLine, pointsByProgram } from '../utils/expenseSummary';
 
 interface ExpenseSummaryProps {
   /** Already filtered. */
@@ -21,6 +21,7 @@ export function ExpenseSummary({ rows, categories }: ExpenseSummaryProps) {
   const summary = useMemo(() => byCategory(rows, categories), [rows, categories]);
   const points = useMemo(() => pointsByProgram(rows), [rows]);
   const pending = useMemo(() => pendingLine(rows), [rows]);
+  const estimated = useMemo(() => estimatedLine(rows), [rows]);
   const awaiting = useMemo(() => awaitingRefundLine(rows), [rows]);
 
   const details = (
@@ -48,8 +49,9 @@ export function ExpenseSummary({ rows, categories }: ExpenseSummaryProps) {
           ))}
         </div>
       )}
-      {(pending || awaiting) && (
+      {(pending || estimated || awaiting) && (
         <Stack gap={2}>
+          {estimated && <Text size="sm">{estimated}</Text>}
           {pending && <Text size="sm">{pending}</Text>}
           {awaiting && <Text size="sm">{awaiting}</Text>}
         </Stack>

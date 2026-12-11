@@ -121,13 +121,21 @@ function sumByCurrency(items: ForeignAmount[]): ForeignAmount[] {
     .map(([currency, amount]) => ({ currency, amount: round2(amount) }));
 }
 
-// "+ 3 not yet in USD (MYR 30.00, SGD 20.00)"; null when nothing is pending. Withdrawals are left out:
-// their cash is not spending.
+// "+ 3 not yet in USD (MYR 30.00, SGD 20.00)"; null when nothing is pending. Rows with an estimate are already in
+// the totals (see estimatedLine). Withdrawals are left out: their cash is not spending.
 export function pendingLine(rows: TripTransaction[]): string | null {
-  const pending = rows.filter(r => r.usdPending && r.pendingForeign && r.kind !== 'withdrawal');
+  const pending = rows.filter(r => r.usdPending && r.pendingForeign && r.estimatedUsd === null && r.kind !== 'withdrawal');
   if (pending.length === 0) return null;
   const sums = sumByCurrency(pending.map(r => r.pendingForeign as ForeignAmount));
   return `+ ${pending.length} not yet in USD (${sums.map(s => formatCurrency(s.amount, s.currency)).join(', ')})`;
+}
+
+// "Includes 2 estimated in USD (≈ $25.00)"; null when no row is estimated.
+export function estimatedLine(rows: TripTransaction[]): string | null {
+  const estimated = rows.filter(r => r.usdPending && r.estimatedUsd !== null && r.kind !== 'withdrawal');
+  if (estimated.length === 0) return null;
+  const total = round2(estimated.reduce((sum, r) => sum + (r.estimatedUsd as number), 0));
+  return `Includes ${estimated.length} estimated in USD (≈ ${formatMoney(total)})`;
 }
 
 // "Fees awaiting refund: $2.41 + SGD 5.00"; null when none.

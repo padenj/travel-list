@@ -44,6 +44,35 @@ describe('TransactionRepository — receipt-first entry', () => {
 
   afterEach(async () => { await closeDb(); });
 
+  describe('estimated USD', () => {
+    const rated = (amount: number, usd: number, date: string) =>
+      sgd(amount, { amountCash: usd, exchangeRate: usd / amount, transactionDate: date });
+
+    it('includes pending rows at the nearest entered rate but keeps them flagged', async () => {
+      await rated(10, 7, '2026-12-10');
+      await rated(10, 8, '2026-12-18');
+      const t = await sgd(10, { transactionDate: '2026-12-17' });
+      expect(t).toMatchObject({
+        usdPending: true, needsAttention: true, estimatedRate: 0.8, estimatedRateSource: 'nearby', estimatedUsd: 8, cost: 8, amountCash: 0,
+      });
+    });
+
+    it('falls back to the trip estimate, and stays at 0 without one', async () => {
+      const t = await sgd(10);
+      expect(t).toMatchObject({ estimatedUsd: null, estimatedRateSource: null, cost: 0 });
+      await (await getDb()).run(`INSERT INTO trip_estimated_rates (trip_id, currency, rate) VALUES (?, 'SGD', 0.5)`, [tripId]);
+      expect((await repo.getTransactionById(t.id))!).toMatchObject({ estimatedRate: 0.5, estimatedRateSource: 'trip', estimatedUsd: 5, cost: 5, needsAttention: true });
+    });
+
+    it('stops estimating once the real USD is entered', async () => {
+      await (await getDb()).run(`INSERT INTO trip_estimated_rates (trip_id, currency, rate) VALUES (?, 'SGD', 0.5)`, [tripId]);
+      const t = await sgd(10);
+      expect(await repo.updateTransaction(t.id, { amountCash: 7, exchangeRate: 0.7 })).toMatchObject({
+        estimatedUsd: null, estimatedRateSource: null, cost: 7, needsAttention: false,
+      });
+    });
+  });
+
   describe('USD pending', () => {
     it('saves a foreign receipt without USD and flags it', async () => {
       expect(await sgd(18.4)).toMatchObject({
@@ -134,7 +163,7 @@ describe('TransactionRepository — receipt-first entry', () => {
       const t = await sgd(30, { paymentMethodId: cash, transactionDate: '2026-12-15' });
       expect(t.rateSource).toBe('cash');
       expect(await repo.updateTransaction(t.id, { paymentMethodId: visa })).toMatchObject({
-        amountCash: 0, exchangeRate: null, rateSource: null, usdPending: true, needsAttention: true, cost: 0,
+        amountCash: 0, exchangeRate: null, rateSource: null, usdPending: true, needsAttention: true, estimatedRateSource: 'nearby', cost: 22.35,
       });
     });
   });

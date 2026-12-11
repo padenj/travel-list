@@ -472,6 +472,12 @@ Collapsible "Foreign currency & fees" panel: Currency, Foreign amount, Rate (USD
 
 Type to pick an entry; text matching none shows "New … will be created on save" and is sent as a name (`pickerValue.ts`).
 
+### EstimatedRatesModal
+- Used in:
+  - `ExpensesTab` ("Estimated rates" button)
+
+Per-currency trip fallback rates (USD per 1 unit) used to estimate the USD value of foreign expenses with no entered USD value and no nearby rated transaction. Estimated rows are included in totals but stay flagged as needing attention.
+
 ### ExpensesTab
 **Used in:**
   - `src/pages/TripDetailPage` (Expenses tab)

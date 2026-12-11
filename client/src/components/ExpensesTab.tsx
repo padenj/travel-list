@@ -16,6 +16,7 @@ import { formatCurrency } from '../utils/expenseFormat';
 import { ExpenseLedger } from './ExpenseLedger';
 import { ExpenseSummary } from './ExpenseSummary';
 import { TransactionFormModal } from './TransactionFormModal';
+import { EstimatedRatesModal } from './EstimatedRatesModal';
 import { CashOnHandDrawer } from './CashOnHandDrawer';
 import { ResponsiveSelect } from './ResponsiveSelect';
 
@@ -67,6 +68,7 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
   // The transaction stays set after closing so the modal doesn't change title while it fades out.
   const [modal, setModal] = useState<ModalState>({ open: false, transaction: null, parent: null });
   const [cashOpen, setCashOpen] = useState(false);
+  const [ratesOpen, setRatesOpen] = useState(false);
 
   const onTotalChangeRef = useRef(onTotalChange);
   onTotalChangeRef.current = onTotalChange;
@@ -164,6 +166,10 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
     await Promise.all([loadRows(), loadCash()]);
     if (wasBooking) onBookingsChanged();
   };
+  const pendingCurrencies = useMemo(
+    () => [...new Set((rows ?? []).filter(r => r.usdPending && r.foreignCurrency).map(r => r.foreignCurrency as string))],
+    [rows],
+  );
   const cashChanged = () => Promise.all([loadRows(), loadCash()]);
 
   let body;
@@ -209,6 +215,7 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
         >
           {cashLabel(cash)}
         </Button>
+        <Button variant="light" onClick={() => setRatesOpen(true)}>Estimated rates</Button>
         <div style={{ marginLeft: 'auto' }}>
           <Button leftSection={<IconPlus size={16} />} onClick={openAdd}>Add expense</Button>
         </div>
@@ -245,6 +252,10 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
         editBookingCategory
         onClose={close}
         onSaved={saved}
+      />
+      <EstimatedRatesModal
+        opened={ratesOpen} tripId={tripId} pendingCurrencies={pendingCurrencies}
+        onClose={() => setRatesOpen(false)} onChanged={() => { loadRows(); }}
       />
       <CashOnHandDrawer
         opened={cashOpen} tripId={tripId} balances={cash} initialCurrency={newCurrency}
