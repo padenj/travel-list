@@ -36,6 +36,7 @@ import {
 import { useImpersonation } from '../contexts/ImpersonationContext';
 import VersionText from './VersionText';
 import ServiceWorkerStatus from './ServiceWorkerStatus';
+import InstallPrompt from './InstallPrompt';
 import GlobalListEditDrawer from './GlobalListEditDrawer';
 import { ListEditDrawerProvider } from '../contexts/ListEditDrawerContext';
 
@@ -358,6 +359,7 @@ export default function SplitRailLayout({ children, user, onLogout }: SplitRailL
               <MobileNavContent />
             </div>
             <div style={{ borderTop: '1px solid #e9ecef', paddingTop: 12, paddingBottom: 8, display: 'flex', justifyContent: 'center', gap: 12, alignItems: 'center' }}>
+              <InstallPrompt />
               <ServiceWorkerStatus compact={false} />
               <Text size="xs" color="dimmed">v<VersionText /></Text>
             </div>
@@ -394,6 +396,9 @@ export default function SplitRailLayout({ children, user, onLogout }: SplitRailL
           <div style={{ marginTop: 'auto', padding: isRailExpanded ? '12px' : '8px' }}>
             <div style={{ marginBottom: 8 }}>
               <ServiceWorkerStatus compact={!isRailExpanded} />
+            </div>
+            <div style={{ marginBottom: 8 }}>
+              <InstallPrompt compact={!isRailExpanded} />
             </div>
             <Text size="xs" color="dimmed">Version: <VersionText /></Text>
           </div>
