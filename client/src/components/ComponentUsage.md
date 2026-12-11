@@ -35,6 +35,10 @@ Uses a searchable Mantine `Select` to choose the active category while preservin
 **Used in:**
   - AppRoutes (settings/security)
 
+### InstallPrompt
+**Used in:**
+  - `SplitRailLayout` (mobile drawer footer and desktop rail)
+
 ### ServiceWorkerStatus
 **Used in:**
   - `SplitRailLayout`
