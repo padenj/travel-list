@@ -55,7 +55,8 @@ function renderTab(props: Partial<React.ComponentProps<typeof ExpensesTab>> = {}
 }
 
 const ledgerItems = () => within(screen.getByRole('table', { name: 'Expenses' }))
-  .getAllByRole('row').slice(1, -1).map(r => within(r).getAllByRole('cell')[1].querySelector('button')!.textContent);
+  .getAllByRole('row').filter(r => within(r).queryAllByRole('cell').length > 1)
+    .map(r => within(r).getAllByRole('cell')[1].querySelector('button')!.textContent);
 
 const summaryTotal = () => {
   const summaryRows = within(screen.getByRole('table', { name: 'Totals by category' })).getAllByRole('row');
@@ -92,6 +93,14 @@ describe('ExpensesTab', () => {
     expect(await screen.findByText('No expenses yet')).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: 'Category' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+    expect(await screen.findByRole('dialog', { name: 'Add expense' })).toBeTruthy();
+  });
+
+  it('opens the add form when the page requests it, but not on remount', async () => {
+    const view = renderTab({ addRequest: 1 });
+    await screen.findByRole('table', { name: 'Expenses' });
+    expect(screen.queryByRole('dialog', { name: 'Add expense' })).toBeNull();
+    view.rerender(<MantineProvider env="test"><ExpensesTab tripId="trip-1" refreshKey={0} onOpenBooking={vi.fn()} onBookingsChanged={vi.fn()} addRequest={2} /></MantineProvider>);
     expect(await screen.findByRole('dialog', { name: 'Add expense' })).toBeTruthy();
   });
 

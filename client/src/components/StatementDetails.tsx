@@ -1,10 +1,11 @@
 // client/src/components/StatementDetails.tsx
 import { ReactNode, useId } from 'react';
-import { Button, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { Alert, Button, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { EntryDraft, editStatement, isForeign, isUsdPending, setRefund } from '../utils/entryDraft';
 import { CashRateHint } from '../utils/entryCurrency';
 import { monthDay } from '../utils/expenseFormat';
+import { rateWarning } from '../utils/rateCheck';
 import { RefundStatusSelect } from './RefundStatusSelect';
 
 interface StatementDetailsProps {
@@ -12,6 +13,8 @@ interface StatementDetailsProps {
   onChange: (draft: EntryDraft) => void;
   /** Cash-paid foreign rows with no typed rate: the rate the server will use. */
   cashHint: CashRateHint | null;
+  /** The trip's usual rate for this currency; a typed rate far from it raises a warning. */
+  referenceRate?: number | null;
 }
 
 const COMPUTED = {
@@ -21,7 +24,7 @@ const COMPUTED = {
 };
 
 // What the card statement says: the USD charged, the rate, fees and their refunds. May stay empty until reconciling.
-export function StatementDetails({ draft, onChange, cashHint }: StatementDetailsProps) {
+export function StatementDetails({ draft, onChange, cashHint, referenceRate = null }: StatementDetailsProps) {
   const uid = useId();
   const set = (patch: Partial<EntryDraft>) => onChange({ ...draft, ...patch });
   const derived = draft.usdSource === 'usd' ? 'rate' : draft.usdSource === 'rate' ? 'usd' : null;
@@ -40,6 +43,8 @@ export function StatementDetails({ draft, onChange, cashHint }: StatementDetails
     hint = <Text size="xs" c="orange">⚠ USD amount not entered — will be marked Needs attention</Text>;
   }
 
+  const warning = isForeign(draft) && draft.chargedUsd.trim() ? rateWarning(Number(draft.rate), referenceRate, draft.currency) : null;
+
   return (
     <Stack gap="xs">
       <Button
@@ -50,6 +55,7 @@ export function StatementDetails({ draft, onChange, cashHint }: StatementDetails
         Statement details
       </Button>
       {hint}
+      {warning && <Alert color="yellow" p="xs" role="alert">{warning}</Alert>}
       {draft.statementOpen && (
         <Stack gap="xs">
           {isForeign(draft) && (

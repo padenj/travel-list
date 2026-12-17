@@ -40,6 +40,13 @@ describe('receipt-first formatting', () => {
     expect(foreignLine({ ...t, fxFeeCash: 0 })).toBeNull();
   });
 
+  it('shows the foreign amount and the estimated rate of an estimated row', () => {
+    const t = makeTransaction({
+      amountCash: 0, usdPending: true, foreignCurrency: 'PHP', foreignAmount: 680, estimatedRate: 0.017, estimatedUsd: 11.56,
+    });
+    expect(plain(foreignLine(t))).toBe('₱680.00 @ ≈0.017 = ≈$11.56');
+  });
+
   it('describes a withdrawal as cash in plus its fees', () => {
     const w = makeTransaction({
       kind: 'withdrawal', withdrawalMode: 'track', foreignCurrency: 'SGD', foreignAmount: 200, exchangeRate: 0.7457, amountCash: 149.14,

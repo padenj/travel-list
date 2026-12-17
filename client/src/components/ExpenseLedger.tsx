@@ -1,11 +1,14 @@
 // client/src/components/ExpenseLedger.tsx
-import { CSSProperties, Fragment, MouseEvent, ReactNode } from 'react';
-import { Anchor, Badge, Button, Card, Group, Stack, Table, Text } from '@mantine/core';
+import { CSSProperties, Fragment, MouseEvent, ReactNode, useEffect, useMemo, useState } from 'react';
+import { Anchor, Badge, Button, Card, Group, Stack, Switch, Table, Text, UnstyledButton } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
+import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { TripTransaction } from '../types/trip';
 import { formatMoney } from '../utils/money';
 import { dayHeading, foreignLine, formatCurrency, monthDay, pointsLabel, shortDate, withdrawalLine } from '../utils/expenseFormat';
 import { awaitingRefundLine, estimatedLine, pendingLine, pointsByProgram } from '../utils/expenseSummary';
+import { DayGroup, defaultCollapsed, groupByDay, pinDay } from '../utils/expenseDays';
+import { todayLocal } from '../utils/priceEntry';
 import { AttentionIcon } from './AttentionIcon';
 
 interface ExpenseLedgerProps {
@@ -15,6 +18,10 @@ interface ExpenseLedgerProps {
   totalRows?: TripTransaction[];
   onOpen: (row: TripTransaction) => void;
   onOpenBooking: (elementId: string) => void;
+  /** Remembers which days are collapsed, per trip, on this device. */
+  tripId?: string;
+  /** Group rows under collapsible day headings; off when the sort is not by date. */
+  groupDays?: boolean;
 }
 
 const signedPoints = (r: TripTransaction) => (r.kind === 'refund' ? -r.amountPoints : r.amountPoints);
@@ -113,74 +120,173 @@ function Footer({ rows }: { rows: TripTransaction[] }) {
   );
 }
 
-// All trip spending: desktop table, or cards grouped by day on small screens. Clicking a row edits it.
-export function ExpenseLedger({ rows, totalRows = rows, onOpen, onOpenBooking }: ExpenseLedgerProps) {
+interface DayPrefs {
+  collapsed: string[];
+  pinToday: boolean;
+}
+
+const prefsKey = (tripId: string) => `expenseDays:${tripId}`;
+
+function loadPrefs(tripId: string | undefined, groups: DayGroup[], today: string): DayPrefs {
+  try {
+    const saved = tripId ? JSON.parse(localStorage.getItem(prefsKey(tripId)) ?? 'null') : null;
+    if (saved && Array.isArray(saved.collapsed)) return { collapsed: saved.collapsed, pinToday: saved.pinToday !== false };
+  } catch {
+    // Unreadable or unavailable storage: use the defaults.
+  }
+  return { collapsed: defaultCollapsed(groups, today), pinToday: true };
+}
+
+interface DayHeaderProps {
+  group: DayGroup;
+  open: boolean;
+  isToday: boolean;
+  onToggle: () => void;
+}
+
+function DayHeader({ group, open, isToday, onToggle }: DayHeaderProps) {
+  const count = group.rows.length;
+  return (
+    <UnstyledButton onClick={onToggle} aria-expanded={open} style={{ width: '100%' }}>
+      <Group gap={6} wrap="nowrap">
+        {open ? <IconChevronDown size={14} /> : <IconChevronRight size={14} />}
+        <Text size="sm" fw={700} c="dimmed">{dayHeading(group.date)}</Text>
+        {isToday && <Badge size="xs" variant="light">Today</Badge>}
+        <Text size="xs" c="dimmed" style={{ marginLeft: 'auto' }}>{`${count} ${count === 1 ? 'item' : 'items'} · ${formatMoney(group.total)}`}</Text>
+      </Group>
+    </UnstyledButton>
+  );
+}
+
+interface DayToolbarProps {
+  hasToday: boolean;
+  pinToday: boolean;
+  onShowAll: () => void;
+  onHideAll: () => void;
+  onTodayOnly: () => void;
+  onPin: (pin: boolean) => void;
+}
+
+function DayToolbar({ hasToday, pinToday, onShowAll, onHideAll, onTodayOnly, onPin }: DayToolbarProps) {
+  return (
+    <Group gap="xs" wrap="wrap">
+      <Button size="compact-sm" variant="light" onClick={onShowAll}>Show all</Button>
+      <Button size="compact-sm" variant="light" onClick={onHideAll}>Hide all</Button>
+      <Button size="compact-sm" variant="light" onClick={onTodayOnly} disabled={!hasToday}>Today only</Button>
+      <Switch size="xs" label="Pin today" checked={pinToday} disabled={!hasToday} onChange={e => onPin(e.currentTarget.checked)} />
+    </Group>
+  );
+}
+
+// All trip spending: desktop table, or cards on small screens, grouped under collapsible day headings.
+// Clicking a row edits it.
+export function ExpenseLedger({ rows, totalRows = rows, onOpen, onOpenBooking, tripId, groupDays = true }: ExpenseLedgerProps) {
   const isMobile = Boolean(useMediaQuery('(max-width: 61.99em)'));
-  const ids = new Set(rows.map(r => r.id));
+  const today = todayLocal();
+  const ids = useMemo(() => new Set(rows.map(r => r.id)), [rows]);
   const isTip = (r: TripTransaction) => Boolean(r.parentTransactionId && ids.has(r.parentTransactionId));
+  const groups = useMemo(
+    () => groupByDay(rows, r => Boolean(r.parentTransactionId && ids.has(r.parentTransactionId))),
+    [rows, ids],
+  );
+  const [prefs, setPrefs] = useState<DayPrefs>(() => loadPrefs(tripId, groups, today));
+
+  useEffect(() => {
+    if (!tripId) return;
+    try {
+      localStorage.setItem(prefsKey(tripId), JSON.stringify(prefs));
+    } catch {
+      // Storage full or blocked: the choice just won't persist.
+    }
+  }, [tripId, prefs]);
+
+  const hasToday = groups.some(g => g.date === today);
+  const collapsed = new Set(prefs.collapsed);
+  const shownGroups = prefs.pinToday ? pinDay(groups, today) : groups;
+  const toggle = (date: string) => setPrefs(p => ({
+    ...p, collapsed: p.collapsed.includes(date) ? p.collapsed.filter(d => d !== date) : [...p.collapsed, date],
+  }));
+  const toolbar = groupDays && (
+    <DayToolbar
+      hasToday={hasToday} pinToday={prefs.pinToday}
+      onShowAll={() => setPrefs(p => ({ ...p, collapsed: [] }))}
+      onHideAll={() => setPrefs(p => ({ ...p, collapsed: groups.map(g => g.date) }))}
+      onTodayOnly={() => setPrefs(p => ({ ...p, collapsed: groups.filter(g => g.date !== today).map(g => g.date) }))}
+      onPin={pinToday => setPrefs(p => ({ ...p, pinToday }))}
+    />
+  );
 
   if (isMobile) {
-    // A tip stays in its expense's day, even when it was charged later.
-    const groups: { date: string; rows: TripTransaction[] }[] = [];
-    for (const r of rows) {
-      const last = groups[groups.length - 1];
-      if (last && (last.date === r.transactionDate || isTip(r))) last.rows.push(r);
-      else groups.push({ date: r.transactionDate, rows: [r] });
-    }
+    const card = (r: TripTransaction, groupDate: string | null) => {
+      const otherDay = r.transactionDate !== groupDate ? monthDay(r.transactionDate) : null;
+      const meta: ReactNode[] = [otherDay, r.categoryName, r.paymentMethodNickname, r.notes].filter(Boolean);
+      return (
+        <Card key={r.id} withBorder padding="xs" onClick={() => onOpen(r)} style={{ cursor: 'pointer' }} data-testid="expense-card">
+          <Group justify="space-between" wrap="nowrap" align="flex-start">
+            <ItemCell row={r} isTip={isTip(r)} onOpenBooking={onOpenBooking} />
+            <Amount row={r} />
+          </Group>
+          <Text size="xs" c="dimmed" lineClamp={2}>{meta.join(' · ')}</Text>
+        </Card>
+      );
+    };
     return (
       <Stack gap="sm">
-        {groups.map(g => (
-          <Fragment key={`${g.date}-${g.rows[0].id}`}>
-            <Text size="sm" fw={700} c="dimmed">{dayHeading(g.date)}</Text>
-            {g.rows.map(r => {
-              const otherDay = r.transactionDate !== g.date ? monthDay(r.transactionDate) : null;
-              const meta: ReactNode[] = [otherDay, r.categoryName, r.paymentMethodNickname, r.notes].filter(Boolean);
-              return (
-                <Card key={r.id} withBorder padding="xs" onClick={() => onOpen(r)} style={{ cursor: 'pointer' }} data-testid="expense-card">
-                  <Group justify="space-between" wrap="nowrap" align="flex-start">
-                    <ItemCell row={r} isTip={isTip(r)} onOpenBooking={onOpenBooking} />
-                    <Amount row={r} />
-                  </Group>
-                  <Text size="xs" c="dimmed" lineClamp={2}>{meta.join(' · ')}</Text>
-                </Card>
-              );
-            })}
-          </Fragment>
-        ))}
+        {toolbar}
+        {groupDays ? shownGroups.map(g => (
+          <Stack key={`${g.date}-${g.rows[0].id}`} gap="sm">
+            <DayHeader group={g} open={!collapsed.has(g.date)} isToday={g.date === today} onToggle={() => toggle(g.date)} />
+            {!collapsed.has(g.date) && g.rows.map(r => card(r, g.date))}
+          </Stack>
+        )) : rows.map(r => card(r, null))}
         <Footer rows={totalRows} />
       </Stack>
     );
   }
 
+  const tableRow = (r: TripTransaction) => (
+    <Table.Tr key={r.id} onClick={() => onOpen(r)} style={{ cursor: 'pointer', verticalAlign: 'top' }}>
+      <Table.Td>{shortDate(r.transactionDate)}</Table.Td>
+      <Table.Td><ItemCell row={r} isTip={isTip(r)} onOpenBooking={onOpenBooking} /></Table.Td>
+      <Table.Td>{r.categoryName}</Table.Td>
+      <Table.Td ta="right"><Amount row={r} maw={180} /></Table.Td>
+      <Table.Td c="dimmed">{r.paymentMethodNickname ?? ''}</Table.Td>
+      <Table.Td c="dimmed"><Text size="sm" lineClamp={2} style={{ whiteSpace: 'pre-wrap' }}>{r.notes ?? ''}</Text></Table.Td>
+    </Table.Tr>
+  );
+
   return (
-    <Table fz="sm" verticalSpacing={6} highlightOnHover aria-label="Expenses">
-      <Table.Thead>
-        <Table.Tr>
-          <Table.Th>Date</Table.Th>
-          <Table.Th>Item</Table.Th>
-          <Table.Th>Category</Table.Th>
-          <Table.Th ta="right">Amount</Table.Th>
-          <Table.Th>Payment method</Table.Th>
-          <Table.Th>Notes</Table.Th>
-        </Table.Tr>
-      </Table.Thead>
-      <Table.Tbody>
-        {rows.map(r => (
-          <Table.Tr key={r.id} onClick={() => onOpen(r)} style={{ cursor: 'pointer', verticalAlign: 'top' }}>
-            <Table.Td>{shortDate(r.transactionDate)}</Table.Td>
-            <Table.Td><ItemCell row={r} isTip={isTip(r)} onOpenBooking={onOpenBooking} /></Table.Td>
-            <Table.Td>{r.categoryName}</Table.Td>
-            <Table.Td ta="right"><Amount row={r} maw={180} /></Table.Td>
-            <Table.Td c="dimmed">{r.paymentMethodNickname ?? ''}</Table.Td>
-            <Table.Td c="dimmed"><Text size="sm" lineClamp={2} style={{ whiteSpace: 'pre-wrap' }}>{r.notes ?? ''}</Text></Table.Td>
+    <Stack gap="xs">
+      {toolbar}
+      <Table fz="sm" verticalSpacing={6} highlightOnHover aria-label="Expenses">
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>Date</Table.Th>
+            <Table.Th>Item</Table.Th>
+            <Table.Th>Category</Table.Th>
+            <Table.Th ta="right">Amount</Table.Th>
+            <Table.Th>Payment method</Table.Th>
+            <Table.Th>Notes</Table.Th>
           </Table.Tr>
-        ))}
-      </Table.Tbody>
-      <Table.Tfoot>
-        <Table.Tr>
-          <Table.Td colSpan={6}><Footer rows={totalRows} /></Table.Td>
-        </Table.Tr>
-      </Table.Tfoot>
-    </Table>
+        </Table.Thead>
+        <Table.Tbody>
+          {groupDays ? shownGroups.map(g => (
+            <Fragment key={`${g.date}-${g.rows[0].id}`}>
+              <Table.Tr style={{ background: 'var(--mantine-color-gray-0)' }}>
+                <Table.Td colSpan={6}>
+                  <DayHeader group={g} open={!collapsed.has(g.date)} isToday={g.date === today} onToggle={() => toggle(g.date)} />
+                </Table.Td>
+              </Table.Tr>
+              {!collapsed.has(g.date) && g.rows.map(tableRow)}
+            </Fragment>
+          )) : rows.map(tableRow)}
+        </Table.Tbody>
+        <Table.Tfoot>
+          <Table.Tr>
+            <Table.Td colSpan={6}><Footer rows={totalRows} /></Table.Td>
+          </Table.Tr>
+        </Table.Tfoot>
+      </Table>
+    </Stack>
   );
 }

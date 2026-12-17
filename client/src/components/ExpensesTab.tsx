@@ -29,6 +29,8 @@ interface ExpensesTabProps {
   onBookingsChanged: () => void;
   /** Unfiltered USD total, after every load. */
   onTotalChange?: (total: number) => void;
+  /** Bump to open the new-expense form (the page's Add button). */
+  addRequest?: number;
 }
 
 const ALL = '__all__';
@@ -53,7 +55,7 @@ function cashLabel(balances: CashBalance[]): string {
   return `Cash: ${parts.join(' · ')}`;
 }
 
-export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChanged, onTotalChange }: ExpensesTabProps) {
+export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChanged, onTotalChange, addRequest = 0 }: ExpensesTabProps) {
   const [rows, setRows] = useState<TripTransaction[] | null>(null);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
@@ -153,6 +155,14 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
     }
   };
 
+  // Only a bump after mount counts, so returning to the tab doesn't reopen the form.
+  const seenAddRequest = useRef(addRequest);
+  useEffect(() => {
+    if (addRequest === seenAddRequest.current) return;
+    seenAddRequest.current = addRequest;
+    setModal({ open: true, transaction: null, parent: null });
+  }, [addRequest]);
+
   const openAdd = () => setModal({ open: true, transaction: null, parent: null });
   const openRow = (row: TripTransaction) => setModal({ open: true, transaction: row, parent: null });
   const openTip = (parent: TripTransaction, tip: TripTransaction | null) =>
@@ -183,7 +193,10 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
         <Grid.Col span={{ base: 12, md: 8 }} order={{ base: 2, md: 1 }}>
           {shown.length === 0
             ? <Text c="dimmed" p="md">No expenses match these filters</Text>
-            : <ExpenseLedger rows={shown} totalRows={filtered} onOpen={openRow} onOpenBooking={onOpenBooking} />}
+            : <ExpenseLedger
+              rows={shown} totalRows={filtered} onOpen={openRow} onOpenBooking={onOpenBooking}
+              tripId={tripId} groupDays={sort !== 'amount-desc'}
+            />}
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 4 }} order={{ base: 1, md: 2 }}>
           <ExpenseSummary rows={filtered} categories={categories} />

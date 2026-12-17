@@ -41,7 +41,7 @@ const refundSuffix = (status: RefundStatus | undefined) => REFUND_SUFFIX[status 
 
 type ForeignParts = Pick<TripTransaction,
   'foreignCurrency' | 'foreignAmount' | 'exchangeRate' | 'amountCash' | 'fxFeeCash' | 'otherFeesCash' | 'otherFeesLabel'>
-  & Partial<Pick<TripTransaction, 'usdPending' | 'bankFeeCash' | 'fxFeeRefund' | 'bankFeeRefund'>>;
+  & Partial<Pick<TripTransaction, 'usdPending' | 'bankFeeCash' | 'fxFeeRefund' | 'bankFeeRefund' | 'estimatedRate' | 'estimatedUsd'>>;
 
 // "€12.50 @ 1.0824 = $13.53 + $0.41 FX fee (refund expected) + $5.00 ATM fee"; zero parts are left out, and so is
 // the $0 of a USD-pending row; null when there is nothing to add.
@@ -49,6 +49,9 @@ export function foreignLine(t: ForeignParts): string | null {
   const out: string[] = [];
   if (t.foreignCurrency && t.foreignAmount != null && t.exchangeRate != null) {
     out.push(`${formatCurrency(t.foreignAmount, t.foreignCurrency)} @ ${t.exchangeRate} = ${formatMoney(Math.abs(t.amountCash))}`);
+  } else if (t.usdPending && t.foreignCurrency && t.foreignAmount != null && t.estimatedRate != null && t.estimatedUsd != null) {
+    // Without an estimate the amount column already shows the receipt amount.
+    out.push(`${formatCurrency(t.foreignAmount, t.foreignCurrency)} @ ≈${t.estimatedRate} = ≈${formatMoney(t.estimatedUsd)}`);
   }
   const fees: string[] = [];
   if (t.fxFeeCash) fees.push(`${formatMoney(t.fxFeeCash)} FX fee${refundSuffix(t.fxFeeRefund)}`);

@@ -1,10 +1,11 @@
 import { useId } from 'react';
-import { Anchor, Group, SimpleGrid, Stack, TextInput, UnstyledButton, Text } from '@mantine/core';
+import { Alert, Anchor, Group, SimpleGrid, Stack, TextInput, UnstyledButton, Text } from '@mantine/core';
 import { ResponsiveSelect } from './ResponsiveSelect';
 import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { MoneyDraft, clearForeign, hasForeignData } from '../utils/moneyDraft';
 import { TriadField, computedField, editTriad } from '../utils/transactionMath';
 import { currencyOptions } from '../utils/currencies';
+import { rateWarning } from '../utils/rateCheck';
 
 interface ForeignCurrencyFieldsProps {
   value: MoneyDraft;
@@ -14,6 +15,8 @@ interface ForeignCurrencyFieldsProps {
   /** Rate offered (not applied) while the rate is empty, e.g. from a cash withdrawal. */
   suggestedRate?: number | null;
   suggestedRateLabel?: string;
+  /** The trip's usual rate for the chosen currency; a rate far from it raises a warning. */
+  referenceRate?: number | null;
 }
 
 const COMPUTED_STYLE = { input: { backgroundColor: 'var(--mantine-color-gray-1)' } };
@@ -25,9 +28,10 @@ function inverseRateHint(rate: string, currency: string): string | null {
 }
 
 // Collapsible "Foreign currency & fees" panel under Notes. Collapsing keeps what was entered, except a currency with no foreign amount or rate.
-export function ForeignCurrencyFields({ value, onChange, defaultCurrency, suggestedRate, suggestedRateLabel }: ForeignCurrencyFieldsProps) {
+export function ForeignCurrencyFields({ value, onChange, defaultCurrency, suggestedRate, suggestedRateLabel, referenceRate = null }: ForeignCurrencyFieldsProps) {
   const uid = useId();
   const computed = computedField(value.triad);
+  const warning = value.triad.usd.trim() ? rateWarning(Number(value.triad.rate), referenceRate, value.currency) : null;
   const set = (patch: Partial<MoneyDraft>) => onChange({ ...value, ...patch });
   const setTriad = (field: TriadField, text: string) => set({ triad: editTriad(value.triad, field, text) });
 
@@ -73,6 +77,7 @@ export function ForeignCurrencyFields({ value, onChange, defaultCurrency, sugges
                 ? { placeholder: String(suggestedRate), description: `Rate ${suggestedRate} ${suggestedRateLabel ?? ''}`.trim() } : {})}
             />
           </SimpleGrid>
+          {warning && <Alert color="yellow" p="xs" role="alert">{warning}</Alert>}
           <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs">
             <TextInput
               id={`${uid}-fx`} label="FX fee (USD)" type="number" step="0.01" value={value.fxFee}
