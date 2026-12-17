@@ -197,7 +197,7 @@ Create-flight modal: `FlightLegsEditor` + notes. No name field — the server ti
 **Used in:**
   - `pages/TripDetailPage.tsx`
 
-Trip title, badge, dates and the `AddMenu` (floating on mobile).
+Trip title, badge, dates and the `AddMenu` (floating on mobile). On the Expenses tab (`onAddExpense`) it shows a single "Add expense" button that opens the new-expense form instead.
 
 ### AddMenu
 **Used in:**
@@ -449,7 +449,7 @@ A booking's payment or refund (full screen on mobile): amounts, "Use points" (`P
 **Used in:**
   - `TransactionFormModal` (trip mode)
 
-Receipt-first form for expenses, tips and cash withdrawals (full screen on mobile). Order: Expense | Cash withdrawal (add only), `VendorAutocomplete` (or Description), Date + Category, `EntryAmountFields`, points, payment method ("Withdrawn from"), `TipFields` or `WithdrawalFields`, `StatementDetails`, notes, and a "Needs attention" checkbox (edit only). Saves without a USD amount (the row is then flagged). A tip shows "Tip for <vendor> · <category>" and has no vendor, category or tip fields. Changing the payment method resets untouched fee refund selects to the method's defaults; on an existing row only fees that were 0 and unset follow the new method, so stored refund statuses are kept. Delete confirms ("… and its tip?" when there is one). Reports itself open through `NestedModalContext`.
+Receipt-first form for expenses, tips and cash withdrawals (full screen on mobile). Order: Expense | Cash withdrawal (add only), `VendorAutocomplete` (or Description), Date + Category, `EntryAmountFields`, points, payment method ("Withdrawn from"), `TipFields` or `WithdrawalFields`, `StatementDetails` (warns, non-blocking, when the rate differs more than 20% from the trip's usual rate for the currency; also in `ForeignCurrencyFields` on booking payments), notes, and a "Needs attention" checkbox (edit only). Saves without a USD amount (the row is then flagged). A tip shows "Tip for <vendor> · <category>" and has no vendor, category or tip fields. Changing the payment method resets untouched fee refund selects to the method's defaults; on an existing row only fees that were 0 and unset follow the new method, so stored refund statuses are kept. Delete confirms ("… and its tip?" when there is one). Reports itself open through `NestedModalContext`.
 
 ### VendorAutocomplete, EntryAmountFields, TipFields, StatementDetails, WithdrawalFields, RefundStatusSelect
 **Used in:**
@@ -492,7 +492,7 @@ Loads the trip ledger, trip default currency, cash balances, categories and paym
 **Used in:**
   - `ExpensesTab`
 
-Table (Date, Item, Category, Amount, Payment method, Notes, total footer) or, on small screens, cards grouped by day. Booking rows show 🔗 and "Open booking"; rows needing attention show `AttentionIcon`; USD-pending rows show the receipt amount in italics and "USD not entered"; tips follow their expense as "↳ Tip"; withdrawals show "+SGD 200.00 cash · ATM fee …". The footer adds "not yet in USD" and "Fees awaiting refund" lines; it counts only `totalRows` (the rows matching the filters), not parents shown just for context.
+Table (Date, Item, Category, Amount, Payment method, Notes, total footer) or, on small screens, cards, grouped under collapsible day headings (count and day total; today badged). A toolbar offers Show all / Hide all / Today only and a "Pin today" switch; collapsed days and the pin are remembered per trip in `localStorage`. Grouping is off for the Amount sort (`groupDays`). Estimated USD-pending rows also show "₱680.00 @ ≈0.017 = ≈$11.56". Booking rows show 🔗 and "Open booking"; rows needing attention show `AttentionIcon`; USD-pending rows show the receipt amount in italics and "USD not entered"; tips follow their expense as "↳ Tip"; withdrawals show "+SGD 200.00 cash · ATM fee …". The footer adds "not yet in USD" and "Fees awaiting refund" lines; it counts only `totalRows` (the rows matching the filters), not parents shown just for context.
 
 ### ExpenseSummary
 **Used in:**

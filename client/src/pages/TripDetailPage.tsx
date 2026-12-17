@@ -67,6 +67,7 @@ export function TripDetailPage() {
   const [bookingsVersion, setBookingsVersion] = useState(0);
   const [participantsVersion, setParticipantsVersion] = useState(0);
   const [expenseTotal, setExpenseTotal] = useState<number | null>(null);
+  const [expenseAddRequest, setExpenseAddRequest] = useState(0);
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab') as TripTab | null;
   const tab: TripTab = tabParam && TRIP_TABS.includes(tabParam) ? tabParam : 'itinerary';
@@ -418,6 +419,7 @@ export function TripDetailPage() {
         onAddLodging={() => setAddingLodging(true)}
         onAddCarRental={() => setAddingCar(true)}
         onAddActivity={() => setAddingActivity(true)}
+        onAddExpense={tab === 'expenses' ? () => setExpenseAddRequest(n => n + 1) : undefined}
       />
       <TripTravelersStrip
         tripId={tripId}
@@ -478,6 +480,7 @@ export function TripDetailPage() {
             onOpenBooking={id => { setTab('itinerary'); openElement(id); }}
             onBookingsChanged={reloadBookings}
             onTotalChange={setExpenseTotal}
+            addRequest={expenseAddRequest}
           />
         </Tabs.Panel>
 

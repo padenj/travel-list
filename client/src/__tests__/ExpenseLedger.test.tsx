@@ -179,3 +179,58 @@ describe('ExpenseLedger — receipt-first rows', () => {
     expect(screen.getByText('Dec 15 · Food')).toBeTruthy();
   });
 });
+
+describe('ExpenseLedger — collapsible days', () => {
+  afterEach(() => { cleanup(); setMobileViewport(false); localStorage.clear(); vi.useRealTimers(); });
+
+  const days = [
+    makeTransaction({ id: 'd1', label: 'Breakfast', transactionDate: '2026-12-10', cost: 5 }),
+    makeTransaction({ id: 'd2', label: 'Museum', transactionDate: '2026-12-11', cost: 20 }),
+    makeTransaction({ id: 'd3', label: 'Dinner', transactionDate: '2026-12-12', cost: 30 }),
+  ];
+  const show = (props = {}) => renderWithMantine(
+    <ExpenseLedger rows={days} tripId="t1" onOpen={vi.fn()} onOpenBooking={vi.fn()} {...props} />,
+  );
+  const today = (d: string) => vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${d}T12:00:00`) });
+
+  it('collapses a day from its heading and shows the day total', () => {
+    show();
+    expect(screen.getByText('1 item · $20.00')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Fri, Dec 11/ }));
+    expect(screen.queryByText('Museum')).toBeNull();
+    expect(screen.getByText('Breakfast')).toBeTruthy();
+  });
+
+  it('hides all, shows all and shows only today', () => {
+    today('2026-12-11');
+    show();
+    expect(screen.getByText('Museum')).toBeTruthy();
+    expect(screen.queryByText('Breakfast')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(screen.getByText('Breakfast')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide all' }));
+    expect(screen.queryByText('Museum')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Today only' }));
+    expect(screen.getByText('Museum')).toBeTruthy();
+    expect(screen.queryByText('Dinner')).toBeNull();
+  });
+
+  it('pins today to the top unless unpinned, and remembers the choice', () => {
+    today('2026-12-12');
+    const { unmount } = show();
+    const order = () => screen.getAllByRole('row').map(r => r.textContent).filter(t => /Breakfast|Museum|Dinner/.test(t ?? ''));
+    expect(order()[0]).toContain('Dinner');
+    fireEvent.click(screen.getByRole('switch', { name: 'Pin today' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(order()[0]).toContain('Breakfast');
+    unmount();
+    show();
+    expect((screen.getByRole('switch', { name: 'Pin today' }) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('stays a flat list without day headings when not grouping', () => {
+    show({ groupDays: false });
+    expect(screen.queryByRole('button', { name: 'Show all' })).toBeNull();
+    expect(screen.getByText('Dinner')).toBeTruthy();
+  });
+});

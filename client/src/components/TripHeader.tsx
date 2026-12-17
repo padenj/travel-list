@@ -1,4 +1,5 @@
-import { Badge, Text, Title } from '@mantine/core';
+import { Badge, Button, Text, Title } from '@mantine/core';
+import { IconPlus } from '@tabler/icons-react';
 import { Trip } from '../types/trip';
 import { formatNights, formatTripDateRange, nightsBetween } from '../utils/tripDates';
 import { AddMenu } from './AddMenu';
@@ -10,9 +11,11 @@ interface TripHeaderProps {
   onAddLodging: () => void;
   onAddCarRental: () => void;
   onAddActivity: () => void;
+  /** Set on the Expenses tab: Add opens the new-expense form instead of the element menu. */
+  onAddExpense?: () => void;
 }
 
-export function TripHeader({ trip, onAddFlight, onAddLodging, onAddCarRental, onAddActivity }: TripHeaderProps) {
+export function TripHeader({ trip, onAddFlight, onAddLodging, onAddCarRental, onAddActivity, onAddExpense }: TripHeaderProps) {
   const range = formatTripDateRange(trip.startDate, trip.endDate);
   const nights = nightsBetween(trip.startDate, trip.endDate);
 
@@ -32,10 +35,14 @@ export function TripHeader({ trip, onAddFlight, onAddLodging, onAddCarRental, on
           </Text>
         )}
       </div>
-      <AddMenu
-        className={classes.add} onAddFlight={onAddFlight} onAddLodging={onAddLodging} onAddCarRental={onAddCarRental}
-        onAddActivity={onAddActivity}
-      />
+      {onAddExpense ? (
+        <Button className={classes.add} leftSection={<IconPlus size={16} />} onClick={onAddExpense}>Add expense</Button>
+      ) : (
+        <AddMenu
+          className={classes.add} onAddFlight={onAddFlight} onAddLodging={onAddLodging} onAddCarRental={onAddCarRental}
+          onAddActivity={onAddActivity}
+        />
+      )}
     </div>
   );
 }

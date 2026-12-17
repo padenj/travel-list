@@ -7,6 +7,7 @@ import { tripApi } from '../api/tripApi';
 import { formatMoney } from '../utils/money';
 import { computedField, editTriad, round2 } from '../utils/transactionMath';
 import { formatCurrency } from '../utils/expenseFormat';
+import { referenceRate } from '../utils/rateCheck';
 import { cashWithdrawalRate, defaultForeignCurrency } from '../utils/foreignDefaults';
 import { TransactionDraft, draftFromTransaction, newTransactionDraft, transactionDraftError, transactionPayload } from '../utils/transactionDraft';
 import { hasPoints, usePointsToggle } from '../utils/pointsToggle';
@@ -210,6 +211,7 @@ export function BookingTransactionModal({
         <ForeignCurrencyFields
           value={draft.money} onChange={money => set({ money })} defaultCurrency={defaultForeignCurrency(tripTransactions)}
           suggestedRate={suggestedCashRate} suggestedRateLabel="from your cash withdrawal"
+          referenceRate={draft.money.currency ? referenceRate(tripTransactions, draft.money.currency, transaction?.id) : null}
         />
         {costLine && <Text size="sm" fw={500}>{costLine}</Text>}
       </Stack>

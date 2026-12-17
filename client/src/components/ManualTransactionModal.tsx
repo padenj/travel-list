@@ -8,6 +8,7 @@ import { expenseVendorApi } from '../api/expenseVendorApi';
 import { PickerValue, pickerId } from '../utils/pickerValue';
 import { round2 } from '../utils/transactionMath';
 import { cashRateHint } from '../utils/entryCurrency';
+import { referenceRate } from '../utils/rateCheck';
 import {
   EntryDraft, EntryKind, applyRefundDefaults, entryDraftError, entryDraftFromTransaction, entryPayload, isForeign,
   newEntryDraft, newTipDraft, setEntryAmount, setEntryCurrency, setEntryKind,
@@ -226,7 +227,10 @@ export function ManualTransactionModal({
           />
         )}
         {isWithdrawal && <WithdrawalFields draft={draft} onChange={setDraft} cashBefore={cashBefore} />}
-        <StatementDetails draft={draft} onChange={setDraft} cashHint={cashHint} />
+        <StatementDetails
+          draft={draft} onChange={setDraft} cashHint={cashHint}
+          referenceRate={isForeign(draft) ? referenceRate(tripTransactions, draft.currency, transaction?.id) : null}
+        />
         <Textarea id={`${uid}-notes`} label="Notes" rows={2} placeholder="Optional"
           value={draft.notes} onChange={e => set({ notes: e.currentTarget.value })} />
         {transaction && (
