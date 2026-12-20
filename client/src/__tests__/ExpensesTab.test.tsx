@@ -98,6 +98,19 @@ describe('ExpensesTab', () => {
     expect(ledgerItems()).toEqual(['Coast Hotel', 'Compass Cafe']);
   });
 
+  it('accepts the estimated USD when reconciling a foreign row without one', async () => {
+    const foreign = makeTransaction({
+      id: 'f1', item: 'Ramen', label: 'Ramen', amountCash: 0, cost: 6.5, foreignCurrency: 'JPY', foreignAmount: 1000,
+      usdPending: true, estimatedUsd: 6.5, estimatedRate: 0.0065, estimatedRateSource: 'trip',
+    });
+    (tripApi.listTripTransactions as any).mockResolvedValue([foreign]);
+    (tripApi.updateTripTransaction as any).mockResolvedValue({});
+    renderTab();
+    await screen.findByRole('table', { name: 'Expenses' });
+    fireEvent.click(screen.getByLabelText('Reconciled: Ramen'));
+    expect(tripApi.updateTripTransaction).toHaveBeenCalledWith('trip-1', 'f1', { reconciled: true, amountCash: 6.5, exchangeRate: 0.0065 });
+  });
+
   it('rolls back the checkbox when saving fails', async () => {
     (tripApi.updateTripTransaction as any).mockRejectedValue(new Error('nope'));
     renderTab();
