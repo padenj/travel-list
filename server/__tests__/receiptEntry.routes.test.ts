@@ -29,6 +29,18 @@ describe('receipt-first transactions', () => {
     expect(fixed.body).toMatchObject({ usdPending: false, needsAttention: false, cost: 14.13 });
   });
 
+  it('marks a transaction reconciled and back, keeping the first reconciled time', async () => {
+    const created = await t.post('/transactions', { kind: 'expense', item: 'Lunch', categoryId: food, amountCash: 10 });
+    expect(created.body.reconciled).toBe(false);
+    const on = await t.patch(`/transactions/${created.body.id}`, { reconciled: true });
+    expect(on.body).toMatchObject({ reconciled: true, amountCash: 10 });
+    const again = await t.patch(`/transactions/${created.body.id}`, { notes: 'x' });
+    expect(again.body.reconciled).toBe(true);
+    const off = await t.patch(`/transactions/${created.body.id}`, { reconciled: false });
+    expect(off.body.reconciled).toBe(false);
+    expect((await t.patch(`/transactions/${created.body.id}`, { reconciled: 'yes' })).status).toBe(400);
+  });
+
   it('creates an expense with its tip and deletes them together', async () => {
     const visa = await t.paymentMethod('Visa');
     const ride = await t.post('/transactions', {

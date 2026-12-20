@@ -174,6 +174,7 @@ Keep this checklist updated as you complete migration verification and removal s
   - client/src/pages/TripDetailPage.tsx (USD total on the Expenses tab label)
 - `createTripTransaction`, `updateTripTransaction`, `deleteTripTransaction`:
   - client/src/components/ManualTransactionModal.tsx (expenses, tips and cash withdrawals; payload from `entryPayload` in `utils/entryDraft.ts`; opened through `TransactionFormModal` in trip mode)
+  - client/src/components/ExpensesTab.tsx (`updateTripTransaction` with `{ reconciled }` from the ledger checkbox)
 - `listBookingTransactions`, `deleteBookingTransaction`:
   - client/src/components/BookingTransactionList.tsx (rendered inside `BookingBlock.tsx`, `BookingHistory.tsx` and `BookingPaymentsTab.tsx`)
 - `addBookingTransaction`, `updateBookingTransaction`:

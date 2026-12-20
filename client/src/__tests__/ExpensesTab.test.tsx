@@ -56,7 +56,7 @@ function renderTab(props: Partial<React.ComponentProps<typeof ExpensesTab>> = {}
 
 const ledgerItems = () => within(screen.getByRole('table', { name: 'Expenses' }))
   .getAllByRole('row').filter(r => within(r).queryAllByRole('cell').length > 1)
-    .map(r => within(r).getAllByRole('cell')[1].querySelector('button')!.textContent);
+    .map(r => within(r).getAllByRole('cell')[2].querySelector('button')!.textContent);
 
 const summaryTotal = () => {
   const summaryRows = within(screen.getByRole('table', { name: 'Totals by category' })).getAllByRole('row');
@@ -85,6 +85,26 @@ describe('ExpensesTab', () => {
     expect(summaryTotal()).toBe('Total$197.65');
     expect(onTotalChange).toHaveBeenCalledWith(197.65);
     expect(tripApi.listTripTransactions).toHaveBeenCalledWith('trip-1');
+  });
+
+  it('toggles reconciled optimistically and filters to unreconciled', async () => {
+    (tripApi.updateTripTransaction as any).mockResolvedValue({});
+    renderTab();
+    await screen.findByRole('table', { name: 'Expenses' });
+    fireEvent.click(screen.getByLabelText('Reconciled: Zeeks Pizza'));
+    expect((screen.getByLabelText('Reconciled: Zeeks Pizza') as HTMLInputElement).checked).toBe(true);
+    expect(tripApi.updateTripTransaction).toHaveBeenCalledWith('trip-1', 'e1', { reconciled: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Unreconciled · 2' }));
+    expect(ledgerItems()).toEqual(['Coast Hotel', 'Compass Cafe']);
+  });
+
+  it('rolls back the checkbox when saving fails', async () => {
+    (tripApi.updateTripTransaction as any).mockRejectedValue(new Error('nope'));
+    renderTab();
+    await screen.findByRole('table', { name: 'Expenses' });
+    fireEvent.click(screen.getByLabelText('Reconciled: Zeeks Pizza'));
+    await screen.findByText('nope');
+    expect((screen.getByLabelText('Reconciled: Zeeks Pizza') as HTMLInputElement).checked).toBe(false);
   });
 
   it('shows an empty state that adds an expense', async () => {

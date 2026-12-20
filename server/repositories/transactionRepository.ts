@@ -65,6 +65,8 @@ export interface TripTransaction {
   /** needsAttentionManual || usdPending */
   needsAttention: boolean;
   needsAttentionManual: boolean;
+  /** Matched against a card statement. */
+  reconciled: boolean;
   parentTransactionId: string | null;
   tipTransactionId: string | null;
   includedTip: number | null;
@@ -81,7 +83,7 @@ export const TRANSACTION_INPUT_KEYS = [
   'kind', 'item', 'categoryId', 'amountCash', 'amountPoints', 'transactionDate', 'notes',
   'paymentMethodId', 'paymentMethodName', 'loyaltyProgramId', 'loyaltyProgramName',
   'foreignCurrency', 'foreignAmount', 'exchangeRate', 'fxFeeCash', 'otherFeesCash', 'otherFeesLabel', 'withdrawalMode',
-  'needsAttention', 'includedTip', 'atmFeeForeign', 'bankFeeCash', 'fxFeeRefund', 'atmFeeRefund', 'bankFeeRefund',
+  'needsAttention', 'reconciled', 'includedTip', 'atmFeeForeign', 'bankFeeCash', 'fxFeeRefund', 'atmFeeRefund', 'bankFeeRefund',
   'parentTransactionId', 'tip',
 ] as const;
 
@@ -320,6 +322,7 @@ function fromRow(r: Row, booking: BookingContext | undefined, categories: Map<st
     estimatedRateSource: estimate?.source ?? null,
     needsAttention: needsAttentionManual || usdPending,
     needsAttentionManual,
+    reconciled: Boolean(r.reconciled_at),
     parentTransactionId,
     tipTransactionId: ctx.tipOf.get(r.id) ?? null,
     includedTip: r.included_tip ?? null,
@@ -499,6 +502,9 @@ export class TransactionRepository {
       const needsAttention = pick('needsAttention', current ? Boolean(current.needs_attention) : false);
       if (typeof needsAttention !== 'boolean') throw new TransactionError('needsAttention must be true or false');
 
+      const reconciled = pick('reconciled', current ? Boolean(current.reconciled_at) : false);
+      if (typeof reconciled !== 'boolean') throw new TransactionError('reconciled must be true or false');
+
       const rawDate = pick('transactionDate', current?.transaction_date);
       const transactionDate = rawDate === undefined || rawDate === null || rawDate === '' ? todayIsoDate() : rawDate;
       if (typeof transactionDate !== 'string' || !DATE_RE.test(transactionDate)) throw new TransactionError('Date must be YYYY-MM-DD');
@@ -560,6 +566,7 @@ export class TransactionRepository {
         other_fees_label: otherFeesLabel,
         withdrawal_mode: kind === 'withdrawal' ? withdrawalMode : null,
         needs_attention: needsAttention ? 1 : 0,
+        reconciled_at: reconciled ? (current?.reconciled_at ?? new Date().toISOString()) : null,
         included_tip: includedTip,
         atm_fee_foreign: atmFeeForeign,
         bank_fee_cash: bankFeeCash,

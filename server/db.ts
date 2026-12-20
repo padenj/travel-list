@@ -493,6 +493,7 @@ const SCHEMAS = {
       fx_fee_refund TEXT NOT NULL DEFAULT 'none' CHECK (fx_fee_refund IN ('none','expected','refunded')),
       atm_fee_refund TEXT NOT NULL DEFAULT 'none' CHECK (atm_fee_refund IN ('none','expected','refunded')),
       bank_fee_refund TEXT NOT NULL DEFAULT 'none' CHECK (bank_fee_refund IN ('none','expected','refunded')),
+      reconciled_at TEXT,
       FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE,
       FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
       FOREIGN KEY (category_id) REFERENCES expense_categories(id),

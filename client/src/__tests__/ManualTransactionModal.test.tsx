@@ -149,8 +149,9 @@ describe('ManualTransactionModal', () => {
   it('derives the rate from the charged USD', async () => {
     renderManual();
     await fillReceipt('Hawker stall', '18.40');
-    fireEvent.click(screen.getByRole('button', { name: 'Statement details' }));
+    expect(screen.getByRole('button', { name: 'Statement details' }).getAttribute('aria-expanded')).toBe('false');
     fireEvent.change(screen.getByLabelText('Charged (USD)'), { target: { value: '13.72' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Statement details' }));
     const rate = screen.getByLabelText('Rate (USD per SGD)') as HTMLInputElement;
     expect(rate.value).toBe('0.745652');
     expect(rate.getAttribute('data-computed')).toBe('true');

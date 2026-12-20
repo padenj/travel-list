@@ -381,6 +381,8 @@ export interface TripTransaction {
   needsAttention: boolean;
   /** The user's own flag; needsAttention is this or usdPending. */
   needsAttentionManual: boolean;
+  /** Matched against a card statement. */
+  reconciled: boolean;
   /** Set on a tip row: the expense it belongs to. */
   parentTransactionId: string | null;
   /** Set on an expense that has a linked tip row. */
@@ -420,6 +422,7 @@ export interface TransactionPayload {
   otherFeesLabel?: string | null;
   withdrawalMode?: WithdrawalMode | null;
   needsAttention?: boolean;
+  reconciled?: boolean;
   includedTip?: number | null;
   atmFeeForeign?: number | null;
   bankFeeCash?: number;

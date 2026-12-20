@@ -49,6 +49,8 @@ export interface EntryDraft {
   refundTouched: FeeKey[];
   /** The manual needs-attention flag. */
   needsAttention: boolean;
+  /** Matched against a card statement. */
+  reconciled: boolean;
   /** Kept from an existing row; new withdrawals always track. */
   withdrawalMode: 'track' | 'spend';
   statementOpen: boolean;
@@ -97,7 +99,7 @@ export function newEntryDraft(kind: EntryKind, currency: string, today = todayLo
     currency: currency || 'USD', amount: '', points: '', loyaltyProgram: null, paymentMethod: null, notes: '',
     tipAmount: '', tipMode: 'included', atmFee: '', chargedUsd: '', rate: '', usdSource: null,
     fxFee: '', bankFee: '', otherFees: '', otherFeesLabel: '',
-    refunds: { fx: 'none', atm: 'none', bank: 'none' }, refundTouched: [], needsAttention: false,
+    refunds: { fx: 'none', atm: 'none', bank: 'none' }, refundTouched: [], needsAttention: false, reconciled: false,
     withdrawalMode: 'track', statementOpen: false,
   };
 }
@@ -137,6 +139,7 @@ export function entryDraftFromTransaction(t: TripTransaction): EntryDraft {
     otherFeesLabel: t.otherFeesLabel ?? '',
     refunds: { fx: t.fxFeeRefund, atm: t.atmFeeRefund, bank: t.bankFeeRefund },
     needsAttention: t.needsAttentionManual,
+    reconciled: t.reconciled,
     withdrawalMode: t.withdrawalMode ?? 'track',
   };
   // A stored status is only a default while its fee is still 0 and unset (spec §1.7); otherwise it is the user's.
@@ -258,6 +261,7 @@ export function entryPayload(d: EntryDraft, isEdit: boolean): TransactionPayload
     fxFeeRefund: d.refunds.fx,
     bankFeeRefund: d.refunds.bank,
     needsAttention: d.needsAttention,
+    reconciled: d.reconciled,
   };
   if (d.kind === 'withdrawal') {
     const atm = round2(Number(d.atmFee || 0));

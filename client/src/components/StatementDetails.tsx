@@ -23,7 +23,7 @@ const COMPUTED = {
   styles: { input: { backgroundColor: 'var(--mantine-color-gray-1)' } },
 };
 
-// What the card statement says: the USD charged, the rate, fees and their refunds. May stay empty until reconciling.
+// What the card statement says. The USD charged stays visible so it can be entered quickly; the rate, fees and their refunds are in the collapsible panel. May stay empty until reconciling.
 export function StatementDetails({ draft, onChange, cashHint, referenceRate = null }: StatementDetailsProps) {
   const uid = useId();
   const set = (patch: Partial<EntryDraft>) => onChange({ ...draft, ...patch });
@@ -47,6 +47,13 @@ export function StatementDetails({ draft, onChange, cashHint, referenceRate = nu
 
   return (
     <Stack gap="xs">
+      {isForeign(draft) && (
+        <TextInput
+          id={`${uid}-usd`} label="Charged (USD)" type="number" inputMode="decimal" step="0.01" value={draft.chargedUsd}
+          onChange={e => onChange(editStatement(draft, 'usd', e.currentTarget.value))}
+          {...(derived === 'usd' ? COMPUTED : draft.kind === 'withdrawal' ? { description: 'Withdrawn + ATM fee' } : {})}
+        />
+      )}
       <Button
         variant="subtle" size="compact-sm" style={{ alignSelf: 'flex-start' }} aria-expanded={draft.statementOpen}
         leftSection={draft.statementOpen ? <IconChevronDown size={14} /> : <IconChevronRight size={14} />}
@@ -60,11 +67,6 @@ export function StatementDetails({ draft, onChange, cashHint, referenceRate = nu
         <Stack gap="xs">
           {isForeign(draft) && (
             <SimpleGrid cols={2} spacing="xs">
-              <TextInput
-                id={`${uid}-usd`} label="Charged (USD)" type="number" inputMode="decimal" step="0.01" value={draft.chargedUsd}
-                onChange={e => onChange(editStatement(draft, 'usd', e.currentTarget.value))}
-                {...(derived === 'usd' ? COMPUTED : draft.kind === 'withdrawal' ? { description: 'Withdrawn + ATM fee' } : {})}
-              />
               <TextInput
                 id={`${uid}-rate`} label={`Rate (USD per ${draft.currency})`} type="number" inputMode="decimal" step="any" value={draft.rate}
                 onChange={e => onChange(editStatement(draft, 'rate', e.currentTarget.value))}

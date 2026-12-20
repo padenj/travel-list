@@ -66,15 +66,18 @@ export interface ExpenseFilters {
   paymentMethodId: string | null;
   /** Only rows flagged Needs attention. */
   needsAttention?: boolean;
+  /** Only rows not yet matched against a statement. */
+  unreconciled?: boolean;
 }
 
-export const NO_FILTERS: ExpenseFilters = { categoryIds: [], paymentMethodId: null, needsAttention: false };
+export const NO_FILTERS: ExpenseFilters = { categoryIds: [], paymentMethodId: null, needsAttention: false, unreconciled: false };
 
 export function filterRows(rows: TripTransaction[], f: ExpenseFilters): TripTransaction[] {
   return rows.filter(r => {
     if (f.categoryIds.length && !f.categoryIds.includes(r.categoryId ?? UNCATEGORIZED)) return false;
     if (f.paymentMethodId !== null && (r.paymentMethodId ?? NO_PAYMENT_METHOD) !== f.paymentMethodId) return false;
     if (f.needsAttention && !r.needsAttention) return false;
+    if (f.unreconciled && r.reconciled) return false;
     return true;
   });
 }
