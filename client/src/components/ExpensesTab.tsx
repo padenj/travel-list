@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Grid, Group, Loader, MultiSelect, Select, Stack, Text } from '@mantine/core';
 import { IconCash, IconPlus } from '@tabler/icons-react';
-import { CashBalance, ExpenseCategory, PaymentMethod, TripTransaction } from '../types/trip';
+import { CashBalance, ExpenseCategory, PaymentMethod, TransactionPayload, TripTransaction } from '../types/trip';
 import { tripApi } from '../api/tripApi';
 import { expenseCategoryApi } from '../api/expenseCategoryApi';
 import { paymentMethodApi } from '../api/paymentMethodApi';
@@ -164,14 +164,22 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
     setModal({ open: true, transaction: null, parent: null });
   }, [addRequest]);
 
-  // Applies at once and rolls back if the server refuses.
+  // Applies at once and rolls back if the server refuses. Reconciling a row whose USD is only estimated
+  // accepts the estimate as the actual amount.
   const toggleReconciled = async (row: TripTransaction, reconciled: boolean) => {
-    const apply = (value: boolean) => setRows(list => list && list.map(r => (r.id === row.id ? { ...r, reconciled: value } : r)));
-    apply(reconciled);
+    const acceptEstimate = reconciled && row.usdPending && row.estimatedUsd !== null && row.estimatedRate !== null;
+    const payload: TransactionPayload = acceptEstimate
+      ? { reconciled, amountCash: row.estimatedUsd!, exchangeRate: row.estimatedRate! }
+      : { reconciled };
+    const replace = (next: TripTransaction) => setRows(list => list && list.map(r => (r.id === row.id ? next : r)));
+    replace(acceptEstimate
+      ? { ...row, reconciled, usdPending: false, amountCash: row.estimatedUsd!, exchangeRate: row.estimatedRate!, estimatedUsd: null, estimatedRate: null, estimatedRateSource: null, pendingForeign: null }
+      : { ...row, reconciled });
     try {
-      await tripApi.updateTripTransaction(tripId, row.id, { reconciled });
+      const saved = await tripApi.updateTripTransaction(tripId, row.id, payload);
+      if (saved?.id === row.id) replace(saved);
     } catch (err) {
-      apply(!reconciled);
+      replace(row);
       setError(err instanceof Error ? err.message : 'Failed to update the transaction');
     }
   };
