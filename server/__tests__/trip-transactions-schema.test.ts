@@ -14,7 +14,7 @@ describe('fresh schema for trip expenses', () => {
       'transaction_date', 'notes', 'payment_method_id', 'foreign_currency', 'foreign_amount', 'exchange_rate',
       'fx_fee_cash', 'other_fees_cash', 'other_fees_label', 'withdrawal_mode', 'created_at', 'updated_at',
       'needs_attention', 'parent_transaction_id', 'included_tip', 'atm_fee_foreign', 'bank_fee_cash',
-      'fx_fee_refund', 'atm_fee_refund', 'bank_fee_refund',
+      'fx_fee_refund', 'atm_fee_refund', 'bank_fee_refund', 'reconciled_at',
     ]);
     expect(await cols('trip_cash_entries')).toEqual(['id', 'trip_id', 'currency', 'kind', 'amount', 'exchange_rate', 'entry_date', 'created_at']);
   });

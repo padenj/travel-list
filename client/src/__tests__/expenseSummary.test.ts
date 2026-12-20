@@ -183,3 +183,11 @@ describe('pendingLine / awaitingRefundLine', () => {
     expect(awaitingRefundLine([makeTransaction()])).toBeNull();
   });
 });
+
+describe('filterRows — unreconciled', () => {
+  it('keeps only rows not yet reconciled', () => {
+    const rows = [makeTransaction({ id: 'a', reconciled: true }), makeTransaction({ id: 'b', reconciled: false })];
+    expect(filterRows(rows, { ...NO_FILTERS, unreconciled: true }).map(r => r.id)).toEqual(['b']);
+    expect(filterRows(rows, NO_FILTERS)).toHaveLength(2);
+  });
+});

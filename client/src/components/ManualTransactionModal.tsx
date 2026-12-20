@@ -235,6 +235,12 @@ export function ManualTransactionModal({
           value={draft.notes} onChange={e => set({ notes: e.currentTarget.value })} />
         {transaction && (
           <Checkbox
+            label="Reconciled" description="Matched against your card statement."
+            checked={draft.reconciled} onChange={e => set({ reconciled: e.currentTarget.checked })}
+          />
+        )}
+        {transaction && (
+          <Checkbox
             label="Needs attention" description="Keep flagged until you review it. Rows without a USD amount are flagged automatically."
             checked={draft.needsAttention} onChange={e => set({ needsAttention: e.currentTarget.checked })}
           />

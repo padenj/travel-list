@@ -1,6 +1,6 @@
 // client/src/components/ExpenseLedger.tsx
 import { CSSProperties, Fragment, MouseEvent, ReactNode, useEffect, useMemo, useState } from 'react';
-import { Anchor, Badge, Button, Card, Group, Stack, Switch, Table, Text, UnstyledButton } from '@mantine/core';
+import { Anchor, Badge, Button, Card, Checkbox, Group, Stack, Switch, Table, Text, UnstyledButton } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { TripTransaction } from '../types/trip';
@@ -18,6 +18,8 @@ interface ExpenseLedgerProps {
   totalRows?: TripTransaction[];
   onOpen: (row: TripTransaction) => void;
   onOpenBooking: (elementId: string) => void;
+  /** Marks a row reconciled or not; the ledger shows the new state at once, so the caller applies it optimistically. */
+  onToggleReconciled: (row: TripTransaction, reconciled: boolean) => void;
   /** Remembers which days are collapsed, per trip, on this device. */
   tripId?: string;
   /** Group rows under collapsible day headings; off when the sort is not by date. */
@@ -32,6 +34,18 @@ const pendingAmount = (r: TripTransaction) =>
 const estimateTitle = (r: TripTransaction) =>
   `Estimated at ${r.estimatedRate} per ${r.foreignCurrency} (${r.estimatedRateSource === 'trip' ? 'trip estimate' : 'nearby transaction'})`;
 const TIP_STYLE: CSSProperties = { paddingLeft: 16, borderLeft: '3px solid var(--mantine-color-gray-4)' };
+
+function ReconcileCheckbox({ row, onToggle }: { row: TripTransaction; onToggle: (row: TripTransaction, reconciled: boolean) => void }) {
+  return (
+    // The row opens the editor on click; this keeps the checkbox from doing so.
+    <div onClick={e => e.stopPropagation()} style={{ display: 'flex' }}>
+      <Checkbox
+        aria-label={`Reconciled: ${row.label}`} checked={row.reconciled}
+        onChange={e => onToggle(row, e.currentTarget.checked)}
+      />
+    </div>
+  );
+}
 
 function Amount({ row, maw = 140 }: { row: TripTransaction; maw?: number }) {
   const points = signedPoints(row);
@@ -180,7 +194,7 @@ function DayToolbar({ hasToday, pinToday, onShowAll, onHideAll, onTodayOnly, onP
 
 // All trip spending: desktop table, or cards on small screens, grouped under collapsible day headings.
 // Clicking a row edits it.
-export function ExpenseLedger({ rows, totalRows = rows, onOpen, onOpenBooking, tripId, groupDays = true }: ExpenseLedgerProps) {
+export function ExpenseLedger({ rows, totalRows = rows, onOpen, onOpenBooking, onToggleReconciled, tripId, groupDays = true }: ExpenseLedgerProps) {
   const isMobile = Boolean(useMediaQuery('(max-width: 61.99em)'));
   const today = todayLocal();
   const ids = useMemo(() => new Set(rows.map(r => r.id)), [rows]);
@@ -223,6 +237,7 @@ export function ExpenseLedger({ rows, totalRows = rows, onOpen, onOpenBooking, t
       return (
         <Card key={r.id} withBorder padding="xs" onClick={() => onOpen(r)} style={{ cursor: 'pointer' }} data-testid="expense-card">
           <Group justify="space-between" wrap="nowrap" align="flex-start">
+            <ReconcileCheckbox row={r} onToggle={onToggleReconciled} />
             <ItemCell row={r} isTip={isTip(r)} onOpenBooking={onOpenBooking} />
             <Amount row={r} />
           </Group>
@@ -246,6 +261,7 @@ export function ExpenseLedger({ rows, totalRows = rows, onOpen, onOpenBooking, t
 
   const tableRow = (r: TripTransaction) => (
     <Table.Tr key={r.id} onClick={() => onOpen(r)} style={{ cursor: 'pointer', verticalAlign: 'top' }}>
+      <Table.Td><ReconcileCheckbox row={r} onToggle={onToggleReconciled} /></Table.Td>
       <Table.Td>{shortDate(r.transactionDate)}</Table.Td>
       <Table.Td><ItemCell row={r} isTip={isTip(r)} onOpenBooking={onOpenBooking} /></Table.Td>
       <Table.Td>{r.categoryName}</Table.Td>
@@ -261,6 +277,7 @@ export function ExpenseLedger({ rows, totalRows = rows, onOpen, onOpenBooking, t
       <Table fz="sm" verticalSpacing={6} highlightOnHover aria-label="Expenses">
         <Table.Thead>
           <Table.Tr>
+            <Table.Th w={40}><span aria-label="Reconciled" title="Reconciled">✓</span></Table.Th>
             <Table.Th>Date</Table.Th>
             <Table.Th>Item</Table.Th>
             <Table.Th>Category</Table.Th>
@@ -273,7 +290,7 @@ export function ExpenseLedger({ rows, totalRows = rows, onOpen, onOpenBooking, t
           {groupDays ? shownGroups.map(g => (
             <Fragment key={`${g.date}-${g.rows[0].id}`}>
               <Table.Tr style={{ background: 'var(--mantine-color-gray-0)' }}>
-                <Table.Td colSpan={6}>
+                <Table.Td colSpan={7}>
                   <DayHeader group={g} open={!collapsed.has(g.date)} isToday={g.date === today} onToggle={() => toggle(g.date)} />
                 </Table.Td>
               </Table.Tr>
@@ -283,7 +300,7 @@ export function ExpenseLedger({ rows, totalRows = rows, onOpen, onOpenBooking, t
         </Table.Tbody>
         <Table.Tfoot>
           <Table.Tr>
-            <Table.Td colSpan={6}><Footer rows={totalRows} /></Table.Td>
+            <Table.Td colSpan={7}><Footer rows={totalRows} /></Table.Td>
           </Table.Tr>
         </Table.Tfoot>
       </Table>

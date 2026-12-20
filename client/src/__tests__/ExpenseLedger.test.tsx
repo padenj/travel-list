@@ -31,7 +31,7 @@ function renderLedger(mobile = false) {
   setMobileViewport(mobile);
   const onOpen = vi.fn();
   const onOpenBooking = vi.fn();
-  renderWithMantine(<ExpenseLedger rows={rows} onOpen={onOpen} onOpenBooking={onOpenBooking} />);
+  renderWithMantine(<ExpenseLedger rows={rows} onOpen={onOpen} onOpenBooking={onOpenBooking} onToggleReconciled={vi.fn()} />);
   return { onOpen, onOpenBooking };
 }
 
@@ -102,7 +102,7 @@ describe('ExpenseLedger — footer rows', () => {
 
   it('totals only totalRows while still listing every row', () => {
     const [, , cafe, withdrawal] = rows;
-    renderWithMantine(<ExpenseLedger rows={[cafe, withdrawal]} totalRows={[withdrawal]} onOpen={vi.fn()} onOpenBooking={vi.fn()} />);
+    renderWithMantine(<ExpenseLedger rows={[cafe, withdrawal]} totalRows={[withdrawal]} onOpen={vi.fn()} onOpenBooking={vi.fn()} onToggleReconciled={vi.fn()} />);
     expect(screen.getByText('Café de Flore')).toBeTruthy();
     const footer = screen.getByText('Total (1)').closest('tfoot')!;
     expect(within(footer).getByText('$5.00')).toBeTruthy();
@@ -141,7 +141,7 @@ describe('ExpenseLedger — receipt-first rows', () => {
   });
   const show = (mobile = false) => {
     setMobileViewport(mobile);
-    renderWithMantine(<ExpenseLedger rows={[grab, tip]} onOpen={vi.fn()} onOpenBooking={vi.fn()} />);
+    renderWithMantine(<ExpenseLedger rows={[grab, tip]} onOpen={vi.fn()} onOpenBooking={vi.fn()} onToggleReconciled={vi.fn()} />);
   };
 
   it('flags rows needing attention and shows the receipt amount while USD is pending', () => {
@@ -189,7 +189,7 @@ describe('ExpenseLedger — collapsible days', () => {
     makeTransaction({ id: 'd3', label: 'Dinner', transactionDate: '2026-12-12', cost: 30 }),
   ];
   const show = (props = {}) => renderWithMantine(
-    <ExpenseLedger rows={days} tripId="t1" onOpen={vi.fn()} onOpenBooking={vi.fn()} {...props} />,
+    <ExpenseLedger rows={days} tripId="t1" onOpen={vi.fn()} onOpenBooking={vi.fn()} onToggleReconciled={vi.fn()} {...props} />,
   );
   const today = (d: string) => vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${d}T12:00:00`) });
 
@@ -232,5 +232,32 @@ describe('ExpenseLedger — collapsible days', () => {
     show({ groupDays: false });
     expect(screen.queryByRole('button', { name: 'Show all' })).toBeNull();
     expect(screen.getByText('Dinner')).toBeTruthy();
+  });
+});
+
+describe('ExpenseLedger — reconciling', () => {
+  afterEach(() => { cleanup(); setMobileViewport(false); });
+
+  it.each([false, true])('toggles a row without opening it (mobile: %s)', mobile => {
+    setMobileViewport(mobile);
+    const onOpen = vi.fn();
+    const onToggleReconciled = vi.fn();
+    const lunch = makeTransaction({ id: 'e9', label: 'Lunch spot', reconciled: false });
+    renderWithMantine(
+      <ExpenseLedger rows={[lunch]} onOpen={onOpen} onOpenBooking={vi.fn()} onToggleReconciled={onToggleReconciled} />,
+    );
+    fireEvent.click(screen.getByLabelText('Reconciled: Lunch spot'));
+    expect(onToggleReconciled).toHaveBeenCalledWith(lunch, true);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('shows reconciled rows as checked', () => {
+    renderWithMantine(
+      <ExpenseLedger
+        rows={[makeTransaction({ id: 'e8', label: 'Dinner', reconciled: true })]}
+        onOpen={vi.fn()} onOpenBooking={vi.fn()} onToggleReconciled={vi.fn()}
+      />,
+    );
+    expect((screen.getByLabelText('Reconciled: Dinner') as HTMLInputElement).checked).toBe(true);
   });
 });

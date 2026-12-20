@@ -150,7 +150,7 @@ describe('entryPayload', () => {
     expect(entryPayload(sgdLunch(), false)).toEqual({
       kind: 'expense', transactionDate: DAY, amountCash: 0, amountPoints: 0, loyaltyProgramId: null, paymentMethodId: 'visa', notes: null,
       foreignCurrency: 'SGD', foreignAmount: 18.4, exchangeRate: null,
-      fxFeeCash: 0, bankFeeCash: 0, otherFeesCash: 0, otherFeesLabel: null, fxFeeRefund: 'none', bankFeeRefund: 'none', needsAttention: false,
+      fxFeeCash: 0, bankFeeCash: 0, otherFeesCash: 0, otherFeesLabel: null, fxFeeRefund: 'none', bankFeeRefund: 'none', needsAttention: false, reconciled: false,
       item: 'Hawker', categoryId: 'food', includedTip: null,
     });
   });

@@ -119,6 +119,7 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
   const shown = useMemo(() => ledgerRows(rows ?? [], filters, sort), [rows, filters, sort]);
   const filtered = useMemo(() => filterRows(rows ?? [], filters), [rows, filters]);
   const attentionCount = useMemo(() => (rows ?? []).filter(r => r.needsAttention).length, [rows]);
+  const unreconciledCount = useMemo(() => (rows ?? []).filter(r => !r.reconciled).length, [rows]);
   const newCurrency = currencyOverride ?? entryCurrency(rows ?? [], tripCurrency);
 
   // Active entries plus any archived one still used on this trip.
@@ -163,6 +164,18 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
     setModal({ open: true, transaction: null, parent: null });
   }, [addRequest]);
 
+  // Applies at once and rolls back if the server refuses.
+  const toggleReconciled = async (row: TripTransaction, reconciled: boolean) => {
+    const apply = (value: boolean) => setRows(list => list && list.map(r => (r.id === row.id ? { ...r, reconciled: value } : r)));
+    apply(reconciled);
+    try {
+      await tripApi.updateTripTransaction(tripId, row.id, { reconciled });
+    } catch (err) {
+      apply(!reconciled);
+      setError(err instanceof Error ? err.message : 'Failed to update the transaction');
+    }
+  };
+
   const openAdd = () => setModal({ open: true, transaction: null, parent: null });
   const openRow = (row: TripTransaction) => setModal({ open: true, transaction: row, parent: null });
   const openTip = (parent: TripTransaction, tip: TripTransaction | null) =>
@@ -194,7 +207,7 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
           {shown.length === 0
             ? <Text c="dimmed" p="md">No expenses match these filters</Text>
             : <ExpenseLedger
-              rows={shown} totalRows={filtered} onOpen={openRow} onOpenBooking={onOpenBooking}
+              rows={shown} totalRows={filtered} onOpen={openRow} onOpenBooking={onOpenBooking} onToggleReconciled={toggleReconciled}
               tripId={tripId} groupDays={sort !== 'amount-desc'}
             />}
         </Grid.Col>
@@ -220,6 +233,14 @@ export function ExpensesTab({ tripId, refreshKey, onOpenBooking, onBookingsChang
             onClick={() => setFilters(f => ({ ...f, needsAttention: !f.needsAttention }))}
           >
             {`⚠ Needs attention · ${attentionCount}`}
+          </Button>
+        )}
+        {(unreconciledCount > 0 || filters.unreconciled) && (
+          <Button
+            variant={filters.unreconciled ? 'filled' : 'light'} aria-pressed={Boolean(filters.unreconciled)}
+            onClick={() => setFilters(f => ({ ...f, unreconciled: !f.unreconciled }))}
+          >
+            {`Unreconciled · ${unreconciledCount}`}
           </Button>
         )}
         <Button
